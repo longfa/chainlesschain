@@ -1,6 +1,16 @@
 # ChainlessChain - 基于U盘和SIMKey的个人移动AI管理系统
 
-## 当前公开版本（2026-11-28）
+<!-- release167-public -->
+
+## 当前公开版本（2026-11-29）
+
+CLI **0.166.167** 与 Open VSX **0.37.203** 已公开，插件推荐同一 CLI。运行 `npm i -g chainlesschain@0.166.167 --registry https://registry.npmjs.org` 安装，重启聊天宿主后执行 `cc --version` 和 `cc doctor`。[npm 发布](https://github.com/longfa/chainlesschain/actions/runs/46220283123) · [公共包与签名来源回读](https://github.com/longfa/chainlesschain/actions/runs/46222395221) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.203)。
+
+CLI 源码 `d50c557204cd0a390037f81129ef99beccd0a67c` 已通过 Linux、Windows、macOS 完整 CLI CI 与 Strict Sandbox。IDE 标签绑定 `c1748d7362235e04e0117ea325a4f3f8af67dc11`，公共 VSIX 内容已与正式候选核对。JetBrains **0.4.217** 仍为独立候选，本次未发布。
+
+付费准入、原生准入和自动晋升仍分别为 `NOT_PAID_READY`、`NOT_ADMITTED`、`HOLD`；本次发行不增加 36+9 模型任务实测成绩。
+
+## 2026-11-28 公开版本
 
 CLI **0.166.166** 已在 npm 发布。Open VSX **0.37.201** 已上架，推荐 CLI **0.166.166**。JetBrains **0.4.216** 已上传，商店当前提供 **0.4.215**，配对 CLI **0.166.165**。 运行 `npm i -g chainlesschain@0.166.166 --registry https://registry.npmjs.org` 安装。 [npm 发布](https://github.com/longfa/chainlesschain/actions/runs/46047860034)
 

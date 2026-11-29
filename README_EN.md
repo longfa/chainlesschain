@@ -1,6 +1,16 @@
 # ChainlessChain - Personal Mobile AI Management System Based on USB Key and SIMKey
 
-## Current public release (2026-11-28)
+<!-- release167-public -->
+
+## Current public release (2026-11-29)
+
+CLI **0.166.167** and Open VSX **0.37.203** are public and paired. Install with `npm i -g chainlesschain@0.166.167 --registry https://registry.npmjs.org`, restart the chat host, then run `cc --version` and `cc doctor`. [npm publication](https://github.com/longfa/chainlesschain/actions/runs/46220283123) · [Public archive and provenance readback](https://github.com/longfa/chainlesschain/actions/runs/46222395221) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.203).
+
+CLI source `d50c557204cd0a390037f81129ef99beccd0a67c` passed the complete Linux, Windows, and macOS CLI CI and Strict Sandbox gates. The IDE tag binds source `c1748d7362235e04e0117ea325a4f3f8af67dc11`; the public VSIX content matches its official candidate. JetBrains **0.4.217** remains a separate candidate.
+
+Release limits remain `NOT_PAID_READY`, `NOT_ADMITTED`, and `HOLD` for paid readiness, native admission, and automatic promotion. This publication adds no model-task retest results.
+
+## Public release (2026-11-28)
 
 CLI **0.166.166** and Open VSX **0.37.201** are public. Open VSX recommends CLI **0.166.166**. JetBrains **0.4.216** was uploaded and awaits listing. Its public version **0.4.215** recommends CLI **0.166.165**. Install with `npm i -g chainlesschain@0.166.166 --registry https://registry.npmjs.org`. [npm publication](https://github.com/longfa/chainlesschain/actions/runs/46047860034)
 

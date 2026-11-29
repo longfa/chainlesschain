@@ -4,9 +4,26 @@ ChainlessChain agent workspace for VS Code-compatible editors with streaming cha
 
 ## Release pairing
 
-Version **0.37.203** recommends CLI **0.166.167**. This pairing is for candidate builds from this source. New chats automatically approve routine tool use. Use `/normal` to require regular approval prompts.
+Version **0.37.203** recommends CLI **0.166.167**. Both versions are publicly available through npm and Open VSX. New chats automatically approve routine tool use. Use `/normal` to require regular approval prompts.
 
 ## Current release
+
+<!-- release167-status -->
+
+Open VSX version **0.37.203** pairs with public CLI `0.166.167`.
+Immutable tag `ide-vscode-v0.37.203` identifies this pairing.
+
+| Component                 | Current public status                                       |
+| ------------------------- | ----------------------------------------------------------- |
+| VS Code extension         | **0.37.203**; verified public Open VSX release              |
+| Recommended CLI           | **`chainlesschain@0.166.167`**; verified public npm package |
+| Base bridge compatibility | `cc >= 0.162.190`; newer features require the paired CLI    |
+
+The public VSIX matches the tagged build. [Open VSX publication](https://github.com/longfa/chainlesschain/actions/runs/46210595677) · [Download the verified VSIX](https://open-vsx.org/api/chainlesschain/chainlesschain-ide/0.37.203/file/chainlesschain.chainlesschain-ide-0.37.203.vsix)
+
+Using `@0.166.167` selects this pairing. Install with `npm i -g chainlesschain@0.166.167 --registry https://registry.npmjs.org`, restart the host, and run `cc --version` and `cc doctor`. New chats automatically approve routine tool requests. Use `/normal` for ordinary confirmation prompts.
+
+### Previous verified release (0.37.201)
 
 <!-- release166-status -->
 
