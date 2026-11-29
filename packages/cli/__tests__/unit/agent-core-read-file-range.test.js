@@ -118,7 +118,9 @@ describe("read_file offset/limit line ranges", () => {
   let dir;
   const lines = Array.from({ length: 20 }, (_, i) => `line${i + 1}`);
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), "cc-readrange-"));
+    // read_file opens canonical paths; macOS tmpdir may use the /var alias.
+    // Keep filesystem fault injection bound to the path actually opened.
+    dir = fs.realpathSync(mkdtempSync(join(tmpdir(), "cc-readrange-")));
     writeFileSync(join(dir, "f.txt"), lines.join("\n"), "utf8");
   });
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
