@@ -89,7 +89,11 @@ describe("agent workspace path guard", () => {
   let outsideFile;
 
   beforeEach(() => {
-    base = fs.mkdtempSync(path.join(os.tmpdir(), "cc-workspace-guard-"));
+    // macOS resolves /var to /private/var before read_file metadata access.
+    // Fault-injection barriers must match that canonical path as well.
+    base = canonicalRealpath(
+      fs.mkdtempSync(path.join(os.tmpdir(), "cc-workspace-guard-")),
+    );
     workspace = path.join(base, "workspace");
     outside = path.join(base, "outside");
     fs.mkdirSync(workspace);
