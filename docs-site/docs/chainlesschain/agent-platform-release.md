@@ -1,5 +1,17 @@
 # Agent Platform 发布与升级指南
 
+<!-- release167-public -->
+
+## CLI 0.166.167（2026-11-29）
+
+CLI **0.166.167** 与 Open VSX **0.37.203** 已公开，插件推荐同一 CLI。运行 `npm i -g chainlesschain@0.166.167 --registry https://registry.npmjs.org` 安装，重启聊天宿主后执行 `cc --version` 和 `cc doctor`。[npm 发布](https://github.com/longfa/chainlesschain/actions/runs/46220283123) · [公共包与签名来源回读](https://github.com/longfa/chainlesschain/actions/runs/46222395221) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.203)。
+
+CLI 源码 `d50c557204cd0a390037f81129ef99beccd0a67c` 已通过 Linux、Windows、macOS 完整 CLI CI 与 Strict Sandbox。IDE 标签绑定 `c1748d7362235e04e0117ea325a4f3f8af67dc11`，公共 VSIX 内容已与正式候选核对。JetBrains **0.4.217** 仍为独立候选，本次未发布。
+
+付费准入、原生准入和自动晋升仍分别为 `NOT_PAID_READY`、`NOT_ADMITTED`、`HOLD`；本次发行不增加 36+9 模型任务实测成绩。
+
+本版完善读取超时与取消、恢复会话范围校验、终端交互问题和历史错误详情。macOS 测试中的 `/var` 别名与 `/private/var` 规范路径不匹配问题已修复，原失败分片已复测通过。[发布证据](https://github.com/longfa/chainlesschain/blob/main/docs/research/cli/evidence/release167-public/publication.json)。
+
 ## CLI 0.166.166（2026-11-28）
 
 CLI **0.166.166** 已在 npm 发布。Open VSX **0.37.201** 已上架，推荐 CLI **0.166.166**。JetBrains **0.4.216** 已上传，商店当前提供 **0.4.215**，配对 CLI **0.166.165**。 运行 `npm i -g chainlesschain@0.166.166 --registry https://registry.npmjs.org` 安装，再用 `cc --version` 和 `cc doctor` 核对。 [npm 发布](https://github.com/longfa/chainlesschain/actions/runs/46047860034) · [Open VSX 发布](https://github.com/longfa/chainlesschain/actions/runs/46054328636) · [JetBrains 上传](https://github.com/longfa/chainlesschain/actions/runs/46054329426)

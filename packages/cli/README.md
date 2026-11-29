@@ -1,5 +1,17 @@
 # chainlesschain CLI
 
+<!-- release167-public -->
+
+## Public CLI 0.166.167
+
+CLI **0.166.167** and Open VSX **0.37.203** are public and paired. Install with `npm i -g chainlesschain@0.166.167 --registry https://registry.npmjs.org`, restart the chat host, then run `cc --version` and `cc doctor`. [npm publication](https://github.com/longfa/chainlesschain/actions/runs/46220283123) · [Public archive and provenance readback](https://github.com/longfa/chainlesschain/actions/runs/46222395221) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.203).
+
+CLI source `d50c557204cd0a390037f81129ef99beccd0a67c` passed the complete Linux, Windows, and macOS CLI CI and Strict Sandbox gates. The IDE tag binds source `c1748d7362235e04e0117ea325a4f3f8af67dc11`; the public VSIX content matches its official candidate. JetBrains **0.4.217** remains a separate candidate.
+
+Release limits remain `NOT_PAID_READY`, `NOT_ADMITTED`, and `HOLD` for paid readiness, native admission, and automatic promotion. This publication adds no model-task retest results.
+
+This version adds bounded and cancellable file reads with one deadline across path authorization and I/O, restored-session scope checks, terminal question handling, and saved-history error details. The macOS file-read fault-injection regression is fixed and its original failing cases passed in the complete release matrix. [Remediation evidence](../../docs/research/cli/evidence/release167-public/publication.json).
+
 ## Public CLI 0.166.166
 
 The exact release source `b5b5a6aac952fb0f976728863b35e0aa4c247380` passed CLI CI and Strict Sandbox on Linux, Windows, and macOS. GitHub Actions published through OIDC and verified the public archive and signed provenance. Install with `npm i -g chainlesschain@0.166.166 --registry https://registry.npmjs.org`, then run `cc --version` and `cc doctor`. [npm publication](https://github.com/longfa/chainlesschain/actions/runs/46047860034)
