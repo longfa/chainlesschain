@@ -10,6 +10,8 @@ CLI 源码 `d50c557204cd0a390037f81129ef99beccd0a67c` 已通过 Linux、Windows�
 
 付费准入、原生准入和自动晋升仍分别为 `NOT_PAID_READY`、`NOT_ADMITTED`、`HOLD`；本次发行不增加 36+9 模型任务实测成绩。
 
+文档按主线 `e4d59aea1483b9cfb6fa203e15014288e886af5a` 与 Git 记录核对。本轮增加会话执行范围检查、路径授权与 I/O 共用 10 秒期限的可取消读取，以及历史错误详情保留。JetBrains **0.4.216** 已公开，推荐 CLI **0.166.166**，包内 634 项与正式构建一致；**0.4.217** 仍是源码候选。[用户升级指南](https://docs.chainlesschain.com/chainlesschain/cli-ide-update-2026-11-29-167.html) · [运行时设计](https://design.chainlesschain.com/release-runtime-update-2026-11-29-167.html)。
+
 ## 2026-11-28 公开版本
 
 CLI **0.166.166** 已在 npm 发布。Open VSX **0.37.201** 已上架，推荐 CLI **0.166.166**。JetBrains **0.4.216** 已上传，商店当前提供 **0.4.215**，配对 CLI **0.166.165**。 运行 `npm i -g chainlesschain@0.166.166 --registry https://registry.npmjs.org` 安装。 [npm 发布](https://github.com/longfa/chainlesschain/actions/runs/46047860034)

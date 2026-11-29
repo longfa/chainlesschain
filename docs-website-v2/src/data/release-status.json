@@ -1,43 +1,43 @@
 {
-  "checkedAt": "2026-11-27",
-  "recommendedCliVersion": "0.166.165",
-  "npmLatestCliVersion": "0.166.165",
-  "sourceMainCliVersion": "0.166.165",
-  "cliReleaseTag": "v-npm-0-166-165",
-  "cliReleaseCommit": "206e4e72257ec9178ddb66dcc28107e0ce3c43aa",
-  "npmLatestReleaseTag": "v-npm-0-166-165",
-  "npmLatestReleaseCommit": "206e4e72257ec9178ddb66dcc28107e0ce3c43aa",
+  "checkedAt": "2026-11-29",
+  "recommendedCliVersion": "0.166.167",
+  "npmLatestCliVersion": "0.166.167",
+  "sourceMainCliVersion": "0.166.167",
+  "cliReleaseTag": "v-npm-0-166-167",
+  "cliReleaseCommit": "d50c557204cd0a390037f81129ef99beccd0a67c",
+  "npmLatestReleaseTag": "v-npm-0-166-167",
+  "npmLatestReleaseCommit": "d50c557204cd0a390037f81129ef99beccd0a67c",
   "npmLatestGateStatus": "The exact source passed CLI CI and Strict Sandbox on Linux, Windows, and macOS. Actions OIDC publication verified the public archive and signed provenance.",
   "cliReleaseGateConclusion": "success",
-  "sourceCandidateCommit": "206e4e72257ec9178ddb66dcc28107e0ce3c43aa",
-  "sourceHeadCommit": "206e4e72257ec9178ddb66dcc28107e0ce3c43aa",
+  "sourceCandidateCommit": "e4d59aea1483b9cfb6fa203e15014288e886af5a",
+  "sourceHeadCommit": "e4d59aea1483b9cfb6fa203e15014288e886af5a",
   "documentedDesktopCommit": "93917e15d6fd65a4a0147f2e5b5aace1bc87294a",
   "postReleaseDesktopGovernanceCommit": "3fa3a4b258bbcb60b23b4298cec375661ad6f410",
-  "sourceMainStatus": "Public CLI 0.166.165 restores standalone Esc in the model picker and running turns.",
+  "sourceMainStatus": "Public CLI 0.166.167 adds restored-session scope checks, bounded cancellable reads and saved-history error details.",
   "agentSdkVersion": "0.2.18",
   "pythonAgentSdkVersion": "0.2.9",
   "agentProtocolVersion": "0.1.13",
-  "openVsxVersion": "0.37.200",
-  "sourceVsCodeVersion": "0.37.200",
-  "vsCodeCandidateVersion": "0.37.200",
-  "vsCodeCandidateCommit": "206e4e72257ec9178ddb66dcc28107e0ce3c43aa",
-  "vsCodeCandidateStatus": "Open VSX 0.37.200 is public. Its VSIX matches the tagged build and recommends CLI 0.166.165.",
-  "developmentCheckedAt": "2026-11-19",
-  "openVsxRecommendedCliVersion": "0.166.165",
+  "openVsxVersion": "0.37.203",
+  "sourceVsCodeVersion": "0.37.203",
+  "vsCodeCandidateVersion": "0.37.203",
+  "vsCodeCandidateCommit": "c1748d7362235e04e0117ea325a4f3f8af67dc11",
+  "vsCodeCandidateStatus": "Open VSX 0.37.203 is public, recommends CLI 0.166.167 and matches the official VSIX bytes.",
+  "developmentCheckedAt": "2026-11-29",
+  "openVsxRecommendedCliVersion": "0.166.167",
   "openVsxDownloadsMilestone": "70,000+",
   "openVsxDownloadsDisplayZh": "7 万+",
   "openVsxDownloadsDisplayEn": "70K+",
-  "jetBrainsMarketplaceVersion": "0.4.215",
-  "sourceJetBrainsVersion": "0.4.215",
-  "vsCodeReleaseCommit": "206e4e72257ec9178ddb66dcc28107e0ce3c43aa",
-  "lastFullyGatedVsCodeVersion": "0.37.200",
-  "lastFullyGatedJetBrainsVersion": "0.4.215",
+  "jetBrainsMarketplaceVersion": "0.4.216",
+  "sourceJetBrainsVersion": "0.4.217",
+  "vsCodeReleaseCommit": "c1748d7362235e04e0117ea325a4f3f8af67dc11",
+  "lastFullyGatedVsCodeVersion": "0.37.203",
+  "lastFullyGatedJetBrainsVersion": "0.4.217",
   "sessionCoreVersion": "0.3.27",
   "contextMemoryKernelVersion": "0.1.12",
   "personalDataHubVersion": "0.4.66",
   "coreDbVersion": "0.1.5",
-  "jetBrainsRecommendedCliVersion": "0.166.165",
-  "jetBrainsReleaseCommit": "206e4e72257ec9178ddb66dcc28107e0ce3c43aa",
+  "jetBrainsRecommendedCliVersion": "0.166.166",
+  "jetBrainsReleaseCommit": "b5b5a6aac952fb0f976728863b35e0aa4c247380",
   "unpublishedCliVersions": [
     "0.166.23",
     "0.166.27",
@@ -55,16 +55,16 @@
     "0.166.134",
     "0.166.137"
   ],
-  "jetBrainsCandidateStatus": "Open VSX 0.37.200 is public and recommends CLI 0.166.165. JetBrains 0.4.215 is publicly downloadable and recommends CLI 0.166.165.",
-  "jetBrainsCandidateStatusZh": "CLI 0.166.165 和 Open VSX 0.37.200 已公开。JetBrains 0.4.215 已上架，推荐 CLI 0.166.165。",
+  "jetBrainsCandidateStatus": "JetBrains 0.4.216 is approved, public and paired with CLI 0.166.166. Source candidate 0.4.217 recommends CLI 0.166.167 and is not published.",
+  "jetBrainsCandidateStatusZh": "JetBrains 0.4.216 已审核公开，推荐 CLI 0.166.166；源码候选 0.4.217 推荐 CLI 0.166.167，尚未发布。",
   "sourceSessionCoreVersion": "0.3.27",
   "sourcePersonalDataHubVersion": "0.4.66",
   "productVersion": "v5.0.3.145",
   "sourceContextMemoryKernelVersion": "0.1.12",
   "productReleaseWorkflowStatus": "Historical verified product v5.0.3.145 at source 93917e15d6fd65a4a0147f2e5b5aace1bc87294a. Original GitHub release and sampled Windows/Android download URLs returned 404 on 2026-11-19. No new native installer release or current availability is claimed.",
-  "jetBrainsCandidateVersion": "0.4.215",
-  "jetBrainsCandidateRecommendedCliVersion": "0.166.165",
-  "jetBrainsCandidateCommit": "206e4e72257ec9178ddb66dcc28107e0ce3c43aa",
+  "jetBrainsCandidateVersion": "0.4.217",
+  "jetBrainsCandidateRecommendedCliVersion": "0.166.167",
+  "jetBrainsCandidateCommit": "c1748d7362235e04e0117ea325a4f3f8af67dc11",
   "jetBrainsPublicationStatus": "public-verified",
   "taskRetestStatus": "COMPLETE_VERIFIED_HISTORICAL_PUBLIC140_CORRECTED_ROUND",
   "taskRetestRecords": 45,
@@ -72,9 +72,9 @@
   "cumulativeAcceptedDeliveries": 41,
   "totalTaskSamples": 45,
   "remainingUnaccepted": 4,
-  "releaseEvidence": "https://github.com/longfa/chainlesschain/actions/runs/45885605925",
+  "releaseEvidence": "https://github.com/longfa/chainlesschain/actions/runs/46222395221",
   "taskEvidence": "https://github.com/chainlesschain/chainlesschain/blob/df9295e33ad04aec0aa74cab4dd242766d5556a4/docs/research/cli/verify01-36-plus-9-task-list.md",
-  "sourceSnapshotStatus": "CLI 0.166.165 and Open VSX 0.37.200 are public. Esc works in the model picker and interrupts the active turn.",
+  "sourceSnapshotStatus": "CLI 0.166.167 and Open VSX 0.37.203 are public. Session scope checks, shared authorization/read deadlines, cancellation and saved-history error details are included.",
   "currentReleaseModelTaskRetest": "NOT_RUN_NO_ADDITIONAL_MODEL_TASK_RETEST",
   "currentReleaseLimits": {
     "paidReadiness": "NOT_PAID_READY",
@@ -128,11 +128,11 @@
       "receiptUrl": "https://github.com/chainlesschain/chainlesschain/blob/08ffc589ec0f0c7ad5af87eb54c5efcce739a2f9/docs/research/cli/evidence/release108-public/publication.json"
     }
   },
-  "jetBrainsUpdateId": 1229060,
+  "jetBrainsUpdateId": 1229477,
   "historicalTaskRetestRelease": "0.166.138",
-  "upgradeGuide": "https://docs.chainlesschain.com/chainlesschain/cli-ide-update-2026-11-26-164.html",
+  "upgradeGuide": "https://docs.chainlesschain.com/chainlesschain/cli-ide-update-2026-11-29-167.html",
   "recoveryGuide": "https://docs.chainlesschain.com/chainlesschain/agent-input-and-recovery.html",
-  "runtimeDesign": "https://design.chainlesschain.com/release-runtime-update-2026-11-26-164.html",
+  "runtimeDesign": "https://design.chainlesschain.com/release-runtime-update-2026-11-29-167.html",
   "release117Channels": {
     "cli": {
       "version": "0.166.117",
@@ -291,8 +291,9 @@
     }
   },
   "documentationReview": {
-    "checkedAt": "2026-11-21",
-    "evidenceUrl": "https://github.com/chainlesschain/chainlesschain/actions/runs/44845885665"
+    "checkedAt": "2026-11-29",
+    "sourceCommit": "e4d59aea1483b9cfb6fa203e15014288e886af5a",
+    "evidenceUrl": "https://github.com/longfa/chainlesschain/blob/e4d59aea1483b9cfb6fa203e15014288e886af5a/docs/research/cli/evidence/release167-public/publication.json"
   },
   "release129Channels": {
     "cli": {
@@ -495,7 +496,7 @@
       "publicListingVerified": true
     }
   },
-  "jetBrainsCandidateArtifactsUrl": "https://github.com/longfa/chainlesschain/actions/runs/45887849007#artifacts",
+  "jetBrainsCandidateArtifactsUrl": "https://github.com/longfa/chainlesschain/actions/runs/46147047243#artifacts",
   "historical138Limits": {
     "paidReadiness": "NOT_PAID_READY",
     "nativeAdmission": "NOT_ADMITTED",
@@ -642,12 +643,12 @@
       "receiptUrl": "https://github.com/chainlesschain/chainlesschain/blob/main/docs/research/cli/evidence/release141-public/jetbrains.json"
     }
   },
-  "productCandidateVersion": "v5.0.3.147",
-  "productCandidateCommit": "165499d4e794e68d14fe3d1f9fd1b5e96b62a352",
-  "productCandidateStatus": "waiting-for-android-cli-bundle",
+  "productCandidateVersion": "v5.0.3.146",
+  "productCandidateCommit": "e4d59aea1483b9cfb6fa203e15014288e886af5a",
+  "productCandidateStatus": "source-only-no-new-native-publication",
   "productCandidateWorkflow": "",
-  "productCandidateStatusZh": "客户端候选 v5.0.3.147 等待 Android 内嵌 CLI 包更新。",
-  "productCandidateStatusEn": "Product candidate v5.0.3.147 awaits a refreshed Android CLI bundle.",
+  "productCandidateStatusZh": "客户端源码版本为 v5.0.3.146；本轮未发布或核验新的原生安装包。",
+  "productCandidateStatusEn": "The native source version is v5.0.3.146; no new native installer was published or verified in this update.",
   "release142Channels": {
     "cli": {
       "version": "0.166.142",
@@ -918,5 +919,40 @@
       "zipEntryContentsIdentical": true
     }
   },
-  "jetBrainsPublicRecommendedCliVersion": "0.166.165"
+  "jetBrainsPublicRecommendedCliVersion": "0.166.166",
+  "jetBrainsCandidatePublicationStatus": "unpublished-source-candidate",
+  "release167Channels": {
+    "cli": {
+      "version": "0.166.167",
+      "sourceSha": "d50c557204cd0a390037f81129ef99beccd0a67c",
+      "status": "public-verified",
+      "gateRuns": [46212661724, 46212661646],
+      "publicationRun": 46220283123,
+      "readbackRun": 46222395221
+    },
+    "openVsx": {
+      "version": "0.37.203",
+      "recommendedCli": "0.166.167",
+      "sourceSha": "c1748d7362235e04e0117ea325a4f3f8af67dc11",
+      "status": "public-verified",
+      "publicationRun": 46210595677,
+      "sha256": "d7ba0c191528c9078bbed5b33fedaf132bd766b3d6a94acfadafdcb57514466a"
+    },
+    "jetbrains": {
+      "version": "0.4.216",
+      "recommendedCli": "0.166.166",
+      "sourceSha": "b5b5a6aac952fb0f976728863b35e0aa4c247380",
+      "status": "public-verified",
+      "publicationRun": 46054329426,
+      "updateId": 1229477,
+      "contentEntriesMatched": 634,
+      "rawZipEqual": false
+    },
+    "jetbrainsCandidate": {
+      "version": "0.4.217",
+      "recommendedCli": "0.166.167",
+      "sourceSha": "c1748d7362235e04e0117ea325a4f3f8af67dc11",
+      "status": "unpublished-source-candidate"
+    }
+  }
 }

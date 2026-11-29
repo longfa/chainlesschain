@@ -10,6 +10,8 @@ CLI source `d50c557204cd0a390037f81129ef99beccd0a67c` passed the complete Linux,
 
 Release limits remain `NOT_PAID_READY`, `NOT_ADMITTED`, and `HOLD` for paid readiness, native admission, and automatic promotion. This publication adds no model-task retest results.
 
+Documentation reviewed source `e4d59aea1483b9cfb6fa203e15014288e886af5a` and Git history. Restored sessions check execution scope; path authorization and cancellable reads share a deadline. Public JetBrains **0.4.216** recommends CLI **0.166.166**; its 634 package entries match the official build. **0.4.217** remains unpublished. [Upgrade guide](https://docs.chainlesschain.com/chainlesschain/cli-ide-update-2026-11-29-167.html) · [Runtime design](https://design.chainlesschain.com/release-runtime-update-2026-11-29-167.html).
+
 ## Public release (2026-11-28)
 
 CLI **0.166.166** and Open VSX **0.37.201** are public. Open VSX recommends CLI **0.166.166**. JetBrains **0.4.216** was uploaded and awaits listing. Its public version **0.4.215** recommends CLI **0.166.165**. Install with `npm i -g chainlesschain@0.166.166 --registry https://registry.npmjs.org`. [npm publication](https://github.com/longfa/chainlesschain/actions/runs/46047860034)
