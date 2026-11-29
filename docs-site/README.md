@@ -1,5 +1,13 @@
 # ChainlessChain 文档网站
 
+## 2026-11-29 网站与文档同步
+
+CLI **0.166.167** 与 Open VSX **0.37.203** 已公开，插件推荐 CLI **0.166.167**。JetBrains **0.4.216** 已上架，推荐 CLI **0.166.166**；源码 **0.4.217** 推荐 CLI **0.166.167**，尚未发布。 本轮增加会话执行范围检查、路径授权与 I/O 共用 10 秒期限的可取消读取，以及历史错误详情保留。
+
+文档按主线 `e4d59aea1483b9cfb6fa203e15014288e886af5a` 与 Git 记录核对。本轮增加会话执行范围检查、路径授权与 I/O 共用 10 秒期限的可取消读取，以及历史错误详情保留。JetBrains **0.4.216** 已公开，推荐 CLI **0.166.166**，包内 634 项与正式构建一致；**0.4.217** 仍是源码候选。[用户升级指南](https://docs.chainlesschain.com/chainlesschain/cli-ide-update-2026-11-29-167.html) · [运行时设计](https://design.chainlesschain.com/release-runtime-update-2026-11-29-167.html)。
+
+三站从同一已提交快照构建，通过 `scripts/deploy-docs-snapshot.ps1` 原子部署；线上 `deployment-source.json` 记录实际部署提交。历史模型验收范围和 NOT_PAID_READY / NOT_ADMITTED / HOLD 不变。
+
 ## 2026-11-25 文档与网站同步
 
 安装、快速开始与 IDE 页面已按公开 CLI **0.166.163** 和 Open VSX **0.37.198** 更新。JetBrains **0.4.213** 通过三平台实机矩阵，商店发布进行中。升级后用 `cc --version` 和 `cc doctor` 核对实际加载的 CLI。 [本轮升级指南](docs/chainlesschain/cli-ide-update-2026-11-25-163.md)

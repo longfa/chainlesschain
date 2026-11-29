@@ -4,7 +4,7 @@ layout: home
 hero:
   name: ChainlessChain
   text: 去中心化个人 AI 管理平台
-  tagline: "CLI 0.166.165 已公开"
+  tagline: "CLI 0.166.167 已公开"
   image:
     src: /logo.png
     alt: ChainlessChain Logo
@@ -21,9 +21,9 @@ hero:
 
 features:
   - icon: ⚠️
-    title: LK 渠道、动态账单与凭证保留
-    details: "CLI .156 / Open VSX .192 已公开核验；JetBrains .207 已公开核验。LK 真实模型 ID、202 项目录与 86 项对话模型、动态算力价格和真实 API 账单，火山等各渠道 Key 切换后保留。"
-    link: /chainlesschain/cli-ide-update-2026-11-21-159
+    title: 会话恢复与可中断读取
+    details: "CLI .167 / Open VSX .203 已公开；JetBrains .216 配 CLI .166，.217 尚未发布。恢复时核对执行范围，授权与读取共用 10 秒期限，普通文件最多 8 MiB。LK 目录为 205 项、89 项对话模型。"
+    link: /chainlesschain/cli-ide-update-2026-11-29-167
   - icon: 🔗
     title: CLI / IDE 与桌面目标草稿
     details: "CLI .140 修复损坏工具参数恢复与可信摘要；桌面目标草稿互通仍需匹配客户端构建、显式授权及原生确认，CLI 或插件发布不能替代产品验收。"
@@ -74,8 +74,8 @@ features:
     link: /chainlesschain/desktop-model-governance
   - icon: 🧑‍💻
     title: CLI 和 IDE 配套版本
-    details: "Open VSX 0.37.200 推荐 CLI 0.166.165。交互终端支持运行期间输入和用 /model 切换下一轮模型。"
-    link: /chainlesschain/cli-ide-update-2026-11-23-161
+    details: "Open VSX 0.37.203 推荐 CLI 0.166.167。交互终端支持运行期间输入和用 /model 切换下一轮模型。"
+    link: /chainlesschain/cli-ide-update-2026-11-29-167
   - icon: 🔐
     title: 安全优先
     details: 本地优先、权限控制、会话恢复、Process Broker、跨平台沙箱与加密配置清单共同保护 Agent 执行边界。
@@ -100,9 +100,9 @@ features:
   </div>
 </div>
 
-## 当前公开版本（2026-11-27）
+## 当前公开版本（2026-11-29）
 
-CLI **0.166.165** 和 Open VSX **0.37.200** 已公开。JetBrains **0.4.215** 已上架，推荐 CLI **0.166.165**。 运行 `npm i -g chainlesschain@0.166.165 --registry https://registry.npmjs.org` 安装，再用 `cc --version` 与 `cc doctor` 核对。 [升级指南与商店状态](/chainlesschain/cli-ide-update-2026-11-26-164)
+CLI **0.166.167** 与 Open VSX **0.37.203** 已公开，插件推荐 CLI **0.166.167**。JetBrains **0.4.216** 已上架，推荐 CLI **0.166.166**；源码 **0.4.217** 推荐 CLI **0.166.167**，尚未发布。 本轮增加会话执行范围检查、路径授权与 I/O 共用 10 秒期限的可取消读取，以及历史错误详情保留。 运行 `npm i -g chainlesschain@0.166.167 --registry https://registry.npmjs.org` 安装，再用 `cc --version` 与 `cc doctor` 核对。 [升级指南与商店状态](/chainlesschain/cli-ide-update-2026-11-29-167)
 
 ## 历史发行与源码核对（2026-11-21）
 

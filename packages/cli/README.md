@@ -12,6 +12,8 @@ Release limits remain `NOT_PAID_READY`, `NOT_ADMITTED`, and `HOLD` for paid read
 
 This version adds bounded and cancellable file reads with one deadline across path authorization and I/O, restored-session scope checks, terminal question handling, and saved-history error details. The macOS file-read fault-injection regression is fixed and its original failing cases passed in the complete release matrix. [Remediation evidence](../../docs/research/cli/evidence/release167-public/publication.json).
 
+Documentation reviewed source `e4d59aea1483b9cfb6fa203e15014288e886af5a` and Git history. Restored sessions check execution scope; path authorization and cancellable reads share a deadline. Public JetBrains **0.4.216** recommends CLI **0.166.166**; its 634 package entries match the official build. **0.4.217** remains unpublished. [Upgrade guide](https://docs.chainlesschain.com/chainlesschain/cli-ide-update-2026-11-29-167.html) · [Runtime design](https://design.chainlesschain.com/release-runtime-update-2026-11-29-167.html).
+
 ## Public CLI 0.166.166
 
 The exact release source `b5b5a6aac952fb0f976728863b35e0aa4c247380` passed CLI CI and Strict Sandbox on Linux, Windows, and macOS. GitHub Actions published through OIDC and verified the public archive and signed provenance. Install with `npm i -g chainlesschain@0.166.166 --registry https://registry.npmjs.org`, then run `cc --version` and `cc doctor`. [npm publication](https://github.com/longfa/chainlesschain/actions/runs/46047860034)

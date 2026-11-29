@@ -2,7 +2,11 @@
 
 ## Current Marketplace status
 
-JetBrains **0.4.216** passed the tagged build and was uploaded. It recommends CLI **0.166.166**. Marketplace listing remains pending. [Publication workflow](https://github.com/longfa/chainlesschain/actions/runs/46054329426)
+JetBrains **0.4.216** is approved, listed and publicly downloadable (updateId 1229477). It recommends CLI **0.166.166**. All 634 package entries match the official build; the Marketplace ZIP container bytes differ. [Publication workflow](https://github.com/longfa/chainlesschain/actions/runs/46054329426)
+
+Source candidate **0.4.217** recommends CLI **0.166.167** and is not published. Install the public pairing with `npm i -g chainlesschain@0.166.166 --registry https://registry.npmjs.org`, restart the IDE and run Doctor. [Download 0.4.216](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1229477).
+
+## Previous public release 0.4.215
 
 JetBrains **0.4.215** is listed and publicly downloadable. It recommends CLI **0.166.165**. Install with `npm i -g chainlesschain@0.166.165 --registry https://registry.npmjs.org`, restart the IDE, and check the CLI in Doctor. Use `/normal` for ordinary confirmation prompts. [Public download](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1229060) · [Publication workflow](https://github.com/longfa/chainlesschain/actions/runs/45887849007)
 

@@ -1,11 +1,11 @@
 # 简介
 
-> CLI **0.166.163** 与 Open VSX **0.37.198** 已公开。可通过 `cc ui` 打开浏览器工作台。 [IDE 配对与商店状态](../chainlesschain/cli-ide-update-2026-11-25-163)
+> CLI **0.166.167** 与 Open VSX **0.37.203** 已公开，插件推荐 CLI **0.166.167**。JetBrains **0.4.216** 已上架，推荐 CLI **0.166.166**；源码 **0.4.217** 推荐 CLI **0.166.167**，尚未发布。可通过 `cc ui` 打开浏览器工作台。 [IDE 配对与商店状态](../chainlesschain/cli-ide-update-2026-11-29-167)
 
 当前推荐安装入口：
 
 ```bash
-npm install -g chainlesschain@0.166.163 --registry https://registry.npmjs.org
+npm install -g chainlesschain@0.166.167 --registry https://registry.npmjs.org
 cc setup --skip-download --skip-services
 cc ui
 ```
