@@ -1,5 +1,13 @@
 # chainlesschain CLI
 
+## CLI 0.166.168 and IDE pairing
+
+This package version is **0.166.168**. Its paired IDE versions are Open VSX **0.37.204** and JetBrains **0.4.217**, both recommending this CLI. Once the release is public, install `npm i -g chainlesschain@0.166.168 --registry https://registry.npmjs.org`, restart the chat host, then run `cc --version` and `cc doctor`. Publication and channel availability must be confirmed from the release readback before treating an upload as public.
+
+The release fixes unknown Seed-family pricing fallback and improves native-task diagnostics and bounded recovery. Recovery remains scoped to explicitly configured verification sessions. Release limits remain **NOT_PAID_READY**, **NOT_ADMITTED**, and automatic promotion **HOLD**; targeted trigger results do not establish a new full 45/45 score or a provider invoice.
+
+[Release and upgrade notes](../../docs-site/docs/chainlesschain/cli-ide-update-2026-11-30-168.md). Historical verified publications remain below.
+
 <!-- release167-public -->
 
 ## Public CLI 0.166.167

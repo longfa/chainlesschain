@@ -1,5 +1,9 @@
 # ChainlessChain - 基于U盘和SIMKey的个人移动AI管理系统
 
+## CLI / IDE 下一轮发布准备（尚未发布）
+
+目标配对：CLI **0.166.168**、Open VSX **0.37.204**、JetBrains **0.4.217**。发布前必须完成指定 VERIFY01 触发样本和准确发行提交的跨平台门禁；通过后先公开回读 CLI，再发布 IDE。此处是发行准备，不代表新版本已经可安装。[发布与升级说明](docs-site/docs/chainlesschain/cli-ide-update-2026-11-30-168.md)。
+
 <!-- release167-public -->
 
 ## 当前公开版本（2026-11-29）

@@ -1,6 +1,8 @@
 # Changelog — ChainlessChain IDE Bridge (JetBrains)
 
-## [0.4.217] - CLI 0.166.167 pairing (candidate, 2026-11-28)
+## [0.4.217] - CLI 0.166.168 pairing (2026-11-30)
+
+- Pair with the CLI pricing and native-task recovery fixes; publication requires the verified upstream npm release.
 
 - Show verified conversation recovery, pending questions and unresolved MCP calls.
 - Show the persistence failure phase and a retry path for saved history loading.

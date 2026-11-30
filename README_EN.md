@@ -1,5 +1,9 @@
 # ChainlessChain - Personal Mobile AI Management System Based on USB Key and SIMKey
 
+## Next CLI / IDE release preparation (not yet published)
+
+Target pairing: CLI **0.166.168**, Open VSX **0.37.204**, JetBrains **0.4.217**. Publication requires the selected VERIFY01 trigger reruns and exact-release-commit platform gates. Verify the public CLI before publishing IDEs. This preparation is not proof of public availability. [Release and upgrade notes](docs-site/docs/chainlesschain/cli-ide-update-2026-11-30-168.md).
+
 <!-- release167-public -->
 
 ## Current public release (2026-11-29)
