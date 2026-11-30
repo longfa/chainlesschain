@@ -85,7 +85,7 @@
 
 ### 4.1 生成阶段：7 项预算耗尽，1 项未交付
 
-`verify-04、verify-06、verify-11、verify-29、verify-33、verify-36、first-run-linux-jetbrains` 均有直接证据：`model.failureCategory=iteration-budget-exhausted`、`model.final.subtype=error_max_turns`，且 broker 记录 20 次请求。终态信息已包含在原始结果内，不需要推测为“模型中途停止”或继续等待日志。
+`verify-04、verify-06、verify-11、verify-29、verify-33、verify-36、first-run-linux-jetbrains` 均有直接证据：`model.failureCategory=iteration-budget-exhausted`、`model.final.subtype=error_max_turns`。模型轮次与物理请求不能混用：first-run-linux-jetbrains 的 broker 收据为 21 次物理请求，其余六项为 20 次。终态信息已包含在原始结果内，不需要推测为“模型中途停止”或继续等待日志。
 
 `first-run-win32-cli` 为 `error_deliverable_unverified`，5 次请求，候选文件仍是占位内容。模型最终解释称 `model-capabilities.js` 不在明确列出的读取路径内，因此没有核对真正的 endpoint 隔离 API。原运行只限制交付文件的写入范围；提示没有说明 sourcePaths 是读取起点，产生了可避免的范围误解。
 
