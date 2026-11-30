@@ -727,7 +727,7 @@ export async function runNativeCampaign(options) {
   if (projectRevisionFile)
     assert.match(
       projectRevisionFile,
-      /^docs\/research\/cli\/verify01-openai-137\/[A-Za-z0-9._-]+\.json$/u,
+      /^docs\/research\/cli\/(?:verify01-openai-137|verify01-project-revisions)\/[A-Za-z0-9._-]+\.json$/u,
     );
   assert.ok(key?.trim());
   assert.match(sourceSha || "", /^[a-f0-9]{40}$/u);

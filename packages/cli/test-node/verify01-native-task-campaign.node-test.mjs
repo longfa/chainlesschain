@@ -6,6 +6,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { execFileSync } from "node:child_process";
 import {
+  runNativeCampaign,
   selectNativeSamples,
   nativeTaskPrompt,
   nativeEnvironment,
@@ -23,6 +24,34 @@ import {
   validateNativeProjectSelection,
   createNativeHostGuard,
 } from "../scripts/verify01-native-task-campaign.mjs";
+
+test("LK revision paths reach the execution identity guard before any model request", async () => {
+  const run = (projectRevisionFile) =>
+    runNativeCampaign({
+      entry: "cli",
+      provider: "lk",
+      confirmLive: true,
+      key: "offline-regression-no-provider-request",
+      sourceSha: "0".repeat(40),
+      projectRevisionFile,
+    });
+  for (const file of [
+    "docs/research/cli/verify01-openai-137/project-revision.json",
+    "docs/research/cli/verify01-project-revisions/2026-11-30-lk-cli-ide-runtime-v2.json",
+  ]) {
+    await assert.rejects(
+      run(file),
+      /execution commit must equal checkout HEAD/u,
+    );
+  }
+  for (const file of [
+    "docs/research/cli/verify01-project-revisions/../outside.json",
+    "docs/research/cli/verify01-project-revisions/nested/revision.json",
+    "C:/revision.json",
+  ]) {
+    await assert.rejects(run(file), /did not match the regular expression/u);
+  }
+});
 
 test("an unconfirmed host cleanup prevents subsequent sample work without retry", () => {
   const guard = createNativeHostGuard();
