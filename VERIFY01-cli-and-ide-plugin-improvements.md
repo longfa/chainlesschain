@@ -170,4 +170,6 @@ node ../../node_modules/vitest/vitest.mjs run __tests__/unit/native-delivery-rec
 
 最终 Node 组合 89 项通过。扩展 Vitest 首次被沙箱 `EPERM: realpath 'C:\Users\admin'` 阻断，随后在沙箱外重跑，5 个文件共 250 项全部通过（553.81 秒）；最终源码上的恢复专项 8 项也通过。定向 ESLint 和 `git diff --check` 通过，原计划指纹未变。
 
-剩余外部验收：当前修复提交的 GitHub CLI CI / Strict Sandbox 三平台结果，以及新版包上的 first-run-win32-cli、verify-33 和五项变异触发样本。2026-11-30 沙箱内 GitHub 查询返回 `401 Unauthorized`；用户提示后改在沙箱外检查，keyring 中 longfa 的登录有效，PR 查询成功，无需重复登录。创建 PR 和新轮原生验收尚待核实；继续冻结提交、创建 PR、运行平台验证，并按照仓库 OIDC 与上游优先规则准备所需软件包。以上待验收项保持未完成。
+已提交恢复实现 `d1c0a3e3aa` 并创建 [PR #54](https://github.com/longfa/chainlesschain/pull/54)。2026-11-30 沙箱内 GitHub 查询返回 `401 Unauthorized`；用户提示后改在沙箱外使用现有 keyring 登录，查询和创建 PR 均成功，认证阻断已解除。
+
+剩余外部验收：当前修复提交的 GitHub CLI CI / Strict Sandbox 三平台结果，以及新版包上的 first-run-win32-cli、verify-33 和五项变异触发样本。新轮原生验收仍待执行；继续核对精确提交的平台验证，并按照仓库 OIDC 与上游优先规则准备所需软件包。以上待验收项保持未完成。
