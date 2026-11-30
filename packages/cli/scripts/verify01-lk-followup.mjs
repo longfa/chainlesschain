@@ -54,7 +54,7 @@ const controls = Object.freeze({
   "verify-13":
     "Use a valid small image as the positive control. Change only the opened handle's timestamps while preserving size, identity and valid content for the replacement control. Preserve fs.Stats type methods such as isFile when mocking fstatSync; object spread alone discards those methods. Confirm the injected I/O passes an unchanged-image positive control before introducing timestamp changes. Separately cover the pixel limit and resource closure.",
   "verify-19":
-    "Explicitly cancel an active approval while it is pending. Assert the cancelled operation itself remains denied, then send its late acceptance while another request waits. A timeout alone does not exercise explicit cancellation.",
+    "Cover caller/session abort and protocol turn interrupt as distinct cancellation paths. At a real pending-approval boundary, abort the caller-provided AbortSignal and independently assert that the blocked tool receives denial; an interrupted result or an approval_resolved event alone does not prove that return value. Separately interrupt an active turn, then replay its late acceptance while another request waits. A timeout alone does not exercise explicit cancellation.",
   "verify-27":
     "Derive draft field keys and admissible values from the actual request schema. A positive save/restore control must retain those fields before testing changed request, session or schema identity.",
   "verify-30":
