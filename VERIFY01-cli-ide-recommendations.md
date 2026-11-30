@@ -91,4 +91,5 @@ node packages/cli/scripts/verify01-lk-followup.mjs --project-commit f70f1fa483ec
 
 - 上表实现已落地；模型侧五项行为覆盖和预算/提示效果尚待新轮实跑。修复后的实际账单未知，不给出通过率或费用保证。
 - 当前尚未派发付费模型请求，尚无新一轮 45/45 或 GitHub 当前修复提交的三平台通过证明。
+- 修复分支为 `feature/verify01-36plus9-recovery`，代码提交 `f70f1fa483`、报告及身份提交 `bd645bb33f` 已由仓库钩子推送至 GitHub/Gitee。创建 PR 的阶段受外部账号状态阻断：2026-11-30，GitHub CLI 原 token 返回 HTTP 401；复用 Git 已保存凭据后，GraphQL 明确返回 `HTTP 403: Sorry. Your account was suspended`。未创建 PR，未合并或发布；Git 推送成功不能证明 PR API 或 Actions 可用。恢复账号后应先创建 PR、核对精确提交的 CI，再派发新轮。
 - 下一轮如被平台、provider 或网络阻断，记录 sampleId、失败 stage、退出码/错误码和原始收据；保持缺失项在分母内，不能将阻断改成通过。
