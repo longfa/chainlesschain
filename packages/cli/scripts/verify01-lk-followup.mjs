@@ -1,0 +1,130 @@
+/** Explicit follow-up execution identity. Frozen task/score identities stay intact. */
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+import { outcomeDigest } from "../src/lib/eval/outcomes.js";
+
+export const LK_FOLLOWUP_ID = "lk-sol62-36plus9-recovery-20261130";
+export const LK_FOLLOWUP_BUDGETS = Object.freeze({
+  modelTurns: 40,
+  physicalRequests: 48,
+  outputTokens: 8192,
+  ordinaryDeadlineMs: 2400000,
+  firstRunDeadlineMs: 3600000,
+});
+
+export function lkFollowupBudgets(manifest, provider) {
+  const profile = manifest?.lkFollowup;
+  if (profile === undefined) return null;
+  assert.equal(provider, "lk", "LK follow-up is LK-only");
+  assert.equal(profile.id, LK_FOLLOWUP_ID);
+  assert.equal(profile.baselineRunId, 46228995428);
+  assert.equal(
+    profile.baselineSource,
+    "f23fe0c07e06866d93b1f9f89c92987c0f27040f",
+  );
+  assert.equal(profile.promptPolicy, "source-verified-behavioral-controls-v1");
+  assert.deepEqual(profile.budgets, LK_FOLLOWUP_BUDGETS);
+  assert.equal(manifest.cohort?.provider, "lk");
+  assert.equal(manifest.cohort?.id, LK_FOLLOWUP_ID);
+  assert.equal(manifest.cohort?.model, "gpt-6.2-sol");
+  assert.equal(manifest.cohort?.historicalScoresUnchanged, true);
+  for (const field of [
+    "volcengineBudgetRetry",
+    "volcengineFullRound",
+    "volcengineGenerationRecovery",
+  ])
+    assert.equal(manifest[field], undefined, "conflicting execution profile");
+  return LK_FOLLOWUP_BUDGETS;
+}
+
+const controls = Object.freeze({
+  "verify-03":
+    "Exercise unknown model families against each independent provider-family guard present in the pricing implementation. A correct test for one provider does not cover another provider's fallback behavior.",
+  "verify-04":
+    "Build request-level pricing expectations from the frozen model's own pricing terms. Equal aggregate usage does not imply equal pricing buckets. Keep cache accounting and request-level long-context thresholds separate.",
+  "verify-07":
+    "Exercise both forward and backward pagination, including the first row after a cursor and the final body. Bound every cursor walk and fail on a repeated cursor or a page-count limit instead of looping indefinitely.",
+  "verify-10":
+    "Exercise an in-place authority state update as well as inventory additions/deletions. Compare the returned sequence with an independently constructed full snapshot; an unchanged file inventory must not hide a changed state.",
+  "verify-11":
+    "Use the same request ID in distinct sessions to test ownership. Check that the IDs used in record, settlement and readback assertions remain consistent; verify persisted snapshots independently.",
+  "verify-13":
+    "Use a valid small image as the positive control. Change only the opened handle's timestamps while preserving size, identity and valid content for the replacement control. Separately cover the pixel limit and resource closure.",
+  "verify-19":
+    "Explicitly cancel an active approval while it is pending. Assert the cancelled operation itself remains denied, then send its late acceptance while another request waits. A timeout alone does not exercise explicit cancellation.",
+  "verify-27":
+    "Derive draft field keys and admissible values from the actual request schema. A positive save/restore control must retain those fields before testing changed request, session or schema identity.",
+  "verify-30":
+    "Cover cumulative animation pixels separately from frame count, including formats with an additional fallback canvas. For each constraint test the accepted boundary and the first rejected value while other limits remain valid.",
+  "verify-32":
+    "Pass one decoded image result, rather than the whole batch, to a single-image drawing API. Cover cancellation and late completion separately from successful rendering.",
+});
+
+export function lkFollowupGuidance(manifest, provider, taskId) {
+  if (!lkFollowupBudgets(manifest, provider)) return "";
+  return `\nFollow-up execution policy ${LK_FOLLOWUP_ID} (a separate cohort; historical results are unchanged).
+The listed source files are starting points, not a read allowlist. You may inspect read-only transitive imports and related repository implementations needed to verify the public API, including the actual owner of a behavior. Never change those files.
+Write a concise working deliverable by the midpoint of the turn budget; use the remaining turns for bounded source/fixture checks and final readback. If the implementation is correct, still deliver independent tests. Do not end with an unchanged placeholder.
+Resolve every relative import from the deliverable directory. Construct fixtures using the current API and repository helpers: preserve branded admission contexts and canonical digests; await asynchronous mocks; use the DOM window's own Event constructor; encode boundary buffers with correct base64 padding. Confirm positive controls satisfy every prerequisite before introducing a negative condition.
+Use actual exported constants and error codes. Do not guess price totals, return fields, persistence schema or error names. Keep assertions about observable behavior independent of implementation text. Bound all polling and pagination loops.
+${controls[taskId] || "Cover every stated behavior using source-verified positive and negative controls."}`;
+}
+
+export function createLkProjectRevision(projectCommit, plan, catalog) {
+  assert.match(projectCommit, /^[a-f0-9]{40}$/u);
+  assert.notEqual(projectCommit, plan.commitSha);
+  assert.equal(plan.samples.length, 45);
+  return {
+    schema: "chainlesschain.verify01-project-revision/v2",
+    cohortId: "repaired-source-followup-lk-20261130",
+    parentProjectCommit: plan.commitSha,
+    parentPlanDigest: outcomeDigest(plan),
+    projectCommit,
+    selectedSampleIds: plan.samples.map((s) => s.id),
+    taskDeliverables: Object.fromEntries(
+      catalog.tasks.map((task) => [
+        task.id,
+        [
+          path.posix.join(
+            path.posix.dirname(task.expectedFiles[0]),
+            `verify-followup-${task.id.slice(-2)}${task.expectedFiles[0].endsWith(".md") ? ".md" : ".test.js"}`,
+          ),
+        ],
+      ]),
+    ),
+    reason:
+      "Fresh 36+9 LK follow-up on repaired source, including unknown Seed family pricing. Historical scores, task behaviors, assertions and mutation requirements stay unchanged. Prior candidates and diagnostic fixtures are excluded from the source archive.",
+  };
+}
+
+if (
+  process.argv[1] &&
+  path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
+) {
+  const { values } = parseArgs({
+    options: {
+      "project-commit": { type: "string" },
+      "output-file": { type: "string" },
+    },
+  });
+  const base = new URL(
+    "../../../docs/research/cli/verify01-plan-2026-10-13-volcengine/",
+    import.meta.url,
+  );
+  const read = (name) => JSON.parse(fs.readFileSync(new URL(name, base)));
+  const revision = createLkProjectRevision(
+    values["project-commit"],
+    read("plan.json"),
+    read("tasks.json"),
+  );
+  fs.mkdirSync(path.dirname(values["output-file"]), { recursive: true });
+  fs.writeFileSync(
+    values["output-file"],
+    JSON.stringify(revision, null, 2) + "\n",
+    { flag: "wx" },
+  );
+  console.log(values["output-file"]);
+}

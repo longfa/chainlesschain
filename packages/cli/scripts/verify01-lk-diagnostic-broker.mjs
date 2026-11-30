@@ -1,5 +1,7 @@
 /** LK transport for the native VERIFY01 diagnostic cohort. */
 import { LK_CHANNEL } from "../src/lib/llm-channel-presets.js";
+import assert from "node:assert/strict";
+import { LK_FOLLOWUP_BUDGETS } from "./verify01-lk-followup.mjs";
 import {
   createBoundedDiagnosticBroker,
   parseDiagnosticJson,
@@ -250,13 +252,30 @@ export function lkDiagnosticStreamUsage(raw, body) {
   return validateUsage(usage, finish, body.max_tokens);
 }
 
+export function lkDiagnosticPolicy(budgets) {
+  if (budgets?.modelTurns !== 40) return LK_BROKER;
+  assert.deepEqual(
+    budgets,
+    LK_FOLLOWUP_BUDGETS,
+    "unsupported LK budget profile",
+  );
+  return Object.freeze({
+    ...LK_BROKER,
+    maximumRequestsPerTask: budgets.physicalRequests,
+  });
+}
+
 export async function createLkDiagnosticBroker(options) {
+  const policy = lkDiagnosticPolicy(options.executionBudgets);
   return createBoundedDiagnosticBroker(options, {
-    policy: LK_BROKER,
+    policy,
+    ...(policy.maximumRequestsPerTask === 48
+      ? { maximumRequestAllowance: 48 }
+      : {}),
     route: "/v1/chat/completions",
     basePath: "/v1",
     request: (body, key, config) =>
-      requestFixedDiagnosticEndpoint(body, key, config, LK_BROKER),
+      requestFixedDiagnosticEndpoint(body, key, config, policy),
     body: lkDiagnosticBody,
     sseUsage: lkDiagnosticStreamUsage,
     jsonUsage: lkDiagnosticJsonUsage,

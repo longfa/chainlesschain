@@ -306,6 +306,14 @@ export function lookupRate(provider, model, table = PRICE_TABLE) {
       // An unrecognized new generation must not inherit an older family price.
       // Explicit operator overrides remain authoritative.
       if (
+        p === "volcengine" &&
+        /(?:^|[-./])seed-\d/u.test(m) &&
+        !e.explicitOverride &&
+        (!/^seed-\d/u.test(e.match) ||
+          !(m.endsWith(e.match) || m.includes(e.match + "-")))
+      )
+        continue;
+      if (
         e.match === "haiku" &&
         /(?:^|[.:/])(?:claude-)?haiku-(?:[5-9]|\d{2,})(?:[.-]|$)/u.test(m) &&
         !e.explicitOverride

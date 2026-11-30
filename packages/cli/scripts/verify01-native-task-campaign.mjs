@@ -22,6 +22,7 @@ import {
   nativeProviderProfile,
 } from "./verify01-native-provider-profile.mjs";
 import { runtimeRepairBinding } from "./verify01-volcengine-historical-retry.mjs";
+import { lkFollowupGuidance } from "./verify01-lk-followup.mjs";
 import {
   nativeExecutionBudgets,
   loadVolcengineBudgetRetry,
@@ -37,6 +38,7 @@ import {
 import {
   loadNativeProjectRevision,
   nativeProjectArchivePaths,
+  assertNativeRevisionProvider,
 } from "./verify01-project-revision.mjs";
 
 const repository = fileURLToPath(new URL("../../../", import.meta.url));
@@ -143,6 +145,13 @@ export function verifyNativePrereleaseInstall(
 
 export function validateNativeProjectSelection(binding, sampleIds) {
   if (!binding) return;
+  if (
+    sampleIds === undefined &&
+    binding.schema === "chainlesschain.verify01-project-revision/v2" &&
+    binding.selectedSampleIds.length === 45 &&
+    new Set(binding.selectedSampleIds).size === 45
+  )
+    return;
   assert.ok(
     Array.isArray(sampleIds) && sampleIds.length > 0,
     "repaired-source follow-up requires an explicit sample subset",
@@ -251,9 +260,9 @@ export function nativeTaskPrompt(
   task,
   spec,
   sample,
-  { repairedSource = false, modelTurns = 20 } = {},
+  { repairedSource = false, modelTurns = 20, followupGuidance = "" } = {},
 ) {
-  return `${task.prompt}\n\nThis is an unseeded native ${sample.stratum} execution, sample ${sample.id}, kind ${sample.kind}. No previous candidate or repair feedback is supplied. First-run and ordinary samples use independent profiles and workspaces.
+  return `${task.prompt}\n\nThis is an unseeded native ${sample.stratum} execution, sample ${sample.id}, kind ${sample.kind}. ${followupGuidance ? "No previous candidate is supplied. This follow-up includes an explicit source/fixture guidance policy." : "No previous candidate or repair feedback is supplied."} First-run and ordinary samples use independent profiles and workspaces.
 Read the frozen source and relevant existing tests before writing. Verify actual exported APIs, argument names, return fields and fixture construction. Read bounded slices and avoid repeated unchanged reads.
 Frozen source files: ${task.sourcePaths.join(", ")}
 Related existing tests: ${spec.baselineTests.join(", ")}
@@ -265,7 +274,7 @@ Before finishing, audit your selected independent conditions against the actual 
 If an intended behavioral assertion exposes a defect in the frozen implementation, keep that assertion and explain the implementation defect in your final response; distinguish it from a test assumption or fixture error.
 Source and existing tests are read-only. Describe implementation defects in your final response instead of modifying source. Only six file tools are available; no shell, code execution, MCP or network tools. Do not inspect node_modules or paths outside the project.
 An independent checker runs baseline, candidate and behavioral coverage tests later in network-disabled Linux Docker. Native generation does not imply native test execution. Do not claim tests passed.
-You have ${modelTurns} model turns. Write early enough to read back the completed deliverable, then finish with a concise account and limitations.`;
+You have ${modelTurns} model turns. Write early enough to read back the completed deliverable, then finish with a concise account and limitations.${followupGuidance}`;
 }
 
 /** Includes links and empty directories; never follows links. */
@@ -709,6 +718,7 @@ export async function runNativeCampaign(options) {
     "packages/cli/scripts/verify01-volcengine-diagnostic-broker.mjs",
     "packages/cli/scripts/verify01-native-provider-profile.mjs",
     "packages/cli/scripts/verify01-native-execution-budgets.mjs",
+    "packages/cli/scripts/verify01-lk-followup.mjs",
     "packages/cli/scripts/verify01-volcengine-historical-retry.mjs",
     "packages/cli/scripts/verify01-volcengine-public140-full.mjs",
     "packages/cli/scripts/verify01-volcengine-public147-full.mjs",
@@ -816,6 +826,7 @@ export async function runNativeCampaign(options) {
       basePlanDigest: DIAGNOSTIC.planDigest,
     });
   validateNativeProjectSelection(revisionBinding, sampleIds);
+  assertNativeRevisionProvider(revisionBinding, provider);
   if (
     packageManifest?.volcengineBudgetRetry ||
     packageManifest?.volcengineFullRound ||
@@ -882,7 +893,8 @@ export async function runNativeCampaign(options) {
     ...(runtimeRepair ? { runtimeRepair } : {}),
     ...(packageManifest?.volcengineBudgetRetry ||
     packageManifest?.volcengineFullRound ||
-    packageManifest?.volcengineGenerationRecovery
+    packageManifest?.volcengineGenerationRecovery ||
+    packageManifest?.lkFollowup
       ? { executionBudgets: budgets }
       : {}),
     frozenArchiveDigest: hash(fs.readFileSync(archive)),
@@ -1336,6 +1348,11 @@ export async function runNativeCampaign(options) {
         {
           repairedSource: revisionBinding !== null,
           modelTurns: budgets.modelTurns,
+          followupGuidance: lkFollowupGuidance(
+            packageManifest,
+            provider,
+            task.id,
+          ),
         },
       );
       save(`${sample.id}/prompt.txt`, prompt);

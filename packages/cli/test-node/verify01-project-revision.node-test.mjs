@@ -6,7 +6,10 @@ import { fileURLToPath } from "node:url";
 import {
   loadNativeProjectRevision,
   nativeProjectArchivePaths,
+  assertNativeRevisionProvider,
 } from "../scripts/verify01-project-revision.mjs";
+import { createLkProjectRevision } from "../scripts/verify01-lk-followup.mjs";
+import { validateNativeProjectSelection } from "../scripts/verify01-native-task-campaign.mjs";
 import { outcomeDigest } from "../src/lib/eval/outcomes.js";
 import { validateVerify01Bundle } from "../src/lib/eval/verify01-contracts.js";
 
@@ -82,6 +85,62 @@ test("no explicit revision preserves the frozen inputs and identity", () => {
   assert.equal(result.revisionBinding, null);
   assert.throws(() =>
     loadNativeProjectRevision({ ...options, revisionFile: "" }),
+  );
+});
+
+test("LK repaired source projects all 45 fresh deliverables and excludes old failure evidence", (t) => {
+  const f = fixture(t);
+  const base = new URL(
+    "../../../docs/research/cli/verify01-plan-2026-10-13-volcengine/",
+    import.meta.url,
+  );
+  const read = (name) => JSON.parse(fs.readFileSync(new URL(name, base)));
+  const original = {
+    plan: read("plan.json"),
+    catalog: read("tasks.json"),
+    bindings: read("comparison-bindings.json"),
+  };
+  const revision = createLkProjectRevision(
+    "c".repeat(40),
+    original.plan,
+    original.catalog,
+  );
+  fs.writeFileSync(f.file, JSON.stringify(revision));
+  const result = loadNativeProjectRevision({
+    ...original,
+    revisionFile: f.relative,
+    baseProjectCommit: original.plan.commitSha,
+    basePlanDigest: outcomeDigest(original.plan),
+  });
+  validateVerify01Bundle({ ...result, expectedPlanDigest: result.planDigest });
+  assert.equal(result.plan.samples.length, 45);
+  assert.equal(result.catalog.tasks.length, 36);
+  for (const task of result.catalog.tasks) {
+    const parent = original.catalog.tasks.find((t) => t.id === task.id);
+    assert.equal(
+      path.posix.dirname(task.expectedFiles[0]),
+      path.posix.dirname(parent.expectedFiles[0]),
+    );
+    assert.notDeepEqual(task.expectedFiles, parent.expectedFiles);
+    assert.equal(task.prompt, parent.prompt);
+    assert.equal(
+      task.expectedFiles[0].endsWith(".md"),
+      parent.expectedFiles[0].endsWith(".md"),
+    );
+  }
+  assertNativeRevisionProvider(result.revisionBinding, "lk");
+  assert.throws(() =>
+    assertNativeRevisionProvider(result.revisionBinding, "openai"),
+  );
+  validateNativeProjectSelection(result.revisionBinding, undefined);
+  validateNativeProjectSelection(result.revisionBinding, ["verify-01"]);
+  assert.throws(() =>
+    validateNativeProjectSelection(result.revisionBinding, ["verify-99"]),
+  );
+  const paths = nativeProjectArchivePaths(result.revisionBinding);
+  assert.ok(paths.includes(":(exclude)VERIFY01-*"));
+  assert.ok(
+    paths.includes(":(exclude)packages/cli/test-node/fixtures/verify01-*"),
   );
 });
 

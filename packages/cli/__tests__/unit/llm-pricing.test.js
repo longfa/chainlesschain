@@ -134,6 +134,49 @@ describe("llm-pricing — lookupRate", () => {
     ).toBe("seed-1-6");
   });
 
+  it("leaves unknown Seed generations unpriced while honoring explicit overrides", () => {
+    const model = "doubao-seed-3-0-pro-260215";
+    expect(lookupRate("volcengine", model)).toBeNull();
+    expect(lookupRate("volcengine", "doubao-seed-2-1-pro")).toBeNull();
+    expect(lookupRate("volcengine", "doubao-seed-1-60-pro")).toBeNull();
+    expect(
+      estimateCost({
+        provider: "volcengine",
+        model,
+        inputTokens: 1e6,
+        outputTokens: 1e6,
+      }),
+    ).toMatchObject({ matched: false, totalCost: 0, rate: null });
+    const rolled = priceRollup({
+      byModel: [
+        {
+          provider: "volcengine",
+          model: "doubao-seed-2-0-pro-260215",
+          inputTokens: 1e6,
+          outputTokens: 0,
+          totalTokens: 1e6,
+          calls: 1,
+        },
+        {
+          provider: "volcengine",
+          model,
+          inputTokens: 1e6,
+          outputTokens: 0,
+          totalTokens: 1e6,
+          calls: 1,
+        },
+      ],
+    });
+    expect(rolled.cost).toMatchObject({ totalCost: 0.5, unpricedCount: 1 });
+    const overrides = mergePricing({
+      volcengine: [{ match: "seed", in: 1, out: 2 }],
+    });
+    expect(lookupRate("volcengine", model, overrides)).toMatchObject({
+      in: 1,
+      out: 2,
+    });
+  });
+
   it("prices the DeepSeek V4 models used by protected quality evals", () => {
     expect(
       lookupRate("volcengine", "deepseek-v4-flash-ga-260731"),

@@ -224,7 +224,16 @@ jobs:
                 }
               }
             }
-            if (project.revisionBinding && provider !== "openai") throw new Error("repaired-source follow-up requires the explicit OpenAI diagnostic cohort");
+            if (project.revisionBinding) {
+              const {assertNativeRevisionProvider} = await import("./packages/cli/scripts/verify01-project-revision.mjs");
+              assertNativeRevisionProvider(project.revisionBinding, provider);
+              if (provider === "lk") {
+                const {nativeExecutionBudgets} = await import("./packages/cli/scripts/verify01-native-execution-budgets.mjs");
+                const manifest = JSON.parse(packageBinding.bytes.toString("utf8"));
+                if (!manifest.lkFollowup) throw new Error("LK repaired source requires an explicit follow-up execution profile");
+                nativeExecutionBudgets(manifest, provider);
+              }
+            }
             if (!run && provider === "lk" && process.env.LK_CREDENTIAL_PRESENT !== "true") throw new Error("Dedicated repository LK_VERIFY01_API_KEY is required for LK generation");
             if (provider === "openai") {
               if (!["latest", "prerelease"].includes(packageSet)) throw new Error("OpenAI cohort requires an explicit public or prerelease package set");
@@ -269,7 +278,12 @@ jobs:
               assertUnfinishedNativeSamples(ids, {versionsFile: process.env.NATIVE_PACKAGE_SET_FILE || undefined});
             }
             const taskPlan = JSON.parse(fs.readFileSync("docs/research/cli/verify01-plan-2026-10-13-volcengine/plan.json", "utf8"));
-            rows = nativeProviderCells(rows, taskPlan, ids, provider, {isolateJetbrains: freshVolcengineRound, isolateAllSamples: Boolean(budgetRetry), sampleIdsByGroup: budgetRetry?.sampleIdsByGroup});
+            const lkFollowup = provider === "lk" && Boolean(JSON.parse(packageBinding.bytes.toString("utf8")).lkFollowup);
+            if (lkFollowup) {
+              const {nativeExecutionBudgets} = await import("./packages/cli/scripts/verify01-native-execution-budgets.mjs");
+              nativeExecutionBudgets(JSON.parse(packageBinding.bytes.toString("utf8")), provider);
+            }
+            rows = nativeProviderCells(rows, taskPlan, ids, provider, {isolateJetbrains: freshVolcengineRound, isolateAllSamples: Boolean(budgetRetry) || lkFollowup, sampleIdsByGroup: budgetRetry?.sampleIdsByGroup});
             fs.appendFileSync(process.env.GITHUB_OUTPUT, `matrix=${JSON.stringify({include: rows})}\ngroups=${JSON.stringify([...new Set(rows.map(row => row.group))])}\n`);
             fs.appendFileSync(process.env.GITHUB_OUTPUT, `acceptance_matrix=${JSON.stringify({include: rows.map(({group, cell_id, sample_ids}) => ({group, cell_id, sample_ids}))})}\n`);
             fs.appendFileSync(process.env.GITHUB_OUTPUT, `sample_key=${sampleKey}\n`);
@@ -449,6 +463,49 @@ jobs:
         with:
           name: verify01-volc139-results-${{ github.sha }}
           path: ${{ runner.temp }}/verify01-volc139-results/
+          if-no-files-found: error
+          retention-days: 14
+
+  collect_native_acceptance:
+    needs: [validate, generate, accept]
+    if: >-
+      always() && needs.validate.result == 'success' &&
+      (inputs.provider == 'lk' || inputs.provider == 'openai') &&
+      inputs.hosts == 'all' && inputs.entries == 'all' &&
+      inputs.sample_ids == '' && inputs.accept_existing_run == ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22.12.0"
+      - name: Prepare operator workspace dependency
+        run: >-
+          npm ci --workspace @chainlesschain/context-memory-kernel
+          --include-workspace-root=false --omit=dev --ignore-scripts
+          --legacy-peer-deps --no-audit --no-fund
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: verify01-native-acceptance-*-${{ github.sha }}
+          path: ${{ runner.temp }}/native-acceptance-artifacts
+      - name: Aggregate all 45 samples including failures and missing evidence
+        env:
+          NATIVE_PROJECT_REVISION_FILE: ${{ inputs.project_revision_file || '' }}
+        run: >-
+          node packages/cli/scripts/verify01-native-acceptance-report.mjs
+          --input-dir "${{ runner.temp }}/native-acceptance-artifacts"
+          --source "${{ github.sha }}" --package-set-file "$NATIVE_PACKAGE_SET_FILE"
+          --project-revision-file "$NATIVE_PROJECT_REVISION_FILE"
+          --output-dir "${{ runner.temp }}/native-acceptance-report"
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: verify01-native-acceptance-report-${{ github.sha }}
+          path: ${{ runner.temp }}/native-acceptance-report/
           if-no-files-found: error
           retention-days: 14
 

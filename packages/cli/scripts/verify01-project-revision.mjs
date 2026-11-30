@@ -22,10 +22,38 @@ const ARCHIVE_PATHS = Object.freeze([
   ":(exclude).github/workflows/verify01-*",
 ]);
 const EXCLUSIONS_DIGEST = outcomeDigest(ARCHIVE_PATHS.slice(1));
+const FOLLOWUP_ARCHIVE_PATHS = Object.freeze([
+  ...ARCHIVE_PATHS,
+  ":(exclude)packages/cli/test-node/fixtures/verify01-*",
+  ":(exclude)VERIFY01-*",
+]);
+const FOLLOWUP_EXCLUSIONS_DIGEST = outcomeDigest(
+  FOLLOWUP_ARCHIVE_PATHS.slice(1),
+);
+const FOLLOWUP_PROJECTION_POLICY =
+  "chainlesschain.verify01-repaired-source-projection/v2";
+
+export function assertNativeRevisionProvider(revisionBinding, provider) {
+  if (!revisionBinding) return;
+  assert.equal(
+    provider,
+    revisionBinding.schema === "chainlesschain.verify01-project-revision/v2"
+      ? "lk"
+      : "openai",
+    "repaired-source provider differs from explicit revision identity",
+  );
+}
 
 /** Shared generation/checker archive projection; frozen runs keep the full tree. */
 export function nativeProjectArchivePaths(revisionBinding) {
   if (revisionBinding === null || revisionBinding === undefined) return [];
+  if (
+    revisionBinding.schema === "chainlesschain.verify01-project-revision/v2"
+  ) {
+    assert.equal(revisionBinding.projectionPolicy, FOLLOWUP_PROJECTION_POLICY);
+    assert.equal(revisionBinding.exclusionsDigest, FOLLOWUP_EXCLUSIONS_DIGEST);
+    return [...FOLLOWUP_ARCHIVE_PATHS];
+  }
   assert.equal(revisionBinding.projectionPolicy, PROJECTION_POLICY);
   assert.equal(revisionBinding.exclusionsDigest, EXCLUSIONS_DIGEST);
   return [...ARCHIVE_PATHS];
@@ -134,7 +162,19 @@ export function loadNativeProjectRevision({
   const absolute = repositoryPath(revisionFile, true);
   const bytes = fs.readFileSync(absolute);
   const revision = parseManifest(bytes);
-  assert.equal(revision.schema, "chainlesschain.verify01-project-revision/v1");
+  assert.ok(
+    [
+      "chainlesschain.verify01-project-revision/v1",
+      "chainlesschain.verify01-project-revision/v2",
+    ].includes(revision.schema),
+  );
+  const followup =
+    revision.schema === "chainlesschain.verify01-project-revision/v2";
+  if (followup)
+    assert.match(
+      revision.cohortId,
+      /^repaired-source-followup-lk-[a-z0-9-]+$/u,
+    );
   assert.match(revision.cohortId, /^repaired-source-followup(?:-[a-z0-9]+)*$/u);
   assert.match(baseProjectCommit, /^[a-f0-9]{40}$/u);
   assert.match(basePlanDigest, /^sha256:[a-f0-9]{64}$/u);
@@ -210,11 +250,20 @@ export function loadNativeProjectRevision({
   );
   for (const taskId of selectedTasks) {
     assert.match(taskId, /^verify-\d{2}$/u);
-    const expected = `packages/cli/__tests__/repair137-${taskId}.test.js`;
+    const original = catalog.tasks.find(
+      (task) => task.id === taskId,
+    ).expectedFiles;
+    assert.equal(original.length, 1, "one original task deliverable required");
+    const expected = followup
+      ? path.posix.join(
+          path.posix.dirname(original[0]),
+          `verify-followup-${taskId.slice(-2)}${original[0].endsWith(".md") ? ".md" : ".test.js"}`,
+        )
+      : `packages/cli/__tests__/repair137-${taskId}.test.js`;
     assert.deepEqual(
       deliverables[taskId],
       [expected],
-      "only fresh repair137 test deliverables are allowed",
+      "only fresh repair137 or cohort-specific follow-up deliverables are allowed",
     );
     repositoryPath(expected);
   }
@@ -226,14 +275,20 @@ export function loadNativeProjectRevision({
     if (selectedTasks.has(task.id))
       task.expectedFiles = [...deliverables[task.id]];
   const revisionDigest = hash(bytes);
+  const projectionPolicy = followup
+    ? FOLLOWUP_PROJECTION_POLICY
+    : PROJECTION_POLICY;
+  const exclusionsDigest = followup
+    ? FOLLOWUP_EXCLUSIONS_DIGEST
+    : EXCLUSIONS_DIGEST;
   projectedPlan.sourceRevision = {
     cohortId: revision.cohortId,
     manifestDigest: revisionDigest,
     parentPlanDigest: basePlanDigest,
     parentProjectCommit: baseProjectCommit,
     formalSample: false,
-    projectionPolicy: PROJECTION_POLICY,
-    exclusionsDigest: EXCLUSIONS_DIGEST,
+    projectionPolicy,
+    exclusionsDigest,
   };
   const projectedBindings =
     bindings === undefined ? undefined : structuredClone(bindings);
@@ -285,8 +340,8 @@ export function loadNativeProjectRevision({
       projectCommit: revision.projectCommit,
       selectedSampleIds: [...revision.selectedSampleIds],
       formalSample: false,
-      projectionPolicy: PROJECTION_POLICY,
-      exclusionsDigest: EXCLUSIONS_DIGEST,
+      projectionPolicy,
+      exclusionsDigest,
       reason: revision.reason,
     },
   };

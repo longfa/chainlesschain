@@ -12,10 +12,12 @@ import {
 } from "./verify01-openai-diagnostic-broker.mjs";
 import {
   LK_BROKER,
+  lkDiagnosticPolicy,
   createLkDiagnosticBroker,
 } from "./verify01-lk-diagnostic-broker.mjs";
 import { nativeExecutionBudgets } from "./verify01-native-execution-budgets.mjs";
 import { runtimeRepairBinding } from "./verify01-volcengine-historical-retry.mjs";
+import { assertNativeRevisionProvider } from "./verify01-project-revision.mjs";
 
 /** Operator selection only; existing Volcengine cohorts retain their policy. */
 export function nativeProviderProfile(
@@ -33,7 +35,7 @@ export function nativeProviderProfile(
       cohortKind: "lk-native-diagnostic",
       model: LK_BROKER.model,
       keyEnvironment: "CC_API_KEY",
-      policy: LK_BROKER,
+      policy: lkDiagnosticPolicy(budgets),
       createBroker: createLkDiagnosticBroker,
       defaultThinkingPreserved: true,
     });
@@ -103,7 +105,8 @@ export function assertNativeProviderIdentity(
   if (
     manifest?.volcengineBudgetRetry ||
     manifest?.volcengineFullRound ||
-    manifest?.volcengineGenerationRecovery
+    manifest?.volcengineGenerationRecovery ||
+    manifest?.lkFollowup
   )
     assert.deepEqual(summary.executionBudgets, budgets);
   const hash = (value) =>
@@ -122,7 +125,7 @@ export function assertNativeProviderIdentity(
     assert.equal(summary.projectCommit, projectIdentity.projectCommit);
     assert.equal(summary.planDigest, projectIdentity.planDigest);
   }
-  if (revision) assert.equal(provider, "openai");
+  assertNativeRevisionProvider(revision, provider);
   assert.equal(
     summary.cohortKind,
     runtimeRepair
