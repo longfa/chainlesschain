@@ -1,0 +1,171 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import {
+  nativeExecutionBudgets,
+  DEFAULT_NATIVE_BUDGETS,
+} from "../scripts/verify01-native-execution-budgets.mjs";
+import {
+  LK_FOLLOWUP_BUDGETS,
+  lkFollowupGuidance,
+} from "../scripts/verify01-lk-followup.mjs";
+import { nativeProviderProfile } from "../scripts/verify01-native-provider-profile.mjs";
+import {
+  createLkDiagnosticBroker,
+  LK_BROKER,
+} from "../scripts/verify01-lk-diagnostic-broker.mjs";
+import { nativeTaskPrompt } from "../scripts/verify01-native-task-campaign.mjs";
+import { nativeProviderCells } from "../scripts/verify01-native-round-matrix.mjs";
+
+const manifest = JSON.parse(
+  fs.readFileSync(
+    new URL(
+      "../../../docs/research/cli/verify01-package-sets/2026-11-30-lk-public167-recovery.json",
+      import.meta.url,
+    ),
+  ),
+);
+
+test("LK follow-up is explicit, source-bound and does not change legacy budgets", () => {
+  assert.deepEqual(nativeExecutionBudgets(manifest, "lk"), LK_FOLLOWUP_BUDGETS);
+  assert.equal(nativeExecutionBudgets({}, "lk"), DEFAULT_NATIVE_BUDGETS);
+  assert.equal(
+    nativeExecutionBudgets({}, "volcengine"),
+    DEFAULT_NATIVE_BUDGETS,
+  );
+  assert.throws(
+    () => nativeExecutionBudgets(manifest, "volcengine"),
+    /LK-only/,
+  );
+  for (const field of [
+    "id",
+    "baselineRunId",
+    "baselineSource",
+    "promptPolicy",
+    "budgets",
+  ]) {
+    const changed = structuredClone(manifest);
+    changed.lkFollowup[field] = null;
+    assert.throws(() => nativeExecutionBudgets(changed, "lk"));
+  }
+  assert.equal(nativeProviderProfile("lk").policy.maximumRequestsPerTask, 24);
+  assert.equal(
+    nativeProviderProfile("lk", { budgets: LK_FOLLOWUP_BUDGETS }).policy
+      .maximumRequestsPerTask,
+    48,
+  );
+});
+
+test("guidance fixes read scope and behavioral coverage without revealing mutation source", () => {
+  assert.equal(lkFollowupGuidance({}, "lk", "verify-01"), "");
+  for (const id of [
+    "verify-01",
+    "verify-07",
+    "verify-10",
+    "verify-13",
+    "verify-19",
+    "verify-30",
+  ]) {
+    const guidance = lkFollowupGuidance(manifest, "lk", id);
+    const prompt = nativeTaskPrompt(
+      {
+        prompt: "original task",
+        sourcePaths: ["source.js"],
+        expectedFiles: ["test.js"],
+      },
+      { baselineTests: [] },
+      { id, stratum: "linux-cli", kind: "task" },
+      { modelTurns: 40, followupGuidance: guidance },
+    );
+    assert.match(prompt, /not a read allowlist/);
+    assert.match(prompt, /40 model turns/);
+    assert.match(prompt, /readback/);
+    assert.ok(
+      !/skip-after-cursor-first-row|pending\.resolve|find:|replace:/u.test(
+        prompt,
+      ),
+    );
+  }
+});
+
+test("expanded LK round isolates every sample within the per-job deadline", () => {
+  const plan = JSON.parse(
+    fs.readFileSync(
+      new URL(
+        "../../../docs/research/cli/verify01-plan-2026-10-13-volcengine/plan.json",
+        import.meta.url,
+      ),
+    ),
+  );
+  const rows = ["win32", "linux", "darwin"].flatMap((platform) =>
+    ["cli", "vscode", "jetbrains"].map((entry) => ({
+      group: `${platform}-${entry}`,
+      entry,
+    })),
+  );
+  const cells = nativeProviderCells(rows, plan, undefined, "lk", {
+    isolateAllSamples: true,
+  });
+  assert.equal(cells.length, 45);
+  assert.equal(new Set(cells.map((cell) => cell.sample_ids)).size, 45);
+  assert.ok(cells.every((cell) => cell.sample_count === 1));
+  assert.equal(nativeProviderCells(rows, plan, undefined, "lk").length, 21);
+});
+
+test("real LK broker permits the expanded physical allowance and fences request 49", async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "cc-lk-budget48-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  let called = 0;
+  const broker = await createLkDiagnosticBroker({
+    outputDir: path.join(root, "broker"),
+    key: "offline-fixture-key",
+    allowedTaskIds: ["verify-33"],
+    executionBudgets: LK_FOLLOWUP_BUDGETS,
+    maximumRequestsPerTask: 48,
+    requestImpl: async () => {
+      called++;
+      return {
+        status: 200,
+        raw: Buffer.from(
+          JSON.stringify({
+            model: LK_BROKER.model,
+            choices: [
+              {
+                index: 0,
+                message: { role: "assistant", content: "fixture" },
+                finish_reason: "stop",
+              },
+            ],
+            usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
+          }),
+        ),
+      };
+    },
+  });
+  try {
+    broker.beginTask("verify-33");
+    for (let n = 0; n < 49; n++) {
+      const response = await fetch(broker.baseUrl + "/chat/completions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + broker.childKey,
+        },
+        body: JSON.stringify({
+          model: LK_BROKER.model,
+          messages: [{ role: "user", content: "fixture" }],
+          tools: [{ type: "function", function: { name: "read_file" } }],
+        }),
+      });
+      await response.text();
+      if (n < 48) assert.equal(response.status, 200);
+      else assert.notEqual(response.status, 200);
+    }
+    assert.equal(called, 48);
+    assert.equal(broker.taskStatus("verify-33").physicalRequestsStarted, 48);
+  } finally {
+    await broker.close();
+  }
+});

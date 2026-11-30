@@ -325,7 +325,7 @@ test("native review opt-in is strict and observation requires a runtime event", 
   );
   assert.equal(evidence.observed, true);
   assert.equal(evidence.completed, null);
-  assert.throws(() => inspectNativeChangeReview("not json", true));
+  assert.equal(inspectNativeChangeReview("not json", true).observed, false);
 });
 
 test("dispatcher review opt-in preserves legacy argv and is journal-bound", (t) => {

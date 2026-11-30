@@ -159,7 +159,7 @@ export function reviewDockerArgs({
   ];
 }
 
-export function parseReviewTests(
+function parseReviewTestsRaw(
   result,
   { mutant = false, baseline = false } = {},
 ) {
@@ -244,6 +244,74 @@ export function parseReviewTests(
     passed: report.numPassedTests,
     failed: report.numFailedTests,
   };
+}
+
+/** Keep the strict verdict, but retain the failing stage and bounded diagnostics. */
+export function parseReviewTests(result, options = {}) {
+  let report;
+  try {
+    report = JSON.parse((result.stdout || "").trim());
+  } catch {}
+  try {
+    requireCondition(
+      ![124, 137, 143].includes(result.status),
+      "test runner failed or timed out",
+    );
+    return parseReviewTestsRaw(result, options);
+  } catch (error) {
+    const files = Array.isArray(report?.testResults) ? report.testResults : [];
+    const fileFailures = files
+      .filter((file) => file.message)
+      .slice(0, 10)
+      .map((file) => ({
+        name: file.name,
+        message: String(file.message).slice(-4000),
+      }));
+    const failedTests = files
+      .flatMap((file) => file.assertionResults || [])
+      .filter((test) => test.status === "failed")
+      .slice(0, 20)
+      .map((test) => ({
+        name: test.fullName || test.title,
+        messages: (test.failureMessages || [])
+          .slice(0, 2)
+          .map((m) => String(m).slice(-4000)),
+      }));
+    const timedOut =
+      result.error || result.signal || [124, 137, 143].includes(result.status);
+    const code = timedOut
+      ? "TEST_RUNNER_INTERRUPTED"
+      : !report
+        ? "TEST_REPORT_INVALID"
+        : fileFailures.length && !report.numTotalTests
+          ? "TEST_LOAD_FAILED"
+          : !report.numTotalTests
+            ? "TEST_CASES_MISSING"
+            : /skipped, pending/u.test(error.message)
+              ? "TEST_CASES_SKIPPED"
+              : options.mutant
+                ? "MUTANT_NOT_REJECTED_BY_ASSERTION"
+                : options.baseline
+                  ? "BASELINE_REGRESSION"
+                  : "CANDIDATE_REGRESSION";
+    error.diagnostics = {
+      code,
+      stage: options.mutant
+        ? "mutation"
+        : options.baseline
+          ? "baseline"
+          : "candidate",
+      exitCode: result.status ?? null,
+      signal: result.signal ?? null,
+      error: result.error?.message ?? null,
+      total: report?.numTotalTests ?? null,
+      failedTests,
+      fileFailures,
+      stdoutTail: String(result.stdout || "").slice(-2000),
+      stderrTail: String(result.stderr || "").slice(-4000),
+    };
+    throw error;
+  }
 }
 
 export function applyReviewMutation(source, mutant) {
@@ -664,6 +732,7 @@ export function runReviewStage(
   } catch (error) {
     receipt.pass = false;
     receipt.detail = error.message;
+    receipt.failure = error.diagnostics;
   } finally {
     if (sourceFile && original) {
       requireCondition(

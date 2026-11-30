@@ -1,0 +1,134 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import os from "node:os";
+import { createHash } from "node:crypto";
+import { collectNativeAcceptance } from "../scripts/verify01-native-acceptance-report.mjs";
+import { outcomeDigest } from "../src/lib/eval/outcomes.js";
+
+function fixture(t) {
+  const inputDir = fs.mkdtempSync(
+    path.join(os.tmpdir(), "cc-acceptance-report-"),
+  );
+  t.after(() => fs.rmSync(inputDir, { recursive: true, force: true }));
+  const root = path.join(inputDir, "artifact"),
+    source = "a".repeat(40);
+  const packages = {
+    versions: { cli: "0.166.167" },
+    packageSetDigest: `sha256:${"b".repeat(64)}`,
+  };
+  const sample = {
+    id: "verify-01",
+    taskId: "verify-01",
+    stratum: "win32-cli-volcengine",
+  };
+  const plan = { commitSha: "c".repeat(40), samples: [sample] };
+  fs.mkdirSync(path.join(root, "verify-01"), { recursive: true });
+  fs.mkdirSync(path.join(root, "pack"));
+  const stage = (name) => {
+    const bytes = JSON.stringify({
+      taskId: sample.id,
+      stage: name,
+      pass: true,
+    });
+    const receiptPath = `pack/${name}.json`;
+    fs.writeFileSync(path.join(root, receiptPath), bytes);
+    return {
+      pass: true,
+      receiptPath,
+      receiptDigest:
+        "sha256:" + createHash("sha256").update(bytes).digest("hex"),
+    };
+  };
+  const row = {
+    sampleId: sample.id,
+    taskId: sample.taskId,
+    ...packages,
+    generationPassed: true,
+    candidateAcceptancePassed: true,
+    passed: true,
+    setup: stage("setup"),
+    check: stage("check"),
+    finishedAt: "2026-11-30T00:00:00Z",
+  };
+  const summary = {
+    schema: "chainlesschain.verify01-native-task-acceptance/v1",
+    executionSourceCommit: source,
+    deliverySourceCommit: source,
+    projectCommit: plan.commitSha,
+    planDigest: outcomeDigest(plan),
+    ...packages,
+    acceptanceHost: "linux-docker",
+    group: "win32-cli",
+    selectedSampleIds: [sample.id],
+    samples: [row],
+    finishedAt: row.finishedAt,
+  };
+  const save = () => {
+    fs.writeFileSync(path.join(root, "summary.json"), JSON.stringify(summary));
+    fs.writeFileSync(
+      path.join(root, "verify-01/result.json"),
+      JSON.stringify(row),
+    );
+  };
+  save();
+  return {
+    inputDir,
+    root,
+    row,
+    summary,
+    save,
+    options: { inputDir, source, packages, plan },
+  };
+}
+
+test("complete report binds samples, source, package identities and receipt bytes", (t) => {
+  const f = fixture(t),
+    report = collectNativeAcceptance(f.options);
+  assert.equal(report.complete, true);
+  assert.equal(report.passed, 1);
+  assert.equal(report.total, 1);
+  assert.equal(report.formalSample, false);
+  fs.appendFileSync(path.join(f.root, "pack/check.json"), " ");
+  assert.throws(
+    () => collectNativeAcceptance(f.options),
+    /receipt digest mismatch/,
+  );
+});
+
+test("missing evidence remains in the denominator and contradictory success cannot pass", (t) => {
+  const f = fixture(t);
+  fs.renameSync(
+    path.join(f.root, "summary.json"),
+    path.join(f.root, "summary.missing"),
+  );
+  const missing = collectNativeAcceptance(f.options);
+  assert.equal(missing.total, 1);
+  assert.equal(missing.passed, 0);
+  assert.equal(missing.status, "INSUFFICIENT_EVIDENCE");
+  assert.deepEqual(missing.missing, ["verify-01"]);
+  f.row.generationPassed = false;
+  f.save();
+  assert.throws(() => collectNativeAcceptance(f.options));
+});
+
+test("substituted identities, unexpected samples and duplicates are rejected", (t) => {
+  const f = fixture(t);
+  f.summary.deliverySourceCommit = "d".repeat(40);
+  f.save();
+  assert.throws(() => collectNativeAcceptance(f.options));
+  f.summary.deliverySourceCommit = f.options.source;
+  f.save();
+  assert.throws(() =>
+    collectNativeAcceptance({
+      ...f.options,
+      revisionBinding: { schema: "other" },
+    }),
+  );
+  fs.cpSync(f.root, path.join(f.inputDir, "duplicate"), { recursive: true });
+  assert.throws(
+    () => collectNativeAcceptance(f.options),
+    /duplicate acceptance sample/,
+  );
+});

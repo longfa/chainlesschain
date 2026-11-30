@@ -34,7 +34,11 @@ import {
   nativeProjectArchivePaths,
 } from "./verify01-project-revision.mjs";
 import { runCaptured } from "./verify01-first-run-cli-diagnostic.mjs";
-import { verifyAgentTerminal } from "../src/lib/eval/stream-terminal.js";
+import {
+  parseAgentStream,
+  verifyAgentTerminal,
+} from "../src/lib/eval/stream-terminal.js";
+import { NATIVE_DELIVERY_RECOVERY_POLICY } from "../src/lib/native-delivery-recovery.js";
 import { deriveLegacyWindowsTarTree } from "./verify01-legacy-windows-tar.mjs";
 
 const repository = fileURLToPath(new URL("../../../", import.meta.url));
@@ -51,11 +55,30 @@ export function assessNativeGeneration(native, stream, entry) {
     allowSessionEnd: entry !== "cli",
   });
   const model = native.model || {};
+  const recoveryEvents = parseAgentStream(stream).events.filter(
+    (event) => event.type === "native_delivery_recovery",
+  );
+  const recoveryVerified =
+    !native.recoveryPolicy ||
+    entry === "vscode" ||
+    (native.recoveryPolicy === NATIVE_DELIVERY_RECOVERY_POLICY &&
+      recoveryEvents.filter(
+        (event) =>
+          event.kind === "policy-configured" &&
+          event.policy === native.recoveryPolicy,
+      ).length === 1 &&
+      recoveryEvents.filter(
+        (event) => event.kind === "unchanged-delivery-continuation",
+      ).length <= 1 &&
+      recoveryEvents
+        .filter((event) => event.kind === "unchanged-delivery-continuation")
+        .every((event) => entry === "cli" && event.attempt === 1));
   const passed =
     native.host?.passed === true &&
     native.sourceScopePassed === true &&
     native.brokerStatus?.passed === true &&
     !native.failure &&
+    recoveryVerified &&
     terminal.terminalVerified &&
     terminal.observedFallback === false &&
     terminal.usage !== null &&
@@ -67,6 +90,7 @@ export function assessNativeGeneration(native, stream, entry) {
     originalGenerationPassed: native.generationPassed === true,
     originalTerminalVerified: model.terminal?.terminalVerified === true,
     terminal,
+    recoveryVerified,
     dialect:
       entry === "cli"
         ? "one-shot"
@@ -95,7 +119,13 @@ export function artifactFile(root, relative) {
   return file;
 }
 
-export function validateNativeCandidate(root, row, task, initialTree) {
+export function validateNativeCandidate(
+  root,
+  row,
+  task,
+  initialTree,
+  { deferUnchanged = false } = {},
+) {
   assert.deepEqual(row.expectedFiles, task.expectedFiles);
   assert.equal(
     row.candidates.length,
@@ -110,17 +140,54 @@ export function validateNativeCandidate(root, row, task, initialTree) {
     const bytes = fs.readFileSync(artifactFile(root, candidate.path));
     assert.equal(hash(bytes), candidate.digest, "candidate digest mismatch");
     assert.equal(bytes.length, candidate.bytes);
-    assert.notEqual(
-      initialTree?.[file]?.digest,
-      candidate.digest,
-      `candidate unchanged from initial workspace: ${file}`,
-    );
+    if (!deferUnchanged)
+      assert.notEqual(
+        initialTree?.[file]?.digest,
+        candidate.digest,
+        `candidate unchanged from initial workspace: ${file}`,
+      );
     assert.ok(
       bytes.length > 0 && bytes.length <= 1024 * 1024,
       "invalid candidate size",
     );
     return { file, bytes, digest: candidate.digest };
   });
+}
+
+export function assessCandidateChanges(candidates, initialTree) {
+  const files = candidates.map(({ file, digest, bytes }) => ({
+    file,
+    initialDigest: initialTree?.[file]?.digest ?? null,
+    candidateDigest: digest,
+    bytes: bytes.length,
+    changed: initialTree?.[file]?.digest !== digest,
+  }));
+  const unchanged = files.filter((file) => !file.changed);
+  return {
+    passed: unchanged.length === 0,
+    files,
+    failure: unchanged.length
+      ? `candidate unchanged from initial workspace: ${unchanged.map((f) => f.file).join(", ")}`
+      : null,
+  };
+}
+
+export async function runNativeAcceptanceStages(row, stage, installCandidates) {
+  row.setup = await stage("setup");
+  assert.equal(
+    row.setup.pass,
+    true,
+    row.setup.detail || "trusted checker setup failed",
+  );
+  assert.equal(
+    row.candidateDelivery.passed,
+    true,
+    row.candidateDelivery.failure,
+  );
+  installCandidates();
+  row.check = await stage("check");
+  row.candidateAcceptancePassed = row.check.pass === true;
+  row.passed = row.generationPassed && row.candidateAcceptancePassed;
 }
 
 /** File content identity ignores native executable-bit representation. */
@@ -219,8 +286,11 @@ export function validateNativeSelection(plan, source, sampleIds) {
 
 export function assertNativePackageSet(source, versionsFile) {
   const packageSet = loadNativePackageSet(versionsFile);
-  const candidate = packageSet.bytes
-    ? prereleasePackageBinding(JSON.parse(packageSet.bytes.toString("utf8")))
+  const selectedManifest = packageSet.bytes
+    ? JSON.parse(packageSet.bytes.toString("utf8"))
+    : null;
+  const candidate = selectedManifest
+    ? prereleasePackageBinding(selectedManifest)
     : null;
   assert.deepEqual(source.prepublication ?? null, candidate);
   assert.deepEqual(
@@ -234,6 +304,11 @@ export function assertNativePackageSet(source, versionsFile) {
     "generation package-set digest differs from checker selection",
   );
   for (const row of source.samples) {
+    assert.equal(
+      row.recoveryPolicy ?? null,
+      selectedManifest?.nativeDeliveryRecovery ?? null,
+      `sample ${row.sampleId} recovery policy differs from package selection`,
+    );
     assert.deepEqual(row.prepublication ?? null, candidate);
     assert.deepEqual(
       row.versions,
@@ -474,7 +549,10 @@ export async function checkNativeCampaign({
       row.generationPassed = row.generationAssessment.passed;
       const before = json(artifactFile(input, `${sample.id}/tree-before.json`)),
         after = json(artifactFile(input, `${sample.id}/tree-after.json`));
-      const candidates = validateNativeCandidate(input, native, task, before);
+      const candidates = validateNativeCandidate(input, native, task, before, {
+        deferUnchanged: true,
+      });
+      row.candidateDelivery = assessCandidateChanges(candidates, before);
       const scope = inspectNativeScope(before, after, task.expectedFiles);
       assert.deepEqual(native.changedPaths, scope.changedPaths);
       assert.equal(native.sourceScopePassed, scope.sourceScopePassed);
@@ -601,23 +679,17 @@ export async function checkNativeCampaign({
           mutations: receipt.mutations,
           failedMutation: receipt.failedMutation,
           cleanupFailure: receipt.cleanupFailure,
+          failure: receipt.failure,
           detail: receipt.detail,
         };
       }
-      row.setup = await stage("setup");
-      assert.equal(
-        row.setup.pass,
-        true,
-        row.setup.detail || "trusted checker setup failed",
-      );
-      for (const c of candidates) {
-        const target = path.join(workspace, c.file);
-        assert.ok(!fs.existsSync(target));
-        fs.writeFileSync(target, c.bytes, { flag: "wx" });
-      }
-      row.check = await stage("check");
-      row.candidateAcceptancePassed = row.check.pass === true;
-      row.passed = row.generationPassed && row.candidateAcceptancePassed;
+      await runNativeAcceptanceStages(row, stage, () => {
+        for (const c of candidates) {
+          const target = path.join(workspace, c.file);
+          assert.ok(!fs.existsSync(target));
+          fs.writeFileSync(target, c.bytes, { flag: "wx" });
+        }
+      });
     } catch (error) {
       row.failure = error.message;
     }

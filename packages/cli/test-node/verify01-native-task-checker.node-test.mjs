@@ -7,6 +7,8 @@ import { createHash } from "node:crypto";
 import {
   artifactFile,
   validateNativeCandidate,
+  assessCandidateChanges,
+  runNativeAcceptanceStages,
   assertFrozenBefore,
   assessFrozenBefore,
   assertNativePackageSet,
@@ -32,6 +34,39 @@ test("checker subprocesses keep the mounted Linux temporary directory", () => {
     TMPDIR: "/mounted-checker/scratch",
     CC_VERIFY01_NPM_CACHE_DIR: "/mounted-checker/npm-cache",
   });
+});
+
+test("unchanged first-run delivery keeps setup evidence and cannot run candidate acceptance", async () => {
+  const file = "packages/cli/__tests__/verify-01.test.js";
+  const row = {
+    generationPassed: false,
+    candidateAcceptancePassed: false,
+    passed: false,
+    candidateDelivery: assessCandidateChanges(
+      [{ file, digest: "same", bytes: Buffer.from("placeholder") }],
+      { [file]: { digest: "same" } },
+    ),
+  };
+  const stages = [];
+  await assert.rejects(
+    () =>
+      runNativeAcceptanceStages(
+        row,
+        async (name) => {
+          stages.push(name);
+          return { pass: true, receipt: "trusted-setup-receipt" };
+        },
+        () => {
+          assert.fail("unchanged candidate must not be installed");
+        },
+      ),
+    /candidate unchanged/,
+  );
+  assert.deepEqual(stages, ["setup"]);
+  assert.equal(row.setup.receipt, "trusted-setup-receipt");
+  assert.equal(row.passed, false);
+  assert.equal(row.candidateAcceptancePassed, false);
+  assert.equal(row.check, undefined);
 });
 
 test("the shared npm cache is mounted only for locked dependency installation", () => {
@@ -96,6 +131,17 @@ test("package set checker independently rejects missing, changed or mismatched v
     samples: [{ sampleId: "verify-03", versions, packageSetDigest }],
   };
   assert.doesNotThrow(() => assertNativePackageSet(source, file));
+  assert.throws(
+    () =>
+      assertNativePackageSet(
+        {
+          ...source,
+          samples: [{ ...source.samples[0], recoveryPolicy: "unbound-policy" }],
+        },
+        file,
+      ),
+    /recovery policy differs/u,
+  );
   assert.throws(() => assertNativePackageSet(source));
   assert.throws(() =>
     assertNativePackageSet({ ...source, packageSetDigest: undefined }, file),
@@ -164,6 +210,24 @@ test("accepts only exact bounded candidate bytes at the catalog path", (t) => {
       ),
     /candidate unchanged from initial workspace/u,
   );
+  const initial = { [file]: { digest: row.candidates[0].digest } };
+  const deferred = validateNativeCandidate(
+    root,
+    row,
+    { expectedFiles: [file] },
+    initial,
+    { deferUnchanged: true },
+  );
+  const unchanged = assessCandidateChanges(deferred, initial);
+  assert.equal(unchanged.passed, false);
+  assert.match(unchanged.failure, /candidate unchanged/);
+  assert.deepEqual(unchanged.files[0], {
+    file,
+    initialDigest: row.candidates[0].digest,
+    candidateDigest: row.candidates[0].digest,
+    bytes: bytes.length,
+    changed: false,
+  });
   fs.appendFileSync(path.join(root, candidatePath), "changed");
   assert.throws(
     () => validateNativeCandidate(root, row, { expectedFiles: [file] }),

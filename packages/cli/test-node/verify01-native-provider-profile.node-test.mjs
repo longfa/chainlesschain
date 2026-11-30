@@ -119,6 +119,65 @@ test("LK candidate acceptance binds an explicit frozen-project subset independen
   );
 });
 
+test("LK v2 repaired-source candidates bind the engine and project before a full round", () => {
+  const base = new URL(
+    "../../../docs/research/cli/verify01-plan-2026-10-13-volcengine/plan.json",
+    import.meta.url,
+  );
+  const plan = JSON.parse(fs.readFileSync(base, "utf8"));
+  const projectCommit = "c".repeat(40);
+  const candidate = { sourceCommit: projectCommit };
+  const revisionBinding = {
+    schema: "chainlesschain.verify01-project-revision/v2",
+    parentProjectCommit: DIAGNOSTIC.projectCommit,
+    parentPlanDigest: DIAGNOSTIC.planDigest,
+    projectCommit,
+    selectedSampleIds: plan.samples.map((sample) => sample.id),
+  };
+  const project = { provider: "lk", projectCommit, revisionBinding };
+  assert.doesNotThrow(() => assertNativePrereleaseProject(candidate, project));
+  assert.doesNotThrow(() =>
+    assertNativePrereleaseProject(candidate, {
+      ...project,
+      sampleIds: ["verify-04"],
+    }),
+  );
+  for (const patch of [
+    { projectCommit: "d".repeat(40) },
+    { sampleIds: [] },
+    { sampleIds: ["verify-99"] },
+    { sampleIds: ["verify-04", "verify-04"] },
+    { revisionBinding: { ...revisionBinding, projectCommit: "d".repeat(40) } },
+    {
+      revisionBinding: {
+        ...revisionBinding,
+        parentProjectCommit: "d".repeat(40),
+      },
+    },
+    {
+      revisionBinding: {
+        ...revisionBinding,
+        parentPlanDigest: "sha256:" + "d".repeat(64),
+      },
+    },
+    {
+      revisionBinding: { ...revisionBinding, selectedSampleIds: ["verify-04"] },
+    },
+    {
+      revisionBinding: {
+        ...revisionBinding,
+        schema: "chainlesschain.verify01-project-revision/v1",
+      },
+    },
+  ])
+    assert.throws(() =>
+      assertNativePrereleaseProject(candidate, { ...project, ...patch }),
+    );
+  assert.throws(() =>
+    assertNativePrereleaseProject({ sourceCommit: "d".repeat(40) }, project),
+  );
+});
+
 test("trace identity follows the selected provider and rejects mismatched usage", () => {
   const original = nativeProviderProfile();
   const selected = nativeProviderProfile("openai");

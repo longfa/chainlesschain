@@ -239,10 +239,14 @@ jobs:
           packages/cli/test-node/verify01-native-retest-round.node-test.mjs
           packages/cli/test-node/verify01-native-retest-supersession.node-test.mjs
           packages/cli/test-node/verify01-native-task-checker.node-test.mjs
+          packages/cli/test-node/verify01-lk-followup.node-test.mjs
+          packages/cli/test-node/verify01-failure-diagnostics.node-test.mjs
+          packages/cli/test-node/verify01-native-acceptance-report.node-test.mjs
           packages/cli/test-node/verify01-fetch-diagnostics.node-test.mjs
           packages/cli/test-node/verify01-legacy-windows-tar.node-test.mjs
           packages/cli/test-node/verify01-vscode-composer.node-test.mjs
           packages/cli/test-node/verify01-ide-terminal.node-test.mjs
+          packages/cli/test-node/verify01-cli-ide-improvements.node-test.mjs
           packages/cli/test-node/verify01-volcengine-diagnostic-broker.node-test.mjs
           packages/cli/test-node/verify01-volcengine-output-limits.node-test.mjs
           packages/cli/test-node/verify01-volcengine-generation-recovery.node-test.mjs
@@ -336,9 +340,13 @@ jobs:
           packages/cli/test-node/verify01-native-retest-supersession.node-test.mjs
           packages/cli/test-node/verify01-native-task-checker.node-test.mjs
           packages/cli/test-node/verify01-fetch-diagnostics.node-test.mjs
+          packages/cli/test-node/verify01-lk-followup.node-test.mjs
+          packages/cli/test-node/verify01-failure-diagnostics.node-test.mjs
+          packages/cli/test-node/verify01-native-acceptance-report.node-test.mjs
           packages/cli/test-node/verify01-legacy-windows-tar.node-test.mjs
           packages/cli/test-node/verify01-vscode-composer.node-test.mjs
           packages/cli/test-node/verify01-ide-terminal.node-test.mjs
+          packages/cli/test-node/verify01-cli-ide-improvements.node-test.mjs
           packages/cli/test-node/verify01-volcengine-diagnostic-broker.node-test.mjs
           packages/cli/test-node/verify01-volcengine-output-limits.node-test.mjs
           packages/cli/test-node/verify01-volcengine-generation-recovery.node-test.mjs

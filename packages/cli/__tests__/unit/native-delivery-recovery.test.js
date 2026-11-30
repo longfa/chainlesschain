@@ -1,0 +1,332 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import {
+  agentLoop,
+  runAgentHeadless,
+  withTestEvolutionIngress,
+} from "../helpers/test-model-egress.js";
+import { runAgentHeadlessStream } from "../../src/runtime/headless-stream.js";
+import { verifyAgentTerminal } from "../../src/lib/eval/stream-terminal.js";
+import { NATIVE_DELIVERY_RECOVERY_POLICY } from "../../src/lib/native-delivery-recovery.js";
+import { IterationBudget } from "../../src/lib/iteration-budget.js";
+
+let workspace;
+let requests;
+let replies;
+beforeEach(() => {
+  workspace = fs.realpathSync(
+    fs.mkdtempSync(path.join(os.tmpdir(), "cc-native-recovery-")),
+  );
+  fs.writeFileSync(path.join(workspace, "test.js"), "// placeholder\n");
+  vi.stubEnv("CC_FORMAL_QUALITY_EVAL_HERMETIC", "1");
+  vi.stubEnv("CHAINLESSCHAIN_HOME", path.join(workspace, "isolated-home"));
+  vi.stubEnv("CC_FORMAL_QUALITY_EVAL_ALLOWED_FILES", '["test.js"]');
+  vi.stubEnv("CC_VERIFY01_RECOVERY_POLICY", NATIVE_DELIVERY_RECOVERY_POLICY);
+  vi.stubEnv("CC_VERIFY01_RECOVERY_ENTRY", "cli");
+  vi.stubEnv("CC_VERIFY01_DELIVERY_RECEIPTS", "1");
+  requests = [];
+  replies = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url, init) => {
+      expect(new URL(url).hostname).toBe("native-recovery.invalid");
+      requests.push(JSON.parse(init.body));
+      return {
+        ok: true,
+        json: async () => ({
+          choices: [
+            {
+              message: replies.shift() || {
+                role: "assistant",
+                content: "Done.",
+              },
+              finish_reason: "stop",
+            },
+          ],
+          usage: { prompt_tokens: 5, completion_tokens: 2, total_tokens: 7 },
+        }),
+      };
+    }),
+  );
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  expect(path.dirname(workspace)).toBe(fs.realpathSync(os.tmpdir()));
+  expect(path.basename(workspace)).toMatch(/^cc-native-recovery-/u);
+  fs.rmSync(workspace, { recursive: true, force: true });
+});
+const write = (file = "test.js") => ({
+  role: "assistant",
+  content: "",
+  tool_calls: [
+    {
+      id: "write-1",
+      type: "function",
+      function: {
+        name: "write_file",
+        arguments: JSON.stringify({
+          path: file,
+          content: "// independent candidate\n",
+        }),
+      },
+    },
+  ],
+});
+async function drive(maxIterations = 4) {
+  const messages = [{ role: "user", content: "Write independent tests." }];
+  const events = [];
+  for await (const event of agentLoop(messages, {
+    provider: "deepseek",
+    model: "deepseek-chat",
+    apiKey: "fixture",
+    baseUrl: "https://native-recovery.invalid/v1",
+    cwd: workspace,
+    promptCaching: false,
+    contextMemoryRecall: false,
+    contextMemorySkipPlanning: true,
+    autoCompact: false,
+    runnableProviderFallback: false,
+    iterationBudget: new IterationBudget({ limit: maxIterations }),
+  }))
+    events.push(event);
+  return { events, messages };
+}
+
+it("continues an unchanged delivery once in the same conversation and accounts for each request", async () => {
+  replies = [
+    { role: "assistant", content: "I have not written the test yet." },
+    write(),
+    { role: "assistant", content: "Written." },
+  ];
+  const { events, messages } = await drive();
+  expect(requests).toHaveLength(3);
+  expect(
+    requests[1].messages.some((message) =>
+      message.content?.includes("unchanged placeholder"),
+    ),
+  ).toBe(true);
+  expect(messages[0].content).toBe("Write independent tests.");
+  expect(
+    events.filter((event) => event.kind === "unchanged-delivery-continuation"),
+  ).toHaveLength(1);
+  expect(events.filter((event) => event.type === "token-usage")).toHaveLength(
+    3,
+  );
+  expect(
+    events.filter((event) => event.type === "response-complete"),
+  ).toHaveLength(1);
+  expect(fs.readFileSync(path.join(workspace, "test.js"), "utf8")).toBe(
+    "// independent candidate\n",
+  );
+});
+
+it("never loops on repeated refusal or extends a spent turn budget", async () => {
+  const first = await drive();
+  expect(requests).toHaveLength(2);
+  expect(
+    first.events.filter(
+      (event) => event.kind === "unchanged-delivery-continuation",
+    ),
+  ).toHaveLength(1);
+  requests.length = 0;
+  const second = await drive(1);
+  expect(requests).toHaveLength(1);
+  expect(
+    second.events.some(
+      (event) => event.kind === "unchanged-delivery-continuation",
+    ),
+  ).toBe(false);
+  expect(fs.readFileSync(path.join(workspace, "test.js"), "utf8")).toBe(
+    "// placeholder\n",
+  );
+});
+
+it("retains exact write scope during continuation", async () => {
+  replies = [{ role: "assistant", content: "No change." }, write("source.js")];
+  const { events } = await drive();
+  expect(fs.existsSync(path.join(workspace, "source.js"))).toBe(false);
+  expect(
+    events.find((event) => event.type === "tool-result").result.policy,
+  ).toMatchObject({ decision: "deny", via: "exact-file-mutation-scope" });
+  expect(
+    events.filter((event) => event.kind === "unchanged-delivery-continuation"),
+  ).toHaveLength(1);
+});
+
+it("does not continue a changed delivery or opt in a historical execution", async () => {
+  replies = [write()];
+  const first = await drive();
+  expect(
+    first.events.some(
+      (event) => event.kind === "unchanged-delivery-continuation",
+    ),
+  ).toBe(false);
+  vi.stubEnv("CC_VERIFY01_RECOVERY_POLICY", "");
+  requests.length = 0;
+  const old = await drive();
+  expect(requests).toHaveLength(1);
+  expect(
+    old.events.some((event) => event.type === "native-delivery-recovery"),
+  ).toBe(false);
+});
+
+it("requests one JetBrains checkpoint before the last two turns and preserves budget exhaustion", async () => {
+  vi.stubEnv("CC_VERIFY01_RECOVERY_ENTRY", "jetbrains");
+  replies = [write(), { role: "assistant", content: "Written." }];
+  const { events } = await drive(3);
+  expect(requests).toHaveLength(2);
+  expect(
+    requests[1].messages.some((message) =>
+      message.content?.includes("budget is nearly exhausted"),
+    ),
+  ).toBe(true);
+  expect(
+    events.filter((event) => event.kind === "budget-checkpoint-requested"),
+  ).toHaveLength(1);
+  expect(
+    events.some((event) => event.kind === "unchanged-delivery-continuation"),
+  ).toBe(false);
+});
+
+it("cannot turn a failed JetBrains checkpoint into success or an extra model request", async () => {
+  vi.stubEnv("CC_VERIFY01_RECOVERY_ENTRY", "jetbrains");
+  replies = [
+    write(),
+    { ...write(), tool_calls: [{ ...write().tool_calls[0], id: "write-2" }] },
+  ];
+  const { events } = await drive(2);
+  expect(requests).toHaveLength(2);
+  expect(
+    events.filter((event) => event.kind === "budget-checkpoint-requested"),
+  ).toHaveLength(1);
+  expect(
+    events.some((event) => event.type === "iteration-budget-exhausted"),
+  ).toBe(true);
+  expect(events.at(-1)).toMatchObject({
+    type: "run-ended",
+    reason: "budget-exhausted",
+  });
+  const measured = events
+    .filter((event) => event.type === "model-response-summary")
+    .at(-1);
+  expect(measured).toMatchObject({
+    round: 2,
+    characters: 0,
+    bytes: 0,
+    toolCallCount: 1,
+  });
+  expect(measured.toolArgumentBytes).toBeGreaterThan(0);
+  expect(JSON.stringify(measured)).not.toContain("independent candidate");
+});
+
+it("emits actual Unicode model text sizes through persistent IDE NDJSON without exposing text", async () => {
+  vi.stubEnv("CC_VERIFY01_RECOVERY_ENTRY", "jetbrains");
+  replies = [{ role: "assistant", content: "完成😀" }];
+  const output = [];
+  async function* input() {
+    yield JSON.stringify({ text: "Inspect this task." }) + "\n";
+  }
+  const run = await runAgentHeadlessStream(
+    withTestEvolutionIngress({
+      cwd: workspace,
+      provider: "deepseek",
+      model: "deepseek-chat",
+      apiKey: "fixture",
+      baseUrl: "https://native-recovery.invalid/v1",
+      persist: false,
+      expandFileRefs: false,
+      slashMacros: false,
+      useRegisteredMcp: false,
+      projectMemory: false,
+      allowedTools: ["read_file"],
+      maxTurns: 4,
+    }),
+    {
+      input: input(),
+      bootstrap: async () => ({ db: null }),
+      getApprovalGate: async () => null,
+      writeOut: (value) => output.push(value),
+      writeErr: () => {},
+      agentLoop,
+    },
+  );
+  expect(run.exitCode).toBe(0);
+  const rows = output.join("").trim().split("\n").map(JSON.parse);
+  const measured = rows.filter(
+    (event) => event.type === "model_response_summary",
+  );
+  expect(measured).toHaveLength(1);
+  expect(measured[0]).toMatchObject({
+    round: 1,
+    characters: 3,
+    bytes: 10,
+    toolCallCount: 0,
+    toolArgumentBytes: 0,
+  });
+  expect(JSON.stringify(measured)).not.toContain("完成");
+  expect(
+    verifyAgentTerminal(output.join(""), { allowSessionEnd: true })
+      .terminalVerified,
+  ).toBe(true);
+});
+
+it.each([true, false])(
+  "headless result retains recovery evidence and verifies actual changed bytes (delivered=%s)",
+  async (delivered) => {
+    replies = [
+      { role: "assistant", content: "No change yet." },
+      ...(delivered ? [write()] : []),
+    ];
+    const output = [];
+    const run = await runAgentHeadless(
+      {
+        prompt: "Write independent tests.",
+        cwd: workspace,
+        provider: "deepseek",
+        model: "deepseek-chat",
+        apiKey: "fixture",
+        baseUrl: "https://native-recovery.invalid/v1",
+        outputFormat: "stream-json",
+        stream: false,
+        ephemeral: true,
+        hermeticExecution: true,
+        exactToolNames: true,
+        allowedTools: ["read_file", "write_file"],
+        deliveryPaths: ["test.js"],
+        maxTurns: 4,
+        expandFileRefs: false,
+        slashMacros: false,
+        projectMemory: false,
+      },
+      {
+        bootstrap: async () => ({ db: null }),
+        getApprovalGate: async () => null,
+        writeOut: (value) => output.push(value),
+        writeErr: () => {},
+      },
+    );
+    const rows = output.join("").trim().split("\n").map(JSON.parse);
+    expect(
+      rows.filter((event) => event.type === "model_response_summary"),
+    ).toHaveLength(delivered ? 3 : 2);
+    expect(
+      rows.filter(
+        (event) =>
+          event.type === "native_delivery_recovery" &&
+          event.kind === "unchanged-delivery-continuation",
+      ),
+    ).toHaveLength(1);
+    expect(rows.filter((event) => event.type === "result")).toHaveLength(1);
+    expect(rows.at(-1).delivery.files[0].status).toBe(
+      delivered ? "changed" : "unchanged",
+    );
+    expect(run.exitCode).toBe(delivered ? 0 : 1);
+    expect(verifyAgentTerminal(output.join("")).terminalVerified).toBe(
+      delivered,
+    );
+  },
+);

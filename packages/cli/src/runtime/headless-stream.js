@@ -1280,6 +1280,14 @@ async function runTurn(
         endReason = "compaction-usage-unknown";
         stopForCompactionUsageUnknown = true;
         break;
+      case "native-delivery-recovery": {
+        emit({ ...event, type: "native_delivery_recovery" });
+        break;
+      }
+      case "model-response-summary": {
+        emit({ ...event, type: "model_response_summary" });
+        break;
+      }
       case "iteration-warning":
         emit({ type: "iteration_warning", message: event.message });
         break;

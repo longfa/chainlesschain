@@ -122,6 +122,22 @@ test("public selection remains unchanged and rejects an unbound candidate direct
   assert.equal(readPrereleasePackages(null), null);
   assert.throws(() => readPrereleasePackages(null, os.tmpdir()));
 });
+
+test("candidate recovery requires the actual runtime module in the source proof", (t) => {
+  const { manifest } = fixture(t);
+  manifest.nativeDeliveryRecovery = "native-delivery-recovery-v1";
+  assert.throws(
+    () => prereleasePackageBinding(manifest),
+    /bound module digest/,
+  );
+  manifest.prepublication.cliSourceFiles.push({
+    file: "src/lib/native-delivery-recovery.js",
+    digest: digest("recovery runtime"),
+  });
+  assert.doesNotThrow(() => prereleasePackageBinding(manifest));
+  manifest.nativeDeliveryRecovery = "unknown-recovery-policy";
+  assert.throws(() => prereleasePackageBinding(manifest));
+});
 test("candidate manifests fail closed on missing, escaping or substituted identities", (t) => {
   const { manifest, binding } = fixture(t);
   assert.deepEqual(prereleasePackageBinding(manifest), binding);
