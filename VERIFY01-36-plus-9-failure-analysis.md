@@ -150,6 +150,8 @@
 
 后续运行时提交 `d1c0a3e3aa` 增加同会话有界交付恢复、首装自检和 JetBrains 收尾/快照，详见 [CLI 与 IDE 实施审计](VERIFY01-cli-and-ide-plugin-improvements.md)。公开 167 包尚不包含该运行时。为同时验证产品源码修复和新运行时，已补齐 LK v2 修复源码与同提交预发布包的组合入口，并要求恢复模块摘要证明；原冻结项目上的旧 LK 子集入口保持原限制。该新增入口的 29 项本地相关检查通过，包构建、三平台门禁及实际模型效果仍单独取证。
 
+组合候选已有实际构建和安装证据：[Actions 46414791109](https://github.com/longfa/chainlesschain/actions/runs/46414791109) 从 `bbed2dd6dbea711b763a87654d35fef174a96175` 构建 CLI `0.166.167`、VS Code `0.37.203`、JetBrains `0.4.217`，均未发布。[候选 manifest](docs/research/cli/verify01-package-sets/2026-11-30-lk-runtime-candidate.json) 与 [源码 revision](docs/research/cli/verify01-project-revisions/2026-11-30-lk-runtime-recovery.json) 绑定同一提交；三份安装包摘要及 18 个 CLI 源文件摘要一致，派生契约覆盖 36 任务、45 样本，42 个变异锚点可精确应用。Windows 隔离 npm 安装、`--version`、`--help`、恢复模块加载通过；原 Seed 候选的两个用例仅调整导入到安装包后再次通过。见 [候选验证收据](docs/research/cli/evidence/verify01-runtime-bbed-candidate-validation.json)。这次安装使用 `--ignore-scripts`，没有验证原生模块构建或完整首装；固定提交的三平台门禁仍单独跟踪，未开始新一轮模型请求。后续 `4acfaf0f1a` 的遥测及配额诊断不在本批冻结包内，不能混用源码或验证结果。
+
 ## 6. 结论限制
 
 - 入口通过率差异是本轮观察；任务内容也随入口分配，单轮数据不足以证明 one-shot 导致差异或某 IDE 更可靠。CLI 的失败未集中在无交付/终态：五项变异不足与候选错误也占主要部分。

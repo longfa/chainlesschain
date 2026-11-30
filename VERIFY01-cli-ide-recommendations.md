@@ -75,21 +75,25 @@ node packages/cli/scripts/verify01-lk-followup.mjs --project-commit f70f1fa483ec
 
 这条组合入口已补回归：修改前会因旧规则要求 `revisionBinding=null` 而拒绝有效的新轮；修复后，同提交组合允许执行，旧源码/旧包错配、未知或重复样本、缺失恢复模块摘要均被拒绝。相关 provider、projection、预发布包及预算测试共 29 项通过。候选构建使用 `.github/workflows/verify01-prerelease-packages.yml`，只生成带原始字节摘要的 CLI/IDE 产物，不发布 npm 或插件商店；产物构建成功并校验后才能填写新的 runId、artifactId 和文件摘要，不能沿用旧公开包的身份。
 
+Windows 隔离 npm 安装已通过，实际安装包的 lock integrity、18 个源码摘要、恢复模块加载、`--version` 和 `--help` 均已核实；原 Seed 候选的两个用例只修改导入到该安装包后再次通过。[候选验证收据](docs/research/cli/evidence/verify01-runtime-bbed-candidate-validation.json) 记录了产物来源、源码身份、安装命令与输出摘要。安装使用 `--ignore-scripts`，不代表原生模块构建或完整首装通过。
+
 正式派发前应核对该修复提交的 GitHub 三平台 CLI CI / Strict Sandbox 结果。所选模型和平台的完整 45 项实跑才是最终验证，本地通过不能替代平台结果。若需要发布软件包，继续使用 GitHub Actions OIDC，并遵循子包 → CLI → IDE → 移动/PC 的既有发布顺序。
 
-下一次 workflow_dispatch 的参数：
+已构建的组合候选绑定到 `bbed2dd6dbea711b763a87654d35fef174a96175`：[预发布 manifest](docs/research/cli/verify01-package-sets/2026-11-30-lk-runtime-candidate.json) 与 [对应源码身份](docs/research/cli/verify01-project-revisions/2026-11-30-lk-runtime-recovery.json)。[Actions 46414791109](https://github.com/longfa/chainlesschain/actions/runs/46414791109) 的三个构建作业成功，实际产物为 CLI `0.166.167`、VS Code `0.37.203`、JetBrains `0.4.217`，均未发布。已下载并验证三个文件的 SHA-256、SHA-512、大小和构建来源，18 个 CLI 源文件摘要与该提交逐一一致，包含恢复模块；36 任务、45 样本的派生契约及 42 个变异锚点均校验通过。派生计划指纹为 `sha256:ff0711481754b650d22208886aab4d2a57ae4f465368782a41cd50e65216f47e`。这批冻结产物不包含后续 `4acfaf0f1a` 的逐响应尺寸与物理配额诊断；验证后续改动时必须使用另一批同提交产物，不能复用本批身份。
 
-| 参数                                                        | 值                                                                            |
-| ----------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| provider                                                    | lk                                                                            |
-| confirm_live                                                | true                                                                          |
-| hosts / entries                                             | all / all                                                                     |
-| package_set                                                 | latest                                                                        |
-| package_set_file                                            | docs/research/cli/verify01-package-sets/2026-11-30-lk-public167-recovery.json |
-| project_revision_file                                       | docs/research/cli/verify01-project-revisions/2026-11-30-lk-recovery.json      |
-| sample_ids                                                  | 空；全轮 45 项，矩阵自动拆分                                                  |
-| fresh_volcengine_round / fetch_diagnostics / review_changes | false / false / false                                                         |
-| accept_existing_run / accept_existing_commit                | 空                                                                            |
+两个方案的 workflow_dispatch 参数如下；组合候选用于同时验证源码修复和恢复运行时：
+
+| 参数                                                        | 公开 167 + 修复项目源码                                                       | 组合预发布候选                                                                   |
+| ----------------------------------------------------------- | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| provider                                                    | lk                                                                            | lk                                                                               |
+| confirm_live                                                | true                                                                          | true                                                                             |
+| hosts / entries                                             | all / all                                                                     | all / all                                                                        |
+| package_set                                                 | latest                                                                        | prerelease                                                                       |
+| package_set_file                                            | docs/research/cli/verify01-package-sets/2026-11-30-lk-public167-recovery.json | docs/research/cli/verify01-package-sets/2026-11-30-lk-runtime-candidate.json     |
+| project_revision_file                                       | docs/research/cli/verify01-project-revisions/2026-11-30-lk-recovery.json      | docs/research/cli/verify01-project-revisions/2026-11-30-lk-runtime-recovery.json |
+| sample_ids                                                  | 空；全轮 45 项，矩阵自动拆分                                                  | 空；全轮 45 项，矩阵自动拆分                                                     |
+| fresh_volcengine_round / fetch_diagnostics / review_changes | false / false / false                                                         | false / false / false                                                            |
+| accept_existing_run / accept_existing_commit                | 空                                                                            | 空                                                                               |
 
 首次安装和普通任务继续使用独立 workspace/profile。不得把 first-run 的成功替代同名普通任务，也不得从旧轮补齐失败项后称作“单轮 45/45”。通用汇总收据名为 `verify01-native-acceptance-report-<execution SHA>`；其证据范围是独立验收产物和摘要绑定的收据，不宣称重新验证原始 delivery 归档。
 
@@ -97,5 +101,5 @@ node packages/cli/scripts/verify01-lk-followup.mjs --project-commit f70f1fa483ec
 
 - 上表实现已落地；模型侧五项行为覆盖和预算/提示效果尚待新轮实跑。修复后的实际账单未知，不给出通过率或费用保证。
 - 当前尚未派发付费模型请求，尚无新一轮 45/45 或 GitHub 当前修复提交的三平台通过证明。
-- 修复分支为 `feature/verify01-36plus9-recovery`，代码提交 `f70f1fa483`、报告及身份提交 `bd645bb33f`，以及 CLI/IDE 恢复提交 `d1c0a3e3aa` 已推送至 GitHub/Gitee。先前沙箱查询返回 401、备用凭据查询返回账号 403；用户提示后在沙箱外使用现有 keyring 登录重试，已成功创建 [PR #54](https://github.com/longfa/chainlesschain/pull/54)。认证阻断已解除；尚未合并或发布，下一步核对精确提交的 CI 并执行新轮原生验收。
+- 修复分支为 `feature/verify01-36plus9-recovery`，代码提交 `f70f1fa483`、报告及身份提交 `bd645bb33f`，以及 CLI/IDE 恢复提交 `d1c0a3e3aa` 已推送至 GitHub/Gitee。GitHub 登录已恢复，[PR #54](https://github.com/longfa/chainlesschain/pull/54) 已存在，尚未合并或发布。为防止同分支的后续提交取消验证，已从精确候选提交 `bbed2dd6db` 建立固定验证分支，分别派发 [CLI CI 46415856146](https://github.com/longfa/chainlesschain/actions/runs/46415856146) 与 [CLI Strict Sandbox 46415856047](https://github.com/longfa/chainlesschain/actions/runs/46415856047)。正在运行或排队的矩阵不算通过；被后续提交取消的旧 PR 检查也不算通过。
 - 下一轮如被平台、provider 或网络阻断，记录 sampleId、失败 stage、退出码/错误码和原始收据；保持缺失项在分母内，不能将阻断改成通过。
