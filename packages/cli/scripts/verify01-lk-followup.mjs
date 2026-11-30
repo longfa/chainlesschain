@@ -52,7 +52,7 @@ const controls = Object.freeze({
   "verify-11":
     "Use the same request ID in distinct sessions to test ownership. Check that the IDs used in record, settlement and readback assertions remain consistent; verify persisted snapshots independently.",
   "verify-13":
-    "Use a valid small image as the positive control. Change only the opened handle's timestamps while preserving size, identity and valid content for the replacement control. Separately cover the pixel limit and resource closure.",
+    "Use a valid small image as the positive control. Change only the opened handle's timestamps while preserving size, identity and valid content for the replacement control. Preserve fs.Stats type methods such as isFile when mocking fstatSync; object spread alone discards those methods. Confirm the injected I/O passes an unchanged-image positive control before introducing timestamp changes. Separately cover the pixel limit and resource closure.",
   "verify-19":
     "Explicitly cancel an active approval while it is pending. Assert the cancelled operation itself remains denied, then send its late acceptance while another request waits. A timeout alone does not exercise explicit cancellation.",
   "verify-27":

@@ -176,4 +176,6 @@ node ../../node_modules/vitest/vitest.mjs run __tests__/unit/native-delivery-rec
 
 已提交恢复实现 `d1c0a3e3aa` 并创建 [PR #54](https://github.com/longfa/chainlesschain/pull/54)。2026-11-30 沙箱内 GitHub 查询返回 `401 Unauthorized`；用户提示后改在沙箱外使用现有 keyring 登录，查询和创建 PR 均成功，认证阻断已解除。
 
-剩余外部验收：当前修复提交的 GitHub CLI CI / Strict Sandbox 三平台结果，以及新版包上的 first-run-win32-cli、verify-33 和五项变异触发样本。新轮原生验收仍待执行；继续核对精确提交的平台验证，并按照仓库 OIDC 与上游优先规则准备所需软件包。以上待验收项保持未完成。
+剩余外部验收：当前修复提交的 GitHub CLI CI / Strict Sandbox 三平台结果，以及新版包上的 first-run-win32-cli、verify-33 和五项变异触发样本。七个触发样本已按原宿主和入口发起；继续核对精确提交的平台验证，并按照仓库 OIDC 与上游优先规则准备所需软件包。未取得完整收据的验收项保持未完成。
+
+首个 v2 原生结果：Linux CLI `verify-13` 在执行提交 `c2480aeaac` 上生成通过，7 次物理请求均有完整用量，终态及交付范围验证通过；独立 Linux 验收的 15 项基线全部通过，但候选 4 项中 1 项失败，未进入变异阶段。原因是模型把 `fs.Stats` 展开为普通对象，丢失原型上的 `isFile()`，产生 `before.isFile is not a function`。[原始失败与诊断证据](docs/research/cli/evidence/verify01-cli-ide-v2-verify13-fixture-failure.json) 保留原候选摘要及两份 Actions 产物身份。本地回放复现原错，仅保留 Stats 原型后候选及基线 19 项通过；这是夹具诊断，不是模型或变异验收通过。已补充实际 API 的夹具构造指导，并准备单项原生复测；原失败继续保留，不拼接为新一轮成绩。
