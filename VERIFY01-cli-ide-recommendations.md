@@ -71,6 +71,10 @@ node packages/cli/scripts/verify01-native-acceptance-report.mjs --input-dir .tmp
 node packages/cli/scripts/verify01-lk-followup.mjs --project-commit f70f1fa483ec030e4aedae0644613defbfc99bad --output-file docs/research/cli/verify01-project-revisions/2026-11-30-lk-recovery.json
 ```
 
+上述公开 167 配置覆盖预算、指导与修复项目源码，不启用 `d1c0a3e3aa` 新增的交付恢复运行时。要把 Seed 修复、有界续跑和 JetBrains 收尾放到同一完整新轮中，应使用 Actions 预发布产物：`package_set=prerelease`，另建 manifest 并声明 `nativeDeliveryRecovery: "native-delivery-recovery-v1"`，同时另建 v2 源码身份。预发布包的 `sourceCommit`、v2 身份的 `projectCommit` 必须完全一致，恢复模块本身也必须列入 `cliSourceFiles` 摘要证明；完整运行只接受绑定的全部 45 个样本，子集不得越出身份范围。旧 LK 预发布包在原冻结项目上必须明确选择子集的限制保持不变。
+
+这条组合入口已补回归：修改前会因旧规则要求 `revisionBinding=null` 而拒绝有效的新轮；修复后，同提交组合允许执行，旧源码/旧包错配、未知或重复样本、缺失恢复模块摘要均被拒绝。相关 provider、projection、预发布包及预算测试共 29 项通过。候选构建使用 `.github/workflows/verify01-prerelease-packages.yml`，只生成带原始字节摘要的 CLI/IDE 产物，不发布 npm 或插件商店；产物构建成功并校验后才能填写新的 runId、artifactId 和文件摘要，不能沿用旧公开包的身份。
+
 正式派发前应核对该修复提交的 GitHub 三平台 CLI CI / Strict Sandbox 结果。所选模型和平台的完整 45 项实跑才是最终验证，本地通过不能替代平台结果。若需要发布软件包，继续使用 GitHub Actions OIDC，并遵循子包 → CLI → IDE → 移动/PC 的既有发布顺序。
 
 下一次 workflow_dispatch 的参数：

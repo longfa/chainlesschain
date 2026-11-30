@@ -78,6 +78,16 @@ export function prereleasePackageBinding(manifest) {
     "src/lib/coding-change-review-context.js",
   ])
     assert.ok(paths.has(required));
+  if (manifest.nativeDeliveryRecovery !== undefined) {
+    assert.equal(
+      manifest.nativeDeliveryRecovery,
+      "native-delivery-recovery-v1",
+    );
+    assert.ok(
+      paths.has("src/lib/native-delivery-recovery.js"),
+      "candidate recovery runtime requires a bound module digest",
+    );
+  }
   return structuredClone(binding);
 }
 
@@ -311,6 +321,11 @@ export function createPrereleaseBundle(
     "src/lib/context-memory-kernel/task-binding.js",
     "src/lib/context-memory-kernel/jsonl-session-context-port.js",
     "src/runtime/message-roles.js",
+    ...(fs.existsSync(
+      path.join(root, "packages/cli/src/lib/native-delivery-recovery.js"),
+    )
+      ? ["src/lib/native-delivery-recovery.js"]
+      : []),
     ...(fs.existsSync(
       path.join(root, "packages/cli/src/runtime/tool-argument-recovery.js"),
     )

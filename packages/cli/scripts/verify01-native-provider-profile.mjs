@@ -72,6 +72,40 @@ export function assertNativePrereleaseProject(
 ) {
   if (!candidate || runtimeRepair) return;
   if (provider === "lk") {
+    if (
+      revisionBinding?.schema === "chainlesschain.verify01-project-revision/v2"
+    ) {
+      assertNativeRevisionProvider(revisionBinding, provider);
+      assert.equal(
+        revisionBinding.parentProjectCommit,
+        DIAGNOSTIC.projectCommit,
+      );
+      assert.equal(revisionBinding.parentPlanDigest, DIAGNOSTIC.planDigest);
+      assert.equal(revisionBinding.projectCommit, projectCommit);
+      assert.equal(
+        candidate.sourceCommit,
+        projectCommit,
+        "candidate engine and repaired project source must match",
+      );
+      const allowed = revisionBinding.selectedSampleIds;
+      assert.ok(Array.isArray(allowed) && allowed.length > 0);
+      assert.equal(new Set(allowed).size, allowed.length);
+      if (sampleIds === undefined) {
+        assert.equal(
+          allowed.length,
+          45,
+          "full LK candidate round requires all 45 bound samples",
+        );
+      } else {
+        assert.ok(Array.isArray(sampleIds) && sampleIds.length > 0);
+        assert.equal(new Set(sampleIds).size, sampleIds.length);
+        assert.ok(
+          sampleIds.every((id) => allowed.includes(id)),
+          "candidate sample selection is outside the repaired-source cohort",
+        );
+      }
+      return;
+    }
     assert.equal(revisionBinding, null);
     assert.equal(projectCommit, DIAGNOSTIC.projectCommit);
     assert.ok(sampleIds?.length, "LK prerelease requires explicit samples");

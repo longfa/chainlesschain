@@ -148,6 +148,8 @@
 
 修复源码提交为 `f70f1fa483ec030e4aedae0644613defbfc99bad`，[下轮身份文件](docs/research/cli/verify01-project-revisions/2026-11-30-lk-recovery.json)已通过 36 任务、45 样本的派生契约校验。对该提交实际执行 git archive 并读取 24028 个条目，确认历史证据被排除且未预装新候选。完整本地检查摘要见 [修复验证收据](docs/research/cli/evidence/verify01-recovery-local-validation.json)。
 
+后续运行时提交 `d1c0a3e3aa` 增加同会话有界交付恢复、首装自检和 JetBrains 收尾/快照，详见 [CLI 与 IDE 实施审计](VERIFY01-cli-and-ide-plugin-improvements.md)。公开 167 包尚不包含该运行时。为同时验证产品源码修复和新运行时，已补齐 LK v2 修复源码与同提交预发布包的组合入口，并要求恢复模块摘要证明；原冻结项目上的旧 LK 子集入口保持原限制。该新增入口的 29 项本地相关检查通过，包构建、三平台门禁及实际模型效果仍单独取证。
+
 ## 6. 结论限制
 
 - 入口通过率差异是本轮观察；任务内容也随入口分配，单轮数据不足以证明 one-shot 导致差异或某 IDE 更可靠。CLI 的失败未集中在无交付/终态：五项变异不足与候选错误也占主要部分。
