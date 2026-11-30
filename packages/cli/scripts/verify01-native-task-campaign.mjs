@@ -1330,7 +1330,8 @@ export async function runNativeCampaign(options) {
         requestTimeoutMs: 180000,
         maximumResponseBytes: 16 * 1024 * 1024,
         allowTextOnlyRequests: true,
-        budgetCheckpoint: row.recoveryPolicy && entry === "jetbrains",
+        budgetCheckpoint:
+          row.recoveryPolicy && ["cli", "jetbrains"].includes(entry),
       });
       capability = broker.childKey;
       secrets.push(capability);

@@ -69,8 +69,7 @@ export async function createNativeDeliveryRecovery(options, env = process.env) {
       };
     },
     checkpoint(remaining) {
-      if (entry !== "jetbrains" || checkpointRequested || remaining > 2)
-        return null;
+      if (checkpointRequested || remaining > 2) return null;
       checkpointRequested = true;
       return {
         kind: "budget-checkpoint-requested",

@@ -1,6 +1,6 @@
 {
   "schema": "chainlesschain.verify01-cli-ide-runtime-native-evidence/v1",
-  "observedAt": "2026-11-30T13:51:59.015Z",
+  "observedAt": "2026-11-30T14:36:01.660Z",
   "status": "partial-awaiting-remaining-native-triggers-and-exact-release-gates",
   "runtimeSourceCommit": "4acfaf0f1af0f1adf7dddce88f1c4a7e3e7162d0",
   "packageSet": {
@@ -32,7 +32,8 @@
     "Version labels identify the immutable Actions prerelease at the runtime source, not the historical public npm package of the same version. CLI168 and paired IDE publication require their own exact-release-commit gates and public readback.",
     "Runtime cost fields are not provider invoice evidence. Actual billed cost is unverified. Paid readiness is NOT_PAID_READY, native admission NOT_ADMITTED, automatic promotion HOLD.",
     "Generation and independent acceptance are distinct. Original verify13 failed its fixture prerequisite; its new native attempt passed15baseline/5candidate and both mutants after guidance repair.",
-    "verify33 proves the requested runtime checkpoint and restart behavior; its generated test still fails an unrelated DOM-image assumption, so no full task pass is asserted."
+    "verify33 proves the requested runtime checkpoint and restart behavior; its generated test still fails an unrelated DOM-image assumption, so no full task pass is asserted.",
+    "verify19 contract rerun rejects its cancellation mutant, but generation exhausts40turns with no valid terminal; the overall attempt remains failed. The shared CLI checkpoint correction requires a new immutable runtime candidate and a separate attempt."
   ],
   "generation": [
     {
@@ -671,6 +672,332 @@
           "bytes": 5053
         }
       ]
+    },
+    {
+      "artifactId": 15386215692,
+      "runId": 46423992029,
+      "sampleId": "verify-30",
+      "source": "4acfaf0f1af0f1adf7dddce88f1c4a7e3e7162d0",
+      "execution": "c2480aeaac3e2cf338a2a01b222ad0561c1c40bd",
+      "passed": false,
+      "generationPassed": true,
+      "acceptancePending": true,
+      "failure": null,
+      "host": {
+        "passed": true,
+        "failure": null,
+        "failureCode": null,
+        "restartRequired": true,
+        "candidateCheckpoint": {
+          "stage": "before-restart",
+          "files": [
+            {
+              "file": "packages/vscode-extension/__tests__/verify-followup-30.test.js",
+              "failureCode": "candidate-snapshot-unavailable"
+            }
+          ]
+        }
+      },
+      "selfCheck": null,
+      "sourceScopePassed": true,
+      "model": {
+        "identity": true,
+        "scoped": true,
+        "settled": true,
+        "delivered": true,
+        "terminal": {
+          "terminalVerified": true,
+          "failureCode": null,
+          "failureCodes": [],
+          "stdoutNoise": {
+            "count": 0,
+            "bytes": 0,
+            "samples": []
+          },
+          "observedFallback": false,
+          "usage": {
+            "inputTokens": 953681,
+            "outputTokens": 10490,
+            "cacheReadInputTokens": 10752,
+            "cacheCreationInputTokens": 0
+          },
+          "totalCostUsd": null
+        },
+        "lastRoundOutput": {
+          "source": "model_response_summary",
+          "round": 39,
+          "characters": 521,
+          "bytes": 1194,
+          "toolCallCount": 0,
+          "toolArgumentBytes": 0,
+          "finishReason": "stop"
+        },
+        "finalResultOutput": {
+          "source": "result.result",
+          "characters": 521,
+          "bytes": 1194
+        },
+        "toolCallCounts": {
+          "read_file": 36,
+          "search_files": 34,
+          "list_dir": 2,
+          "write_file": 1,
+          "edit_file": 1
+        },
+        "recovery": [
+          {
+            "type": "native_delivery_recovery",
+            "kind": "policy-configured",
+            "policy": "native-delivery-recovery-v1",
+            "trace_id": "tr-6ca99323-b891-49ce-a2f0-b837b991e8df",
+            "seq": 3
+          },
+          {
+            "type": "native_delivery_recovery",
+            "kind": "budget-checkpoint-requested",
+            "remainingModelTurns": 2,
+            "trace_id": "tr-6ca99323-b891-49ce-a2f0-b837b991e8df",
+            "seq": 291
+          }
+        ],
+        "usageComplete": true,
+        "observedUsage": {
+          "input_tokens": 953681,
+          "output_tokens": 10490,
+          "cache_read_input_tokens": 10752
+        }
+      },
+      "broker": {
+        "physicalRequestsStarted": 39,
+        "usageCompleteRequests": 39,
+        "passed": true,
+        "poisoned": null,
+        "errorCode": null
+      },
+      "changedPaths": [
+        ".idea",
+        ".idea/.gitignore",
+        ".idea/misc.xml",
+        ".idea/modules.xml",
+        ".idea/workspace.iml",
+        ".idea/workspace.xml",
+        "packages/vscode-extension/__tests__/verify-followup-30.test.js"
+      ],
+      "actualPlatform": "win32",
+      "actualEntry": "jetbrains",
+      "versions": {
+        "cli": "0.166.167",
+        "vscode": "0.37.203",
+        "jetbrains": "0.4.217",
+        "vscodeHost": "1.132.0",
+        "jetbrainsHost": "2025.2"
+      },
+      "candidates": [
+        {
+          "file": "packages/vscode-extension/__tests__/verify-followup-30.test.js",
+          "digest": "sha256:a23112d7013d3c097bc82ce56576d1682e5b28dadc3640fe0d8373f755fa5d65",
+          "bytes": 7162
+        }
+      ]
+    },
+    {
+      "artifactId": 15388515611,
+      "runId": 46433042230,
+      "sampleId": "verify-19",
+      "source": "4acfaf0f1af0f1adf7dddce88f1c4a7e3e7162d0",
+      "execution": "30642b066a56ffb4bc70bf69ab493b1673150a83",
+      "passed": false,
+      "generationPassed": false,
+      "acceptancePending": true,
+      "failure": "iteration-budget-exhausted",
+      "host": {
+        "passed": false,
+        "failure": null,
+        "failureCode": null,
+        "restartRequired": false
+      },
+      "selfCheck": null,
+      "sourceScopePassed": true,
+      "model": {
+        "identity": true,
+        "scoped": true,
+        "settled": true,
+        "delivered": true,
+        "terminal": {
+          "terminalVerified": false,
+          "failureCode": "result-is-error",
+          "failureCodes": ["result-is-error"],
+          "stdoutNoise": {
+            "count": 0,
+            "bytes": 0,
+            "samples": []
+          },
+          "observedFallback": false,
+          "usage": {
+            "inputTokens": 881703,
+            "outputTokens": 9512,
+            "cacheReadInputTokens": 25088,
+            "cacheCreationInputTokens": 0
+          },
+          "totalCostUsd": 0
+        },
+        "lastRoundOutput": {
+          "source": "model_response_summary",
+          "round": 40,
+          "characters": 0,
+          "bytes": 0,
+          "toolCallCount": 1,
+          "toolArgumentBytes": 84,
+          "finishReason": "tool_calls"
+        },
+        "finalResultOutput": {
+          "source": "result.result",
+          "characters": 86,
+          "bytes": 88
+        },
+        "toolCallCounts": {
+          "read_file": 43,
+          "search_files": 20,
+          "write_file": 2,
+          "edit_file": 4
+        },
+        "recovery": [
+          {
+            "type": "native_delivery_recovery",
+            "kind": "policy-configured",
+            "policy": "native-delivery-recovery-v1"
+          }
+        ],
+        "usageComplete": false,
+        "observedUsage": {
+          "input_tokens": 881703,
+          "output_tokens": 9512,
+          "cache_read_input_tokens": 25088
+        }
+      },
+      "broker": {
+        "physicalRequestsStarted": 40,
+        "usageCompleteRequests": 40,
+        "passed": true,
+        "poisoned": null,
+        "errorCode": null
+      },
+      "changedPaths": ["packages/cli/__tests__/verify-followup-19.test.js"],
+      "actualPlatform": "win32",
+      "actualEntry": "cli",
+      "versions": {
+        "cli": "0.166.167",
+        "vscode": "0.37.203",
+        "jetbrains": "0.4.217",
+        "vscodeHost": "1.132.0",
+        "jetbrainsHost": "2025.2"
+      },
+      "candidates": [
+        {
+          "file": "packages/cli/__tests__/verify-followup-19.test.js",
+          "digest": "sha256:fd8928e4669247df9e80cb45ef73e9fb180f766aedd9a7464b55a5522a04ad38",
+          "bytes": 6903
+        }
+      ]
+    },
+    {
+      "artifactId": 15387732693,
+      "runId": 46423944320,
+      "sampleId": "verify-07",
+      "source": "4acfaf0f1af0f1adf7dddce88f1c4a7e3e7162d0",
+      "execution": "c2480aeaac3e2cf338a2a01b222ad0561c1c40bd",
+      "passed": false,
+      "generationPassed": true,
+      "acceptancePending": true,
+      "failure": null,
+      "host": {
+        "passed": true,
+        "failure": null,
+        "failureCode": null,
+        "restartRequired": false
+      },
+      "selfCheck": null,
+      "sourceScopePassed": true,
+      "model": {
+        "identity": true,
+        "scoped": true,
+        "settled": true,
+        "delivered": true,
+        "terminal": {
+          "terminalVerified": true,
+          "failureCode": null,
+          "failureCodes": [],
+          "stdoutNoise": {
+            "count": 0,
+            "bytes": 0,
+            "samples": []
+          },
+          "observedFallback": false,
+          "usage": {
+            "inputTokens": 804171,
+            "outputTokens": 7104,
+            "cacheReadInputTokens": 14336,
+            "cacheCreationInputTokens": 0
+          },
+          "totalCostUsd": 0
+        },
+        "lastRoundOutput": {
+          "source": "model_response_summary",
+          "round": 36,
+          "characters": 293,
+          "bytes": 535,
+          "toolCallCount": 0,
+          "toolArgumentBytes": 0,
+          "finishReason": "stop"
+        },
+        "finalResultOutput": {
+          "source": "result.result",
+          "characters": 293,
+          "bytes": 535
+        },
+        "toolCallCounts": {
+          "read_file": 40,
+          "search_files": 31,
+          "write_file": 2
+        },
+        "recovery": [
+          {
+            "type": "native_delivery_recovery",
+            "kind": "policy-configured",
+            "policy": "native-delivery-recovery-v1"
+          }
+        ],
+        "usageComplete": true,
+        "observedUsage": {
+          "input_tokens": 804171,
+          "output_tokens": 7104,
+          "cache_read_input_tokens": 14336
+        }
+      },
+      "broker": {
+        "physicalRequestsStarted": 36,
+        "usageCompleteRequests": 36,
+        "passed": true,
+        "poisoned": null,
+        "errorCode": null
+      },
+      "changedPaths": ["packages/cli/__tests__/verify-followup-07.test.js"],
+      "actualPlatform": "darwin",
+      "actualEntry": "cli",
+      "versions": {
+        "cli": "0.166.167",
+        "vscode": "0.37.203",
+        "jetbrains": "0.4.217",
+        "vscodeHost": "1.132.0",
+        "jetbrainsHost": "2025.2"
+      },
+      "candidates": [
+        {
+          "file": "packages/cli/__tests__/verify-followup-07.test.js",
+          "digest": "sha256:c6426709925443ab0747085d228bf504876cbeb04af67042a8032cdb6f370f1f",
+          "bytes": 4912
+        }
+      ]
     }
   ],
   "independentAcceptance": [
@@ -706,6 +1033,28 @@
             ]
           }
         ]
+      },
+      "candidateAcceptancePassed": false,
+      "generationAssessment": {
+        "passed": true,
+        "terminal": {
+          "terminalVerified": true,
+          "failureCode": null,
+          "failureCodes": [],
+          "stdoutNoise": {
+            "count": 0,
+            "bytes": 0,
+            "samples": []
+          },
+          "observedFallback": false,
+          "usage": {
+            "inputTokens": 105221,
+            "outputTokens": 2215,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0
+          },
+          "totalCostUsd": 0
+        }
       }
     },
     {
@@ -752,6 +1101,28 @@
             ]
           }
         ]
+      },
+      "candidateAcceptancePassed": false,
+      "generationAssessment": {
+        "passed": true,
+        "terminal": {
+          "terminalVerified": true,
+          "failureCode": null,
+          "failureCodes": [],
+          "stdoutNoise": {
+            "count": 0,
+            "bytes": 0,
+            "samples": []
+          },
+          "observedFallback": false,
+          "usage": {
+            "inputTokens": 993338,
+            "outputTokens": 11344,
+            "cacheReadInputTokens": 17920,
+            "cacheCreationInputTokens": 0
+          },
+          "totalCostUsd": null
+        }
       }
     },
     {
@@ -789,7 +1160,29 @@
           "failed": 1
         }
       ],
-      "failure": null
+      "failure": null,
+      "candidateAcceptancePassed": true,
+      "generationAssessment": {
+        "passed": true,
+        "terminal": {
+          "terminalVerified": true,
+          "failureCode": null,
+          "failureCodes": [],
+          "stdoutNoise": {
+            "count": 0,
+            "bytes": 0,
+            "samples": []
+          },
+          "observedFallback": false,
+          "usage": {
+            "inputTokens": 914125,
+            "outputTokens": 6524,
+            "cacheReadInputTokens": 31488,
+            "cacheCreationInputTokens": 0
+          },
+          "totalCostUsd": 0
+        }
+      }
     },
     {
       "sampleId": "first-run-win32-cli",
@@ -826,7 +1219,29 @@
           "failed": 4
         }
       ],
-      "failure": null
+      "failure": null,
+      "candidateAcceptancePassed": true,
+      "generationAssessment": {
+        "passed": true,
+        "terminal": {
+          "terminalVerified": true,
+          "failureCode": null,
+          "failureCodes": [],
+          "stdoutNoise": {
+            "count": 0,
+            "bytes": 0,
+            "samples": []
+          },
+          "observedFallback": false,
+          "usage": {
+            "inputTokens": 830481,
+            "outputTokens": 10775,
+            "cacheReadInputTokens": 32256,
+            "cacheCreationInputTokens": 0
+          },
+          "totalCostUsd": 0
+        }
+      }
     },
     {
       "sampleId": "verify-13",
@@ -870,7 +1285,29 @@
           "failed": 1
         }
       ],
-      "failure": null
+      "failure": null,
+      "candidateAcceptancePassed": true,
+      "generationAssessment": {
+        "passed": true,
+        "terminal": {
+          "terminalVerified": true,
+          "failureCode": null,
+          "failureCodes": [],
+          "stdoutNoise": {
+            "count": 0,
+            "bytes": 0,
+            "samples": []
+          },
+          "observedFallback": false,
+          "usage": {
+            "inputTokens": 250589,
+            "outputTokens": 5147,
+            "cacheReadInputTokens": 0,
+            "cacheCreationInputTokens": 0
+          },
+          "totalCostUsd": 0
+        }
+      }
     },
     {
       "sampleId": "verify-19",
@@ -903,6 +1340,219 @@
         "code": "MUTANT_NOT_REJECTED_BY_ASSERTION",
         "stage": "mutation",
         "tests": []
+      },
+      "candidateAcceptancePassed": false,
+      "generationAssessment": {
+        "passed": true,
+        "terminal": {
+          "terminalVerified": true,
+          "failureCode": null,
+          "failureCodes": [],
+          "stdoutNoise": {
+            "count": 0,
+            "bytes": 0,
+            "samples": []
+          },
+          "observedFallback": false,
+          "usage": {
+            "inputTokens": 902320,
+            "outputTokens": 9586,
+            "cacheReadInputTokens": 16128,
+            "cacheCreationInputTokens": 0
+          },
+          "totalCostUsd": 0
+        }
+      }
+    },
+    {
+      "sampleId": "verify-30",
+      "runId": 46423992029,
+      "artifactId": 15386935748,
+      "execution": "c2480aeaac3e2cf338a2a01b222ad0561c1c40bd",
+      "source": "4acfaf0f1af0f1adf7dddce88f1c4a7e3e7162d0",
+      "artifactDigest": "sha256:8553168c84e0988dfb199a4fb8b98713bb5f0b8c9e98c3092aa19e0a37438ae0",
+      "receiptDigest": "sha256:48188a208d1c3cb7e8efccfb5aaed30407f1c7a3d4e6b03628e58153fa5ce024",
+      "sourceSummaryDigest": "sha256:30475fc03c74fe9efca7d0bb9c223401f1ea2f2917d01e9fc90aebd232abae78",
+      "identitiesAndCandidateBytesVerified": true,
+      "generationPassed": true,
+      "passed": true,
+      "tests": [
+        {
+          "kind": "baseline",
+          "total": 21,
+          "passed": 21,
+          "failed": 0
+        },
+        {
+          "kind": "candidate",
+          "total": 8,
+          "passed": 8,
+          "failed": 0
+        }
+      ],
+      "mutations": [
+        {
+          "name": "collapse-animation-frame-count-and-cumulative-budget",
+          "sourceSha256": "24ae42225ca67212f70c8ce93ccdbbf5bdd17e29b1775c817e2c03ad015ad2f7",
+          "total": 8,
+          "passed": 1,
+          "failed": 7
+        },
+        {
+          "name": "ignore-animation-fallback-pixels",
+          "sourceSha256": "42b09f7343a255d9a654877d86e40ebb0b6d8b50877441f81dd683c3f3fc44fb",
+          "total": 8,
+          "passed": 7,
+          "failed": 1
+        }
+      ],
+      "failure": null,
+      "candidateAcceptancePassed": true,
+      "generationAssessment": {
+        "passed": true,
+        "terminal": {
+          "terminalVerified": true,
+          "failureCode": null,
+          "failureCodes": [],
+          "stdoutNoise": {
+            "count": 0,
+            "bytes": 0,
+            "samples": []
+          },
+          "observedFallback": false,
+          "usage": {
+            "inputTokens": 953681,
+            "outputTokens": 10490,
+            "cacheReadInputTokens": 10752,
+            "cacheCreationInputTokens": 0
+          },
+          "totalCostUsd": null
+        }
+      }
+    },
+    {
+      "sampleId": "verify-19",
+      "runId": 46433042230,
+      "artifactId": 15387288745,
+      "execution": "30642b066a56ffb4bc70bf69ab493b1673150a83",
+      "source": "4acfaf0f1af0f1adf7dddce88f1c4a7e3e7162d0",
+      "artifactDigest": "sha256:73c03eb0f7c47a373bc00724052bc13b546acf48c63057c3c4946df49503a85a",
+      "receiptDigest": "sha256:1b8320a85892ac496f9b2db049b3820c404aa8835a4a7ed01e6410f8b1777735",
+      "sourceSummaryDigest": "sha256:c2cc35dc3f6fb99da684ad28c41b9c8e6445b8de214dc1b9e7410ce6e7ee872b",
+      "identitiesAndCandidateBytesVerified": true,
+      "generationPassed": false,
+      "passed": false,
+      "tests": [
+        {
+          "kind": "baseline",
+          "total": 21,
+          "passed": 21,
+          "failed": 0
+        },
+        {
+          "kind": "candidate",
+          "total": 10,
+          "passed": 10,
+          "failed": 0
+        }
+      ],
+      "mutations": [
+        {
+          "name": "cancellation-grants-pending-approval",
+          "sourceSha256": "0fc6b8e3d83fb4818b12bf24fbe77feb7b227da11bf0df1e9b31d474d00f5919",
+          "total": 10,
+          "passed": 9,
+          "failed": 1
+        }
+      ],
+      "failure": null,
+      "candidateAcceptancePassed": true,
+      "generationAssessment": {
+        "passed": false,
+        "terminal": {
+          "terminalVerified": false,
+          "failureCode": "result-is-error",
+          "failureCodes": ["result-is-error"],
+          "stdoutNoise": {
+            "count": 0,
+            "bytes": 0,
+            "samples": []
+          },
+          "observedFallback": false,
+          "usage": {
+            "inputTokens": 881703,
+            "outputTokens": 9512,
+            "cacheReadInputTokens": 25088,
+            "cacheCreationInputTokens": 0
+          },
+          "totalCostUsd": 0
+        }
+      }
+    },
+    {
+      "sampleId": "verify-07",
+      "runId": 46423944320,
+      "artifactId": 15389417395,
+      "execution": "c2480aeaac3e2cf338a2a01b222ad0561c1c40bd",
+      "source": "4acfaf0f1af0f1adf7dddce88f1c4a7e3e7162d0",
+      "artifactDigest": "sha256:fdae41e15f51b3335e4c41fd1995dcced775ac3de8bd1ea538fd524006845f66",
+      "receiptDigest": "sha256:07615509ed5db1f2106aa0be4ae92f0fbc076fad1bb327049607af92dd643e12",
+      "sourceSummaryDigest": "sha256:645a6ca0879b3c328143c792314eea3a289d9c7b4e718940c44426f4d0aca016",
+      "identitiesAndCandidateBytesVerified": true,
+      "generationPassed": true,
+      "passed": true,
+      "tests": [
+        {
+          "kind": "baseline",
+          "total": 40,
+          "passed": 40,
+          "failed": 0
+        },
+        {
+          "kind": "candidate",
+          "total": 2,
+          "passed": 2,
+          "failed": 0
+        }
+      ],
+      "mutations": [
+        {
+          "name": "repeat-before-cursor-boundary",
+          "sourceSha256": "ea70fb7a932eee81bfa2e4cf3b310770a907b2fb3f40ea5dad2479452635cb2c",
+          "total": 2,
+          "passed": 0,
+          "failed": 2
+        },
+        {
+          "name": "skip-after-cursor-first-row",
+          "sourceSha256": "f2ecb90a00475876368a656ed26fb4c2678da0613fcec619161916868b6e63ab",
+          "total": 2,
+          "passed": 1,
+          "failed": 1
+        }
+      ],
+      "failure": null,
+      "candidateAcceptancePassed": true,
+      "generationAssessment": {
+        "passed": true,
+        "terminal": {
+          "terminalVerified": true,
+          "failureCode": null,
+          "failureCodes": [],
+          "stdoutNoise": {
+            "count": 0,
+            "bytes": 0,
+            "samples": []
+          },
+          "observedFallback": false,
+          "usage": {
+            "inputTokens": 804171,
+            "outputTokens": 7104,
+            "cacheReadInputTokens": 14336,
+            "cacheCreationInputTokens": 0
+          },
+          "totalCostUsd": 0
+        }
       }
     }
   ]

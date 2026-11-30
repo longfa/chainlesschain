@@ -6,6 +6,8 @@ This package version is **0.166.168**. Its paired IDE versions are Open VSX **0.
 
 The release fixes unknown Seed-family pricing fallback and improves native-task diagnostics and bounded recovery. Recovery remains scoped to explicitly configured verification sessions. Release limits remain **NOT_PAID_READY**, **NOT_ADMITTED**, and automatic promotion **HOLD**; targeted trigger results do not establish a new full 45/45 score or a provider invoice.
 
+Opted-in CLI and JetBrains verification sessions request one final handoff before their last two model turns and near the physical request cap. This keeps the existing budgets and strict failure checks; it does not execute candidate tests or turn an incomplete result into success.
+
 [Release and upgrade notes](../../docs-site/docs/chainlesschain/cli-ide-update-2026-11-30-168.md). Historical verified publications remain below.
 
 <!-- release167-public -->

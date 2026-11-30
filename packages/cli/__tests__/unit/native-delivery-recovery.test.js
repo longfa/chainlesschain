@@ -33,12 +33,15 @@ beforeEach(() => {
     vi.fn(async (url, init) => {
       expect(new URL(url).hostname).toBe("native-recovery.invalid");
       requests.push(JSON.parse(init.body));
+      const nextReply = replies.shift();
       return {
         ok: true,
         json: async () => ({
           choices: [
             {
-              message: replies.shift() || {
+              message: (typeof nextReply === "function"
+                ? nextReply(requests.at(-1))
+                : nextReply) || {
                 role: "assistant",
                 content: "Done.",
               },
@@ -174,54 +177,60 @@ it("does not continue a changed delivery or opt in a historical execution", asyn
   ).toBe(false);
 });
 
-it("requests one JetBrains checkpoint before the last two turns and preserves budget exhaustion", async () => {
-  vi.stubEnv("CC_VERIFY01_RECOVERY_ENTRY", "jetbrains");
-  replies = [write(), { role: "assistant", content: "Written." }];
-  const { events } = await drive(3);
-  expect(requests).toHaveLength(2);
-  expect(
-    requests[1].messages.some((message) =>
-      message.content?.includes("budget is nearly exhausted"),
-    ),
-  ).toBe(true);
-  expect(
-    events.filter((event) => event.kind === "budget-checkpoint-requested"),
-  ).toHaveLength(1);
-  expect(
-    events.some((event) => event.kind === "unchanged-delivery-continuation"),
-  ).toBe(false);
-});
+it.each(["cli", "jetbrains"])(
+  "requests one %s checkpoint before the last two turns",
+  async (entry) => {
+    vi.stubEnv("CC_VERIFY01_RECOVERY_ENTRY", entry);
+    replies = [write(), { role: "assistant", content: "Written." }];
+    const { events } = await drive(3);
+    expect(requests).toHaveLength(2);
+    expect(
+      requests[1].messages.some((message) =>
+        message.content?.includes("budget is nearly exhausted"),
+      ),
+    ).toBe(true);
+    expect(
+      events.filter((event) => event.kind === "budget-checkpoint-requested"),
+    ).toHaveLength(1);
+    expect(
+      events.some((event) => event.kind === "unchanged-delivery-continuation"),
+    ).toBe(false);
+  },
+);
 
-it("cannot turn a failed JetBrains checkpoint into success or an extra model request", async () => {
-  vi.stubEnv("CC_VERIFY01_RECOVERY_ENTRY", "jetbrains");
-  replies = [
-    write(),
-    { ...write(), tool_calls: [{ ...write().tool_calls[0], id: "write-2" }] },
-  ];
-  const { events } = await drive(2);
-  expect(requests).toHaveLength(2);
-  expect(
-    events.filter((event) => event.kind === "budget-checkpoint-requested"),
-  ).toHaveLength(1);
-  expect(
-    events.some((event) => event.type === "iteration-budget-exhausted"),
-  ).toBe(true);
-  expect(events.at(-1)).toMatchObject({
-    type: "run-ended",
-    reason: "budget-exhausted",
-  });
-  const measured = events
-    .filter((event) => event.type === "model-response-summary")
-    .at(-1);
-  expect(measured).toMatchObject({
-    round: 2,
-    characters: 0,
-    bytes: 0,
-    toolCallCount: 1,
-  });
-  expect(measured.toolArgumentBytes).toBeGreaterThan(0);
-  expect(JSON.stringify(measured)).not.toContain("independent candidate");
-});
+it.each(["cli", "jetbrains"])(
+  "cannot turn a failed %s checkpoint into success or an extra model request",
+  async (entry) => {
+    vi.stubEnv("CC_VERIFY01_RECOVERY_ENTRY", entry);
+    replies = [
+      write(),
+      { ...write(), tool_calls: [{ ...write().tool_calls[0], id: "write-2" }] },
+    ];
+    const { events } = await drive(2);
+    expect(requests).toHaveLength(2);
+    expect(
+      events.filter((event) => event.kind === "budget-checkpoint-requested"),
+    ).toHaveLength(1);
+    expect(
+      events.some((event) => event.type === "iteration-budget-exhausted"),
+    ).toBe(true);
+    expect(events.at(-1)).toMatchObject({
+      type: "run-ended",
+      reason: "budget-exhausted",
+    });
+    const measured = events
+      .filter((event) => event.type === "model-response-summary")
+      .at(-1);
+    expect(measured).toMatchObject({
+      round: 2,
+      characters: 0,
+      bytes: 0,
+      toolCallCount: 1,
+    });
+    expect(measured.toolArgumentBytes).toBeGreaterThan(0);
+    expect(JSON.stringify(measured)).not.toContain("independent candidate");
+  },
+);
 
 it("emits actual Unicode model text sizes through persistent IDE NDJSON without exposing text", async () => {
   vi.stubEnv("CC_VERIFY01_RECOVERY_ENTRY", "jetbrains");
@@ -272,6 +281,76 @@ it("emits actual Unicode model text sizes through persistent IDE NDJSON without 
     verifyAgentTerminal(output.join(""), { allowSessionEnd: true })
       .terminalVerified,
   ).toBe(true);
+});
+
+it("finalizes an already-written CLI delivery before spending its last two turns", async () => {
+  const finishOrRead = (request) => {
+    const closing = request.messages.some((message) =>
+      message.content?.includes("budget is nearly exhausted"),
+    );
+    return closing
+      ? { role: "assistant", content: "Written; tests were not run." }
+      : {
+          role: "assistant",
+          content: "",
+          tool_calls: [
+            {
+              id: `read-${requests.length}`,
+              type: "function",
+              function: {
+                name: "read_file",
+                arguments: JSON.stringify({ path: "test.js" }),
+              },
+            },
+          ],
+        };
+  };
+  replies = [write(), finishOrRead, finishOrRead];
+  const output = [];
+  const run = await runAgentHeadless(
+    {
+      prompt: "Write independent tests and finish within the existing budget.",
+      cwd: workspace,
+      provider: "deepseek",
+      model: "deepseek-chat",
+      apiKey: "fixture",
+      baseUrl: "https://native-recovery.invalid/v1",
+      outputFormat: "stream-json",
+      stream: false,
+      ephemeral: true,
+      hermeticExecution: true,
+      exactToolNames: true,
+      allowedTools: ["read_file", "write_file"],
+      deliveryPaths: ["test.js"],
+      maxTurns: 3,
+      expandFileRefs: false,
+      slashMacros: false,
+      projectMemory: false,
+    },
+    {
+      bootstrap: async () => ({ db: null }),
+      getApprovalGate: async () => null,
+      writeOut: (value) => output.push(value),
+      writeErr: () => {},
+    },
+  );
+  const rows = output.join("").trim().split("\n").map(JSON.parse);
+  expect(run.exitCode).toBe(0);
+  expect(requests).toHaveLength(2);
+  expect(rows.filter((event) => event.type === "result")).toHaveLength(1);
+  expect(rows.at(-1)).toMatchObject({ subtype: "success", is_error: false });
+  expect(rows.at(-1).delivery.files[0].status).toBe("changed");
+  expect(
+    rows.filter(
+      (event) =>
+        event.type === "native_delivery_recovery" &&
+        event.kind === "budget-checkpoint-requested",
+    ),
+  ).toHaveLength(1);
+  expect(
+    rows.some((event) => event.kind === "unchanged-delivery-continuation"),
+  ).toBe(false);
+  expect(verifyAgentTerminal(output.join("")).terminalVerified).toBe(true);
 });
 
 it.each([true, false])(

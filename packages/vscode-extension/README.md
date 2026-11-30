@@ -6,11 +6,11 @@ ChainlessChain agent workspace for VS Code-compatible editors with streaming cha
 
 Version **0.37.204** recommends CLI **0.166.168**. Publication requires tests and verified upstream CLI availability; confirm the public channel readback before installing. New chats automatically approve routine tool use. Use `/normal` to require regular approval prompts.
 
-## Release pairing 0.37.204
+## Installation pairing
 
 The paired install command is `npm i -g chainlesschain@0.166.168 --registry https://registry.npmjs.org` once that release is public. Target tag: `ide-vscode-v0.37.204`. Current public pairing remains recorded below until independent channel readback confirms the new version.
 
-## Previous verified release 0.37.203
+## Current release
 
 <!-- release167-status -->
 
