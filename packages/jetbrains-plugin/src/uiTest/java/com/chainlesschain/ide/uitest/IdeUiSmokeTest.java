@@ -305,10 +305,7 @@ final class IdeUiSmokeTest {
                 "//div[@accessiblename='Configure language model' and @visible='true']"), FIND_BUDGET));
         ComponentFixture menu = robot.find(ComponentFixture.class,
                 Locators.byXpath("//div[@class='JPopupMenu' and @visible='true']"), FIND_BUDGET);
-        menu.runJs("importClass(com.intellij.openapi.application.ApplicationManager);"
-                + "importClass(java.lang.Runnable);"
-                + "const item = component.getComponent(0);"
-                + "ApplicationManager.getApplication().invokeLater(new Runnable({run:function(){item.doClick();}}));", true);
+        menu.runJs(ModelMenuScripts.activateFirst(), true);
         ComponentFixture form = robot.find(ComponentFixture.class,
                 Locators.byXpath("//div[@class='LlmConnectionPanel']"), FIND_BUDGET);
         waitUntilEnabled(namedModelField(robot, "llm.test"), "saved-model form", FIND_BUDGET);
