@@ -57,6 +57,8 @@ node packages/cli/scripts/verify01-native-acceptance-report.mjs --input-dir .tmp
 
 计价触发样本的本地回放只调整了导入路径，两个用例通过。其余 19 份原始错误输出重放只验证诊断和失败守卫，没有冒充模型重跑。
 
+补充 [macOS CLI 首装分页重放](docs/research/cli/evidence/verify01-darwin-pagination-cycle.json) 已确认超时原因：原冻结源码正常遍历两页后结束，原变异让 `limit=1` 的游标重复停在 `before=1`，候选的无界循环不会退出。加入重复游标断言的分页控制允许正常实现、立即以 AssertionError 拒绝该变异，证明下一轮“循环有界”指导对应真实触发条件。重放未调用模型，不改原轮成绩，也不宣称通过该候选的其他变异要求。
+
 ## 4. 下一轮冻结与执行
 
 修复产品源码必须纳入新的 projectCommit。只换预算 manifest 而不传源码 revision，会继续测试旧 b2aa3aba 项目，Seed 问题仍在。新 revision 使用精确 40 位提交哈希，改用独立交付路径，并从源码归档排除 docs/research、评测脚本、旧候选、失败分析与回放夹具。

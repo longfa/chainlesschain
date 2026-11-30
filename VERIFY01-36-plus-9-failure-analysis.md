@@ -126,7 +126,7 @@
 
 ### 4.4 两项被误称为验收基础设施故障
 
-- `first-run-darwin-cli`：baseline 39/39、候选 2/2 通过，执行 repeat-before-cursor-boundary 变异时 stdout 为空、exitCode=124。已确认发生在变异测试执行阶段的超时；是否存在无限分页循环仍需候选/运行轨迹取证，不能把超时记为成功拒绝变异。
+- `first-run-darwin-cli`：baseline 39/39、候选 2/2 通过，执行 repeat-before-cursor-boundary 变异时 stdout 为空、exitCode=124。补充离线重放已确认无限分页循环：原候选的 `do…while(cursor)` 没有次数或重复游标守卫；在原冻结源码和 Kernel 上，`limit=1` 的正常遍历两页后结束，注入与原收据摘要完全一致的变异后，两页连续返回 `before=1`，游标不再前进。带重复游标断言的控制保留正常遍历，并立即以 AssertionError 拒绝该变异。原轮超时仍保持失败；该控制不等于完整候选验收。夹具、原循环、源码/候选/收据摘要和逐页轨迹见 [分页循环重放证据](docs/research/cli/evidence/verify01-darwin-pagination-cycle.json)。
 - `verify-15`：候选导入 `../../src/lib/scoped-permission-store.js` 失败，0 个用例。实际是候选模块加载错误，不是空用例或 runner 漏收集。
 
 两项均保持失败。验收器已增加 `TEST_RUNNER_INTERRUPTED`、`TEST_LOAD_FAILED` 等结构化诊断，保留 stage、退出码、失败用例、加载错误和 stderr 尾部。
