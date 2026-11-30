@@ -131,6 +131,17 @@ test("package set checker independently rejects missing, changed or mismatched v
     samples: [{ sampleId: "verify-03", versions, packageSetDigest }],
   };
   assert.doesNotThrow(() => assertNativePackageSet(source, file));
+  assert.throws(
+    () =>
+      assertNativePackageSet(
+        {
+          ...source,
+          samples: [{ ...source.samples[0], recoveryPolicy: "unbound-policy" }],
+        },
+        file,
+      ),
+    /recovery policy differs/u,
+  );
   assert.throws(() => assertNativePackageSet(source));
   assert.throws(() =>
     assertNativePackageSet({ ...source, packageSetDigest: undefined }, file),

@@ -1,0 +1,281 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { execFileSync } from "node:child_process";
+import { verifyAgentTerminal } from "../src/lib/eval/stream-terminal.js";
+import {
+  nativeCliSelfCheck,
+  inspectionStream,
+  inspectNativeChangeReview,
+} from "../scripts/verify01-native-task-campaign.mjs";
+import { inspectModelTrace } from "../scripts/verify01-volcengine-task-diagnostic.mjs";
+import { assessNativeGeneration } from "../scripts/verify01-native-task-checker.mjs";
+import { snapshotNativeCandidates } from "../../jetbrains-plugin/scripts/verify01-native-task-adapter.mjs";
+import {
+  createLkDiagnosticBroker,
+  LK_BROKER,
+} from "../scripts/verify01-lk-diagnostic-broker.mjs";
+
+const result = {
+  type: "result",
+  subtype: "success",
+  is_error: false,
+  result: "完成😀",
+  usage: {
+    input_tokens: 10,
+    output_tokens: 2,
+    cache_read_input_tokens: 0,
+    cache_creation_input_tokens: 0,
+  },
+};
+const stream = (rows) => rows.map(JSON.stringify).join("\n") + "\n";
+
+test("independent checker rejects absent recovery handshake or more than one CLI continuation", () => {
+  const native = {
+    recoveryPolicy: "native-delivery-recovery-v1",
+    host: { passed: true },
+    sourceScopePassed: true,
+    brokerStatus: { passed: true },
+    model: Object.fromEntries(
+      ["identity", "fileOnlyToolSurface", "scoped", "settled", "delivered"].map(
+        (field) => [field, true],
+      ),
+    ),
+  };
+  const configured = {
+    type: "native_delivery_recovery",
+    kind: "policy-configured",
+    policy: native.recoveryPolicy,
+  };
+  const continuation = {
+    type: "native_delivery_recovery",
+    kind: "unchanged-delivery-continuation",
+    attempt: 1,
+  };
+  assert.equal(
+    assessNativeGeneration(
+      native,
+      stream([configured, continuation, result]),
+      "cli",
+    ).passed,
+    true,
+  );
+  assert.equal(
+    assessNativeGeneration(native, stream([result]), "cli").passed,
+    false,
+  );
+  assert.equal(
+    assessNativeGeneration(
+      native,
+      stream([configured, continuation, continuation, result]),
+      "cli",
+    ).passed,
+    false,
+  );
+  assert.equal(
+    assessNativeGeneration(
+      native,
+      stream([configured, { ...continuation, attempt: 2 }, result]),
+      "cli",
+    ).passed,
+    false,
+  );
+});
+
+test("terminal diagnostics distinguish malformed stdout, missing, duplicate, trailing and failed result events", () => {
+  assert.equal(verifyAgentTerminal(stream([result])).failureCode, null);
+  for (const [input, code] of [
+    ["banner\n" + stream([result]), "stdout-not-ndjson"],
+    [stream([{ type: "system", subtype: "init" }]), "no-result-event"],
+    [stream([result, result]), "multiple-result-events"],
+    [stream([result, { type: "tool_use" }]), "result-not-last"],
+    [stream([{ ...result, is_error: true }]), "result-is-error"],
+  ]) {
+    const terminal = verifyAgentTerminal(input);
+    assert.equal(terminal.terminalVerified, false);
+    assert.equal(terminal.failureCode, code);
+  }
+  const noise = Array.from({ length: 10 }, () => "噪".repeat(100)).join("\n");
+  const parsed = verifyAgentTerminal(noise + "\n" + stream([result]));
+  assert.equal(parsed.stdoutNoise.count, 10);
+  assert.equal(parsed.stdoutNoise.bytes, 3000);
+  assert.equal(parsed.stdoutNoise.samples.length, 3);
+  assert.equal(parsed.stdoutNoise.samples[0].text.length, 80);
+  assert.equal(parsed.usage.inputTokens, 10);
+  assert.equal(verifyAgentTerminal("null\n[]\n1\n").stdoutNoise.count, 3);
+});
+
+test("trace diagnostics retain tool counts and final output length even with stdout noise on Windows", () => {
+  const raw =
+    stream([
+      {
+        type: "tool_use",
+        id: "r",
+        tool: "read_file",
+        args: { path: "SRC/A.JS" },
+      },
+      { type: "tool_result", id: "r", tool: "read_file", is_error: false },
+      result,
+    ]) + "banner\n";
+  const normalized = inspectionStream(raw, "C:/TASK", "win32");
+  const inspected = inspectModelTrace(
+    normalized.stream,
+    [],
+    normalized.workspace,
+  );
+  assert.equal(inspected.pass, false);
+  assert.equal(inspected.terminal.failureCode, "stdout-not-ndjson");
+  assert.deepEqual(inspected.toolCallCounts, { read_file: 1 });
+  assert.equal(inspected.lastRoundOutput.characters, 3);
+  assert.equal(inspected.lastRoundOutput.bytes, 10);
+  assert.equal(inspectNativeChangeReview(raw).observed, false);
+});
+
+function temporary(t, prefix) {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), prefix)));
+  t.after(() => {
+    assert.equal(path.dirname(root), fs.realpathSync(os.tmpdir()));
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+  return root;
+}
+
+test("install self-check executes only version/help and separates both startup failures", async (t) => {
+  const root = temporary(t, "cc-self-check-");
+  const cli = path.join(root, "cli.cjs");
+  fs.writeFileSync(
+    cli,
+    "console.log(process.argv[2] === '--version' ? '1.2.3' : 'Usage: fixture');",
+  );
+  const calls = [];
+  const run = async (name, args, cwd) => {
+    calls.push(args[1]);
+    return {
+      ok: true,
+      stdout: execFileSync(process.execPath, args, { cwd, encoding: "utf8" }),
+    };
+  };
+  assert.equal(
+    (await nativeCliSelfCheck(run, cli, "1.2.3", root)).passed,
+    true,
+  );
+  assert.deepEqual(calls, ["--version", "--help"]);
+  for (const fail of ["version", "help"])
+    assert.deepEqual(
+      (
+        await nativeCliSelfCheck(
+          async (name) => ({
+            ok: !name.endsWith(fail),
+            stdout: name.endsWith("version") ? "1.2.3" : "Usage: fixture",
+          }),
+          cli,
+          "1.2.3",
+          root,
+        )
+      ).checks,
+      { version: fail !== "version", help: fail !== "help" },
+    );
+});
+
+test("pre-restart snapshot preserves candidate bytes and rejects unsafe paths, secrets, oversized or missing files", (t) => {
+  const root = temporary(t, "cc-checkpoint-");
+  fs.writeFileSync(path.join(root, "test.js"), "candidate");
+  fs.writeFileSync(path.join(root, "secret.js"), "test-capability");
+  fs.writeFileSync(
+    path.join(root, "big.js"),
+    Buffer.alloc(4 * 1024 * 1024 + 1),
+  );
+  const checkpoint = snapshotNativeCandidates(
+    root,
+    ["test.js", "../escape", "secret.js", "big.js", "absent.js"],
+    root,
+    ["test-capability"],
+  );
+  assert.equal(
+    fs.readFileSync(path.join(root, checkpoint.files[0].path), "utf8"),
+    "candidate",
+  );
+  assert.match(checkpoint.files[0].digest, /^sha256:[a-f0-9]{64}$/u);
+  assert.ok(
+    checkpoint.files
+      .slice(1)
+      .every((file) => file.failureCode === "candidate-snapshot-unavailable"),
+  );
+});
+
+test("physical budget checkpoint is requested once, recorded, and cannot extend the broker allowance", async (t) => {
+  const root = fs.realpathSync(
+    fs.mkdtempSync(path.join(os.tmpdir(), "cc-budget-checkpoint-")),
+  );
+  const requests = [];
+  const broker = await createLkDiagnosticBroker({
+    outputDir: path.join(root, "broker"),
+    key: "test-key",
+    allowedTaskIds: ["verify-33"],
+    maximumRequestsPerTask: 3,
+    budgetCheckpoint: true,
+    requestImpl: async (body) => {
+      requests.push(body);
+      return {
+        status: 200,
+        raw: Buffer.from(
+          JSON.stringify({
+            model: LK_BROKER.model,
+            choices: [
+              {
+                index: 0,
+                message: { role: "assistant", content: "done" },
+                finish_reason: "stop",
+              },
+            ],
+            usage: {
+              prompt_tokens: 10,
+              completion_tokens: 2,
+              total_tokens: 12,
+            },
+          }),
+        ),
+      };
+    },
+  });
+  t.after(async () => {
+    await broker.close();
+    assert.equal(path.dirname(root), fs.realpathSync(os.tmpdir()));
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+  broker.beginTask("verify-33");
+  const send = () =>
+    fetch(broker.baseUrl + "/chat/completions", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${broker.childKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: LK_BROKER.model,
+        messages: [{ role: "user", content: "task" }],
+        tools: [{ type: "function", function: { name: "write_file" } }],
+      }),
+    });
+  for (let i = 0; i < 3; i++) {
+    const response = await send();
+    assert.equal(response.status, 200);
+    await response.text();
+  }
+  assert.equal(requests[0].messages.length, 1);
+  assert.match(
+    requests[1].messages.at(-1).content,
+    /physical provider requests/u,
+  );
+  assert.equal(requests[2].messages.length, 1);
+  assert.equal((await send()).status, 403);
+  assert.equal(broker.taskStatus("verify-33").physicalRequestsStarted, 3);
+  assert.equal(
+    JSON.parse(
+      fs.readFileSync(path.join(root, "broker/request-2.dispatch.json")),
+    ).budgetCheckpoint.requested,
+    true,
+  );
+});

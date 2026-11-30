@@ -34,7 +34,11 @@ import {
   nativeProjectArchivePaths,
 } from "./verify01-project-revision.mjs";
 import { runCaptured } from "./verify01-first-run-cli-diagnostic.mjs";
-import { verifyAgentTerminal } from "../src/lib/eval/stream-terminal.js";
+import {
+  parseAgentStream,
+  verifyAgentTerminal,
+} from "../src/lib/eval/stream-terminal.js";
+import { NATIVE_DELIVERY_RECOVERY_POLICY } from "../src/lib/native-delivery-recovery.js";
 import { deriveLegacyWindowsTarTree } from "./verify01-legacy-windows-tar.mjs";
 
 const repository = fileURLToPath(new URL("../../../", import.meta.url));
@@ -51,11 +55,30 @@ export function assessNativeGeneration(native, stream, entry) {
     allowSessionEnd: entry !== "cli",
   });
   const model = native.model || {};
+  const recoveryEvents = parseAgentStream(stream).events.filter(
+    (event) => event.type === "native_delivery_recovery",
+  );
+  const recoveryVerified =
+    !native.recoveryPolicy ||
+    entry === "vscode" ||
+    (native.recoveryPolicy === NATIVE_DELIVERY_RECOVERY_POLICY &&
+      recoveryEvents.filter(
+        (event) =>
+          event.kind === "policy-configured" &&
+          event.policy === native.recoveryPolicy,
+      ).length === 1 &&
+      recoveryEvents.filter(
+        (event) => event.kind === "unchanged-delivery-continuation",
+      ).length <= 1 &&
+      recoveryEvents
+        .filter((event) => event.kind === "unchanged-delivery-continuation")
+        .every((event) => entry === "cli" && event.attempt === 1));
   const passed =
     native.host?.passed === true &&
     native.sourceScopePassed === true &&
     native.brokerStatus?.passed === true &&
     !native.failure &&
+    recoveryVerified &&
     terminal.terminalVerified &&
     terminal.observedFallback === false &&
     terminal.usage !== null &&
@@ -67,6 +90,7 @@ export function assessNativeGeneration(native, stream, entry) {
     originalGenerationPassed: native.generationPassed === true,
     originalTerminalVerified: model.terminal?.terminalVerified === true,
     terminal,
+    recoveryVerified,
     dialect:
       entry === "cli"
         ? "one-shot"
@@ -262,8 +286,11 @@ export function validateNativeSelection(plan, source, sampleIds) {
 
 export function assertNativePackageSet(source, versionsFile) {
   const packageSet = loadNativePackageSet(versionsFile);
-  const candidate = packageSet.bytes
-    ? prereleasePackageBinding(JSON.parse(packageSet.bytes.toString("utf8")))
+  const selectedManifest = packageSet.bytes
+    ? JSON.parse(packageSet.bytes.toString("utf8"))
+    : null;
+  const candidate = selectedManifest
+    ? prereleasePackageBinding(selectedManifest)
     : null;
   assert.deepEqual(source.prepublication ?? null, candidate);
   assert.deepEqual(
@@ -277,6 +304,11 @@ export function assertNativePackageSet(source, versionsFile) {
     "generation package-set digest differs from checker selection",
   );
   for (const row of source.samples) {
+    assert.equal(
+      row.recoveryPolicy ?? null,
+      selectedManifest?.nativeDeliveryRecovery ?? null,
+      `sample ${row.sampleId} recovery policy differs from package selection`,
+    );
     assert.deepEqual(row.prepublication ?? null, candidate);
     assert.deepEqual(
       row.versions,

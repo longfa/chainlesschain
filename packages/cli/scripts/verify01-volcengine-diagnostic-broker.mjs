@@ -855,7 +855,14 @@ export async function createBoundedDiagnosticBroker(options, profile) {
       const original = parseDiagnosticJson(
         new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks)),
       );
-      const effective = profile.body(original, { allowTextOnlyRequests });
+      const checkpointRequested =
+        options.budgetCheckpoint === true &&
+        !active.checkpointRequested &&
+        maximumRequestsPerTask - active.requests <= 2;
+      const effective = profile.body(original, {
+        allowTextOnlyRequests,
+        budgetCheckpoint: checkpointRequested,
+      });
       const tokenReservation = tokenBudgetEnabled
         ? reserveTaskTokens(effective)
         : null;
@@ -863,6 +870,7 @@ export async function createBoundedDiagnosticBroker(options, profile) {
       save(`request-${id}.original.json`, original);
       save(`request-${id}.effective.json`, effective);
       active.requests += 1;
+      if (checkpointRequested) active.checkpointRequested = true;
       row = {
         id,
         taskId: active.taskId,
@@ -872,6 +880,15 @@ export async function createBoundedDiagnosticBroker(options, profile) {
         [profile.billedField]: null,
         errorCode: null,
         responseMode: effective.stream ? "sse" : "json",
+        ...(checkpointRequested
+          ? {
+              budgetCheckpoint: {
+                requested: true,
+                remainingRequestsIncludingCurrent:
+                  maximumRequestsPerTask - active.requests + 1,
+              },
+            }
+          : {}),
         ...(tokenReservation ? { tokenReservation } : {}),
       };
       // Persist the physical dispatch slot before network egress.

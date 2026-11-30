@@ -21,6 +21,82 @@ import { verifyDiagnosticCapture } from "../../../scripts/lib/verify01-diagnosti
 const pkg = fileURLToPath(new URL("../", import.meta.url));
 const digest = (bytes) =>
   "sha256:" + createHash("sha256").update(bytes).digest("hex");
+
+/** Preserve bounded, regular candidate files even when restart never occurs. */
+export function snapshotNativeCandidates(
+  workspace,
+  expectedFiles,
+  outputDir,
+  secrets = [],
+) {
+  const root = fs.realpathSync(workspace);
+  const files = [];
+  for (const file of expectedFiles) {
+    let fd;
+    try {
+      assert.ok(
+        typeof file === "string" &&
+          !/[\\:\0]/u.test(file) &&
+          file
+            .split("/")
+            .every((part) => part && part !== "." && part !== ".."),
+      );
+      const absolute = path.resolve(root, file);
+      assert.equal(fs.realpathSync(absolute), absolute);
+      const before = fs.lstatSync(absolute);
+      assert.ok(
+        before.isFile() &&
+          !before.isSymbolicLink() &&
+          before.nlink === 1 &&
+          before.size <= 4 * 1024 * 1024,
+      );
+      fd = fs.openSync(
+        absolute,
+        fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0),
+      );
+      const opened = fs.fstatSync(fd);
+      assert.ok(
+        opened.dev === before.dev &&
+          opened.ino === before.ino &&
+          opened.nlink === 1 &&
+          opened.size === before.size,
+      );
+      const buffer = Buffer.alloc(opened.size + 1);
+      const bytes = buffer.subarray(
+        0,
+        fs.readSync(fd, buffer, 0, buffer.length, 0),
+      );
+      const after = fs.fstatSync(fd);
+      assert.ok(
+        after.size === opened.size &&
+          after.mtimeMs === opened.mtimeMs &&
+          after.ctimeMs === opened.ctimeMs &&
+          bytes.length === opened.size,
+      );
+      assert.equal(fs.realpathSync(absolute), absolute);
+      assert.ok(
+        !secrets
+          .filter(Boolean)
+          .some((secret) => bytes.includes(Buffer.from(secret))),
+      );
+      const relative = path.posix.join("pre-restart-candidate", file);
+      const destination = path.join(outputDir, relative);
+      fs.mkdirSync(path.dirname(destination), { recursive: true });
+      fs.writeFileSync(destination, bytes, { flag: "wx", mode: 0o600 });
+      files.push({
+        file,
+        path: relative,
+        digest: digest(bytes),
+        bytes: bytes.length,
+      });
+    } catch {
+      files.push({ file, failureCode: "candidate-snapshot-unavailable" });
+    } finally {
+      if (fd !== undefined) fs.closeSync(fd);
+    }
+  }
+  return { stage: "before-restart", files };
+}
 async function robotReady() {
   try {
     return (
@@ -414,6 +490,17 @@ export async function runJetBrainsNativeTask({
           );
         },
         async () => {
+          if (phase === "initial")
+            result.candidateCheckpoint = snapshotNativeCandidates(
+              workspace,
+              task.expectedFiles,
+              outputDir,
+              Object.entries(environment)
+                .filter(([name]) =>
+                  /KEY|TOKEN|SECRET|PASSWORD|CAPABILITY/u.test(name),
+                )
+                .map(([, value]) => value),
+            );
           await stopOwned(active, {
             requireRunningOwner: true,
             gracefulStop: requestIdeExit,
@@ -459,10 +546,23 @@ export async function runJetBrainsNativeTask({
     const protocol = path.join(captureDir, "protocol.json");
     if (fs.existsSync(protocol)) {
       try {
-        result.stdout = JSON.parse(fs.readFileSync(protocol, "utf8"))
+        const rows = JSON.parse(fs.readFileSync(protocol, "utf8"));
+        result.stdout = rows
           .filter((row) => row.direction === "output")
           .map((row) => JSON.stringify(row.event))
           .join("\n");
+        if (
+          !result.ok &&
+          rows.some(
+            (row) =>
+              row.direction === "output" &&
+              row.event?.type === "result" &&
+              row.event.subtype === "error_max_turns",
+          )
+        ) {
+          result.failureCode = "budget-exhausted-without-checkpoint";
+          result.failure = `${result.failureCode}: ${result.failure || "no restartable result"}`;
+        }
       } catch {
         result.ok = false;
         result.failure ||= "invalid native protocol capture";

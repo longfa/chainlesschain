@@ -47,7 +47,7 @@ const count = (value) => Number.isSafeInteger(value) && value >= 0;
 
 export function lkDiagnosticBody(
   input,
-  { allowTextOnlyRequests = false } = {},
+  { allowTextOnlyRequests = false, budgetCheckpoint = false } = {},
 ) {
   check(input?.model === LK_BROKER.model, "MODEL_MISMATCH");
   check(
@@ -99,7 +99,16 @@ export function lkDiagnosticBody(
   const stream = input.stream === true;
   return {
     model: input.model,
-    messages: input.messages,
+    messages: budgetCheckpoint
+      ? [
+          ...input.messages,
+          {
+            role: "user",
+            content:
+              "Only two physical provider requests remain at most. Stop exploration now. Write completed candidate files using the allowed file tools, then finish with a concise final response in the remaining request. Report incomplete work; do not claim unrun tests passed.",
+          },
+        ]
+      : input.messages,
     ...(input.tools?.length ? { tools: input.tools } : {}),
     stream,
     ...(stream ? { stream_options: { include_usage: true } } : {}),

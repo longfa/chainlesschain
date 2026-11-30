@@ -23,6 +23,8 @@ import {
 } from "./verify01-native-provider-profile.mjs";
 import { runtimeRepairBinding } from "./verify01-volcengine-historical-retry.mjs";
 import { lkFollowupGuidance } from "./verify01-lk-followup.mjs";
+import { parseAgentStream } from "../src/lib/eval/stream-terminal.js";
+import { NATIVE_DELIVERY_RECOVERY_POLICY } from "../src/lib/native-delivery-recovery.js";
 import {
   nativeExecutionBudgets,
   loadVolcengineBudgetRetry,
@@ -409,9 +411,32 @@ export function nativeReviewFlags(reviewChanges = false) {
   return reviewChanges ? ["--review-changes"] : [];
 }
 
+/** Read-only install probe. Run before starting the broker or dispatching a task. */
+export async function nativeCliSelfCheck(run, cliPath, expectedVersion, cwd) {
+  const version = await run(
+    "cli-self-check-version",
+    [cliPath, "--version"],
+    cwd,
+  );
+  const help = await run("cli-self-check-help", [cliPath, "--help"], cwd);
+  const checks = {
+    version: version.ok && version.stdout.trim() === expectedVersion,
+    help: help.ok && /Usage:/u.test(help.stdout),
+  };
+  return {
+    passed: checks.version && checks.help,
+    stage: "post-install-self-check",
+    modelRequests: 0,
+    checks,
+    failureCode:
+      checks.version && checks.help ? null : "cli-install-self-check-failed",
+    commands: ["cli-self-check-version", "cli-self-check-help"],
+  };
+}
+
 export function inspectNativeChangeReview(stream, requested = false) {
   nativeReviewFlags(requested);
-  const events = stream.split(/\r?\n/u).filter(Boolean).map(JSON.parse);
+  const { events } = parseAgentStream(stream);
   const reminders = events.filter(
     (event) =>
       event.type === "iteration_warning" &&
@@ -621,7 +646,14 @@ export function inspectionStream(
       .split(/\r?\n/u)
       .filter(Boolean)
       .map((line) => {
-        const event = JSON.parse(line);
+        let event;
+        try {
+          event = JSON.parse(line);
+        } catch {
+          return line; // Keep noise in the terminal verifier's input.
+        }
+        if (!event || typeof event !== "object" || Array.isArray(event))
+          return line;
         if (event.type === "tool_use" && event.args) {
           for (const field of ["path", "directory"])
             if (typeof event.args[field] === "string")
@@ -729,6 +761,8 @@ export async function runNativeCampaign(options) {
     "packages/cli/scripts/verify01-project-revision.mjs",
     "packages/cli/scripts/verify01-prerelease-package-set.mjs",
     "packages/cli/src/lib/eval/stream-terminal.js",
+    "packages/cli/src/lib/native-delivery-recovery.js",
+    "packages/cli/src/lib/workspace-delivery-receipt.js",
     "packages/cli/scripts/verify01-first-run-cli-diagnostic.mjs",
     `${planRoot}/plan.json`,
     `${planRoot}/tasks.json`,
@@ -1252,6 +1286,41 @@ export async function runNativeCampaign(options) {
         );
         if (!row.install.reusedHostInstallation) summary.install = row.install;
       }
+      if (entry === "cli" && sample.kind === "first-run") {
+        row.selfCheck = await nativeCliSelfCheck(
+          run,
+          cliPath,
+          versions.cli,
+          install,
+        );
+        assert.ok(row.selfCheck.passed, row.selfCheck.failureCode);
+      }
+      if (packageManifest?.nativeDeliveryRecovery !== undefined) {
+        assert.equal(
+          provider,
+          "lk",
+          "native delivery recovery currently requires the LK follow-up provider",
+        );
+        assert.equal(
+          packageManifest.nativeDeliveryRecovery,
+          NATIVE_DELIVERY_RECOVERY_POLICY,
+        );
+        row.recoveryPolicy = packageManifest.nativeDeliveryRecovery;
+        if (["cli", "jetbrains"].includes(entry)) {
+          // The published 167 runtime predates this policy. Fail before any paid
+          // request if an operator pairs the new plan with an old CLI package.
+          const runtimePolicyFile = path.resolve(
+            cliPath,
+            "../../src/lib/native-delivery-recovery.js",
+          );
+          assert.ok(
+            fs.existsSync(runtimePolicyFile),
+            "selected CLI lacks native delivery recovery; use a verified updated CLI package",
+          );
+          environment.CC_VERIFY01_RECOVERY_POLICY = row.recoveryPolicy;
+          environment.CC_VERIFY01_RECOVERY_ENTRY = entry;
+        }
+      }
       broker = await providerProfile.createBroker({
         outputDir: path.join(sampleOutput, "broker"),
         key,
@@ -1261,6 +1330,7 @@ export async function runNativeCampaign(options) {
         requestTimeoutMs: 180000,
         maximumResponseBytes: 16 * 1024 * 1024,
         allowTextOnlyRequests: true,
+        budgetCheckpoint: row.recoveryPolicy && entry === "jetbrains",
       });
       capability = broker.childKey;
       secrets.push(capability);
@@ -1417,6 +1487,10 @@ export async function runNativeCampaign(options) {
         passed: result.ok,
         failure: result.failure || null,
         restartRequired: entry !== "cli",
+        ...(result.failureCode ? { failureCode: result.failureCode } : {}),
+        ...(result.candidateCheckpoint
+          ? { candidateCheckpoint: result.candidateCheckpoint }
+          : {}),
       };
       if (result.cleanupUnconfirmed) {
         row.host.cleanupUnconfirmed = true;
@@ -1450,6 +1524,15 @@ export async function runNativeCampaign(options) {
         process.platform === "win32"
           ? "windows-case-insensitive; raw stream retained"
           : "native-case-sensitive";
+      if (row.recoveryPolicy && ["cli", "jetbrains"].includes(entry))
+        assert.ok(
+          row.model.recovery.some(
+            (event) =>
+              event.kind === "policy-configured" &&
+              event.policy === row.recoveryPolicy,
+          ),
+          "native recovery runtime handshake missing",
+        );
       row.brokerStatus = broker.taskStatus(sample.id);
       row.generationPassed =
         result.ok && row.model.pass && row.brokerStatus.passed;

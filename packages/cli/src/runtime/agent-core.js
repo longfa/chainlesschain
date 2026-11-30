@@ -15,6 +15,7 @@ import {
   requireUnscopedToolExecution,
 } from "../lib/formal-budget-provider-scope.js";
 import { isFormalBudgetError } from "../lib/formal-budget-errors.js";
+import { createNativeDeliveryRecovery } from "../lib/native-delivery-recovery.js";
 import { withProviderRequestAdmission } from "../lib/provider-request-admission.js";
 import {
   FORMAL_QUALITY_ALLOWED_FILES_ENV,
@@ -15495,6 +15496,13 @@ export async function* agentLoop(messages, options) {
     { cwd: options.cwd || process.cwd() },
   );
   const hermeticExecution = options.hermeticExecution === true;
+  const nativeDeliveryRecovery = await createNativeDeliveryRecovery(options);
+  if (nativeDeliveryRecovery)
+    yield {
+      type: "native-delivery-recovery",
+      kind: "policy-configured",
+      policy: "native-delivery-recovery-v1",
+    };
   if (options.reviewChanges === true && hermeticExecution) {
     if (changeReviewState.independentReviewPending === true) {
       const error = new Error(
@@ -16013,6 +16021,18 @@ export async function* agentLoop(messages, options) {
   };
 
   while (budget.hasRemaining()) {
+    const checkpoint = nativeDeliveryRecovery?.checkpoint(budget.remaining());
+    if (checkpoint) {
+      appendMessages(
+        markRuntimeOnlySessionMessage({
+          role: "user",
+          content: checkpoint.prompt,
+        }),
+      );
+      const evidence = { ...checkpoint };
+      delete evidence.prompt;
+      yield { type: "native-delivery-recovery", ...evidence };
+    }
     if (loopMcpCatalog) {
       currentMcpSnapshot = readMcpToolCatalog(loopMcpCatalog);
       effectiveToolOptions = mergeMcpToolCatalog(
@@ -17729,6 +17749,27 @@ export async function* agentLoop(messages, options) {
           pendingMutations: pending,
         };
         return;
+      }
+      const continuation = await nativeDeliveryRecovery?.continuation(
+        budget.remaining(),
+      );
+      if (continuation) {
+        appendMessages(
+          markRuntimeOnlySessionMessage({
+            role: "assistant",
+            content: msg.content || "",
+          }),
+        );
+        appendMessages(
+          markRuntimeOnlySessionMessage({
+            role: "user",
+            content: continuation.prompt,
+          }),
+        );
+        const evidence = { ...continuation };
+        delete evidence.prompt;
+        yield { type: "native-delivery-recovery", ...evidence };
+        continue;
       }
       // Author completion is provisional until the independent review phase.
       if (
