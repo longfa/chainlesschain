@@ -5546,13 +5546,17 @@ async function startAgentReplInWorkspaceOwned(
         stdout: process.stdout,
         stderr: process.stderr,
         waitForOutput: _waitForReplOutput,
+        // Startup imports/hooks may yield after fullscreen rendering starts.
+        // Ready must acknowledge that both line and close handlers exist.
         getStatus: () =>
           [
-            _replQuestions.isActive()
-              ? "Waiting for input"
-              : _processingLine
-                ? "Working · Esc to interrupt"
-                : "Ready",
+            !_replCloseReady
+              ? "Starting"
+              : _replQuestions.isActive()
+                ? "Waiting for input"
+                : _processingLine
+                  ? "Working · Esc to interrupt"
+                  : "Ready",
             `Permissions ${_sessionTier}`,
             pendingModel ? `Next model ${pendingModel}` : `Model ${model}`,
             _pendingLines.length && `${_pendingLines.length} queued`,
@@ -11456,6 +11460,7 @@ async function startAgentReplInWorkspaceOwned(
     process.exit(outputExitCode);
   });
   _replCloseReady = true;
+  if (!_replClosing) terminalWindow?.schedule();
   if (_replClosing) {
     // stdout may have broken before readline and its cleanup handler were fully
     // initialized. Close only now so the complete async teardown runs.

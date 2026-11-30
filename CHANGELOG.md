@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Request a final handoff near the existing model-turn and physical-request caps for opted-in CLI and JetBrains verification sessions; retain failure if a valid result is still absent.
 - Record actual provider-response sizes and distinguish bounded protocol-noise, missing-result and error-result diagnostics while retaining usable usage evidence.
 - Preserve candidate file snapshots before JetBrains restart and run CLI version/help self-checks before any model request.
+- Show fullscreen Ready only after input and close handlers are installed, preserving the first submitted turn during asynchronous startup.
 - Pair CLI 0.166.168 with Open VSX 0.37.204 and JetBrains 0.4.217, both recommending CLI 0.166.168.
 - Publication remains subject to complete exact-source Actions gates, OIDC publication and public readback. NOT_PAID_READY, NOT_ADMITTED and automatic promotion HOLD remain; historical model-task scores are unchanged.
 
