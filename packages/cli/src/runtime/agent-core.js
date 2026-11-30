@@ -15,7 +15,10 @@ import {
   requireUnscopedToolExecution,
 } from "../lib/formal-budget-provider-scope.js";
 import { isFormalBudgetError } from "../lib/formal-budget-errors.js";
-import { createNativeDeliveryRecovery } from "../lib/native-delivery-recovery.js";
+import {
+  createNativeDeliveryRecovery,
+  summarizeNativeModelResponse,
+} from "../lib/native-delivery-recovery.js";
 import { withProviderRequestAdmission } from "../lib/provider-request-admission.js";
 import {
   FORMAL_QUALITY_ALLOWED_FILES_ENV,
@@ -17407,6 +17410,15 @@ export async function* agentLoop(messages, options) {
     }
     if (recorder) recorder.counter("agent.model.calls", 1);
     const msg = result?.message;
+    if (hermeticExecution && process.env.CC_VERIFY01_DELIVERY_RECEIPTS === "1")
+      yield {
+        type: "model-response-summary",
+        ...summarizeNativeModelResponse(
+          msg,
+          budget.consumed,
+          result?.finishReason,
+        ),
+      };
 
     if (providerReceipt) {
       // Yield the provider-returned identifiers before billable usage. A host

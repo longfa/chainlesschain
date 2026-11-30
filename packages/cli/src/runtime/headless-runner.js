@@ -4211,6 +4211,10 @@ async function runAgentHeadlessInWorkspace(
             emitStream({ ...event, type: "native_delivery_recovery" });
             break;
           }
+          case "model-response-summary": {
+            emitStream({ ...event, type: "model_response_summary" });
+            break;
+          }
           case "iteration-warning": {
             if (isText) writeErr(`  ${event.message}\n`);
             emitStream({ type: "iteration_warning", message: event.message });

@@ -1444,6 +1444,8 @@ export async function runNativeCampaign(options) {
         provider: runtimeProvider,
         model: providerProfile.model,
         maxTurns: budgets.modelTurns,
+        physicalRequestBudget: budgets.physicalRequests,
+        getBrokerStatus: () => broker.taskStatus(sample.id),
         ...packageBinding,
       };
       let result;

@@ -17,10 +17,38 @@ import {
   waitForPortFree,
 } from "../../../scripts/lib/verify01-diagnostic-port.mjs";
 import { verifyDiagnosticCapture } from "../../../scripts/lib/verify01-diagnostic-evidence.mjs";
+import {
+  parseAgentStream,
+  verifyAgentTerminal,
+} from "../../cli/src/lib/eval/stream-terminal.js";
 
 const pkg = fileURLToPath(new URL("../", import.meta.url));
 const digest = (bytes) =>
   "sha256:" + createHash("sha256").update(bytes).digest("hex");
+
+export function jetBrainsCheckpointFailureCode({
+  ok,
+  stdout = "",
+  brokerStatus,
+  physicalRequestBudget,
+}) {
+  if (
+    ok ||
+    verifyAgentTerminal(stdout, { allowSessionEnd: true }).terminalVerified
+  )
+    return null;
+  const turnsExhausted = parseAgentStream(stdout).events.some(
+    (event) => event.type === "result" && event.subtype === "error_max_turns",
+  );
+  const requestsExhausted =
+    Number.isSafeInteger(physicalRequestBudget) &&
+    physicalRequestBudget > 0 &&
+    Number.isSafeInteger(brokerStatus?.physicalRequestsStarted) &&
+    brokerStatus.physicalRequestsStarted >= physicalRequestBudget;
+  return turnsExhausted || requestsExhausted
+    ? "budget-exhausted-without-checkpoint"
+    : null;
+}
 
 /** Preserve bounded, regular candidate files even when restart never occurs. */
 export function snapshotNativeCandidates(
@@ -333,6 +361,8 @@ export async function runJetBrainsNativeTask({
   versions,
   reviewChanges = false,
   maxTurns = 20,
+  physicalRequestBudget,
+  getBrokerStatus,
 }) {
   assert.equal(profile, path.join(profileHome, ".chainlesschain"));
   assert.ok([20, 40].includes(maxTurns));
@@ -551,22 +581,25 @@ export async function runJetBrainsNativeTask({
           .filter((row) => row.direction === "output")
           .map((row) => JSON.stringify(row.event))
           .join("\n");
-        if (
-          !result.ok &&
-          rows.some(
-            (row) =>
-              row.direction === "output" &&
-              row.event?.type === "result" &&
-              row.event.subtype === "error_max_turns",
-          )
-        ) {
-          result.failureCode = "budget-exhausted-without-checkpoint";
-          result.failure = `${result.failureCode}: ${result.failure || "no restartable result"}`;
-        }
       } catch {
         result.ok = false;
         result.failure ||= "invalid native protocol capture";
       }
+    }
+    let brokerStatus;
+    try {
+      brokerStatus = getBrokerStatus?.();
+    } catch {
+      /* The primary host failure remains authoritative. */
+    }
+    const failureCode = jetBrainsCheckpointFailureCode({
+      ...result,
+      brokerStatus,
+      physicalRequestBudget,
+    });
+    if (failureCode) {
+      result.failureCode = failureCode;
+      result.failure = `${failureCode}: ${result.failure || "no restartable result"}`;
     }
   }
   return result;

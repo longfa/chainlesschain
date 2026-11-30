@@ -326,6 +326,20 @@ export function inspectModelTrace(
       ]),
     ),
     lastRoundOutput: (() => {
+      const last = events
+        .filter((event) => event.type === "model_response_summary")
+        .at(-1);
+      return {
+        source: last ? "model_response_summary" : null,
+        round: last?.round ?? null,
+        characters: last?.characters ?? null,
+        bytes: last?.bytes ?? null,
+        toolCallCount: last?.toolCallCount ?? null,
+        toolArgumentBytes: last?.toolArgumentBytes ?? null,
+        finishReason: last?.finishReason ?? null,
+      };
+    })(),
+    finalResultOutput: (() => {
       const final = events.filter((event) => event.type === "result").at(-1);
       const text = typeof final?.result === "string" ? final.result : null;
       return {

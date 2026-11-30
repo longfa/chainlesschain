@@ -12,7 +12,10 @@ import {
 } from "../scripts/verify01-native-task-campaign.mjs";
 import { inspectModelTrace } from "../scripts/verify01-volcengine-task-diagnostic.mjs";
 import { assessNativeGeneration } from "../scripts/verify01-native-task-checker.mjs";
-import { snapshotNativeCandidates } from "../../jetbrains-plugin/scripts/verify01-native-task-adapter.mjs";
+import {
+  snapshotNativeCandidates,
+  jetBrainsCheckpointFailureCode,
+} from "../../jetbrains-plugin/scripts/verify01-native-task-adapter.mjs";
 import {
   createLkDiagnosticBroker,
   LK_BROKER,
@@ -128,9 +131,83 @@ test("trace diagnostics retain tool counts and final output length even with std
   assert.equal(inspected.pass, false);
   assert.equal(inspected.terminal.failureCode, "stdout-not-ndjson");
   assert.deepEqual(inspected.toolCallCounts, { read_file: 1 });
-  assert.equal(inspected.lastRoundOutput.characters, 3);
-  assert.equal(inspected.lastRoundOutput.bytes, 10);
+  assert.equal(inspected.lastRoundOutput.characters, null);
+  assert.equal(inspected.lastRoundOutput.source, null);
+  assert.equal(inspected.finalResultOutput.characters, 3);
+  assert.equal(inspected.finalResultOutput.bytes, 10);
   assert.equal(inspectNativeChangeReview(raw).observed, false);
+});
+
+test("last model response sizes never come from the runtime's budget failure text", () => {
+  const measured = {
+    type: "model_response_summary",
+    round: 20,
+    characters: 0,
+    bytes: 0,
+    toolCallCount: 1,
+    toolArgumentBytes: 130,
+    finishReason: "tool_calls",
+  };
+  const inspected = inspectModelTrace(
+    stream([
+      measured,
+      {
+        ...result,
+        subtype: "error_max_turns",
+        is_error: true,
+        result: "Runtime budget exhausted",
+      },
+    ]),
+    [],
+    ".",
+  );
+  assert.equal(inspected.pass, false);
+  assert.deepEqual(inspected.lastRoundOutput, {
+    source: "model_response_summary",
+    round: 20,
+    characters: 0,
+    bytes: 0,
+    toolCallCount: 1,
+    toolArgumentBytes: 130,
+    finishReason: "tool_calls",
+  });
+  assert.equal(
+    inspected.finalResultOutput.bytes,
+    Buffer.byteLength("Runtime budget exhausted"),
+  );
+});
+
+test("JetBrains classifies physical exhaustion without hiding a successful checkpoint or an unrelated host failure", () => {
+  const quota = {
+    ok: false,
+    physicalRequestBudget: 48,
+    brokerStatus: { physicalRequestsStarted: 48 },
+  };
+  assert.equal(
+    jetBrainsCheckpointFailureCode(quota),
+    "budget-exhausted-without-checkpoint",
+  );
+  assert.equal(
+    jetBrainsCheckpointFailureCode({
+      ...quota,
+      brokerStatus: { physicalRequestsStarted: 47 },
+    }),
+    null,
+  );
+  assert.equal(
+    jetBrainsCheckpointFailureCode({ ...quota, stdout: stream([result]) }),
+    null,
+  );
+  assert.equal(jetBrainsCheckpointFailureCode({ ...quota, ok: true }), null);
+  assert.equal(
+    jetBrainsCheckpointFailureCode({
+      ok: false,
+      stdout: stream([
+        { ...result, subtype: "error_max_turns", is_error: true },
+      ]),
+    }),
+    "budget-exhausted-without-checkpoint",
+  );
 });
 
 function temporary(t, prefix) {

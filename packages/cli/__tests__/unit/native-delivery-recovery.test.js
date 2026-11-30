@@ -2,7 +2,12 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { agentLoop, runAgentHeadless } from "../helpers/test-model-egress.js";
+import {
+  agentLoop,
+  runAgentHeadless,
+  withTestEvolutionIngress,
+} from "../helpers/test-model-egress.js";
+import { runAgentHeadlessStream } from "../../src/runtime/headless-stream.js";
 import { verifyAgentTerminal } from "../../src/lib/eval/stream-terminal.js";
 import { NATIVE_DELIVERY_RECOVERY_POLICY } from "../../src/lib/native-delivery-recovery.js";
 import { IterationBudget } from "../../src/lib/iteration-budget.js";
@@ -20,6 +25,7 @@ beforeEach(() => {
   vi.stubEnv("CC_FORMAL_QUALITY_EVAL_ALLOWED_FILES", '["test.js"]');
   vi.stubEnv("CC_VERIFY01_RECOVERY_POLICY", NATIVE_DELIVERY_RECOVERY_POLICY);
   vi.stubEnv("CC_VERIFY01_RECOVERY_ENTRY", "cli");
+  vi.stubEnv("CC_VERIFY01_DELIVERY_RECEIPTS", "1");
   requests = [];
   replies = [];
   vi.stubGlobal(
@@ -204,6 +210,68 @@ it("cannot turn a failed JetBrains checkpoint into success or an extra model req
     type: "run-ended",
     reason: "budget-exhausted",
   });
+  const measured = events
+    .filter((event) => event.type === "model-response-summary")
+    .at(-1);
+  expect(measured).toMatchObject({
+    round: 2,
+    characters: 0,
+    bytes: 0,
+    toolCallCount: 1,
+  });
+  expect(measured.toolArgumentBytes).toBeGreaterThan(0);
+  expect(JSON.stringify(measured)).not.toContain("independent candidate");
+});
+
+it("emits actual Unicode model text sizes through persistent IDE NDJSON without exposing text", async () => {
+  vi.stubEnv("CC_VERIFY01_RECOVERY_ENTRY", "jetbrains");
+  replies = [{ role: "assistant", content: "完成😀" }];
+  const output = [];
+  async function* input() {
+    yield JSON.stringify({ text: "Inspect this task." }) + "\n";
+  }
+  const run = await runAgentHeadlessStream(
+    withTestEvolutionIngress({
+      cwd: workspace,
+      provider: "deepseek",
+      model: "deepseek-chat",
+      apiKey: "fixture",
+      baseUrl: "https://native-recovery.invalid/v1",
+      persist: false,
+      expandFileRefs: false,
+      slashMacros: false,
+      useRegisteredMcp: false,
+      projectMemory: false,
+      allowedTools: ["read_file"],
+      maxTurns: 4,
+    }),
+    {
+      input: input(),
+      bootstrap: async () => ({ db: null }),
+      getApprovalGate: async () => null,
+      writeOut: (value) => output.push(value),
+      writeErr: () => {},
+      agentLoop,
+    },
+  );
+  expect(run.exitCode).toBe(0);
+  const rows = output.join("").trim().split("\n").map(JSON.parse);
+  const measured = rows.filter(
+    (event) => event.type === "model_response_summary",
+  );
+  expect(measured).toHaveLength(1);
+  expect(measured[0]).toMatchObject({
+    round: 1,
+    characters: 3,
+    bytes: 10,
+    toolCallCount: 0,
+    toolArgumentBytes: 0,
+  });
+  expect(JSON.stringify(measured)).not.toContain("完成");
+  expect(
+    verifyAgentTerminal(output.join(""), { allowSessionEnd: true })
+      .terminalVerified,
+  ).toBe(true);
 });
 
 it.each([true, false])(
@@ -242,6 +310,9 @@ it.each([true, false])(
       },
     );
     const rows = output.join("").trim().split("\n").map(JSON.parse);
+    expect(
+      rows.filter((event) => event.type === "model_response_summary"),
+    ).toHaveLength(delivered ? 3 : 2);
     expect(
       rows.filter(
         (event) =>

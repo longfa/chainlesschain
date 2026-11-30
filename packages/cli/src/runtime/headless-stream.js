@@ -1284,6 +1284,10 @@ async function runTurn(
         emit({ ...event, type: "native_delivery_recovery" });
         break;
       }
+      case "model-response-summary": {
+        emit({ ...event, type: "model_response_summary" });
+        break;
+      }
       case "iteration-warning":
         emit({ type: "iteration_warning", message: event.message });
         break;

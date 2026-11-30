@@ -5,6 +5,32 @@ import {
 
 export const NATIVE_DELIVERY_RECOVERY_POLICY = "native-delivery-recovery-v1";
 
+/** Record sizes at the provider boundary, without retaining text or arguments. */
+export function summarizeNativeModelResponse(message, round, finishReason) {
+  const text =
+    typeof message?.content === "string"
+      ? message.content
+      : message && message.content == null
+        ? ""
+        : null;
+  const calls = Array.isArray(message?.tool_calls) ? message.tool_calls : [];
+  return {
+    round,
+    finishReason: finishReason ?? null,
+    characters: text === null ? null : [...text].length,
+    bytes: text === null ? null : Buffer.byteLength(text),
+    toolCallCount: calls.length,
+    toolArgumentBytes: calls.every(
+      (call) => typeof call.function?.arguments === "string",
+    )
+      ? calls.reduce(
+          (sum, call) => sum + Buffer.byteLength(call.function.arguments),
+          0,
+        )
+      : null,
+  };
+}
+
 /** Opt-in native campaign policy; never increases the loop or broker budgets. */
 export async function createNativeDeliveryRecovery(options, env = process.env) {
   const entry = env.CC_VERIFY01_RECOVERY_ENTRY;
