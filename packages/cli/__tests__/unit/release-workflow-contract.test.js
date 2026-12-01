@@ -535,6 +535,18 @@ describe("CLI release workflow contracts", () => {
     );
   });
 
+  it("keeps ancestor test reuse local to the npm release gate", () => {
+    const npm = workflowJob(workflow("npm-publish.yml"), "exact-sha-gate");
+    expect(npm).toContain("fetch-depth: 0");
+    expect(npm).toContain("checks: read");
+    expect(npm).toContain(
+      "CC_RELEASE_REUSE_EVIDENCE: .github/cli-npm-verified-evidence.json",
+    );
+    expect(workflow("cli-native-release.yml")).not.toContain(
+      "CC_RELEASE_REUSE_EVIDENCE",
+    );
+  });
+
   it("lets the npm release operator start Linux and Windows checks without waiting on macOS", () => {
     const enable =
       "github.event_name == 'workflow_dispatch' && inputs.defer_macos";

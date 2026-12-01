@@ -112,12 +112,14 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       actions: read
+      checks: read
       contents: read
     steps:
       - name: Checkout exact release commit
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           ref: ${{ github.sha }}
+          fetch-depth: 0
 
       - name: Setup Node.js
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
@@ -142,6 +144,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           CC_RELEASE_GATE_OUTPUT: cli-release-gate.json
           CC_RELEASE_ALLOW_MACOS_CAPACITY_EXCEPTION: "true"
+          CC_RELEASE_REUSE_EVIDENCE: .github/cli-npm-verified-evidence.json
           # CLI CI fans out to 60+ hosted jobs across three OSes.  Forty-five
           # minutes is shorter than normal queue + completion time under load,
           # which makes a healthy exact-SHA matrix look like a release failure.

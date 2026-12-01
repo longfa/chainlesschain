@@ -46,7 +46,7 @@ The primary purpose of the VERIFY01 36+9 campaign is to find reproducible proble
 - Before publishing an npm package, verify the exact release commit with the relevant Linux, Windows, and macOS workflow matrix.
 - For CLI npm releases, require both `CLI CI` and `CLI Strict Sandbox` on the exact release commit. When macOS hosted capacity is unavailable, the release operator can dispatch both workflows with `defer_macos=true`. All configured Linux and Windows checks must pass. An executed failure or timeout in the selected workflows blocks publication.
 - Record the macOS deferral in the npm gate artifact. Ordinary CI runs and other publication workflows require the full matrix.
-- Release evidence must come from GitHub Actions for the exact release commit. Publish with the macOS exception only when the npm gate records it.
+- The npm gate can reuse immutable GitHub Actions attempts from a tested ancestor when the release commit changes only allowlisted publishing policy files. Verify the exact product tree, package version and hosted job results. Record the release commit, tested commit and every deferred check in the npm gate artifact.
 
 ## Commit & Pull Request Guidelines
 
