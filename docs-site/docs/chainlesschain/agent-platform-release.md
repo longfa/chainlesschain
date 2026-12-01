@@ -1,8 +1,12 @@
 # Agent Platform 发布与升级指南
 
-> 2026-11-29：CLI **0.166.167** 与 Open VSX **0.37.203** 已公开，插件推荐 CLI **0.166.167**。JetBrains **0.4.216** 已上架，推荐 CLI **0.166.166**；源码 **0.4.217** 推荐 CLI **0.166.167**，尚未发布。 [本轮升级与恢复](./cli-ide-update-2026-11-29-167)。本轮增加会话执行范围检查、路径授权与 I/O 共用 10 秒期限的可取消读取，以及历史错误详情保留。 本轮不增加模型任务验收，NOT_PAID_READY / NOT_ADMITTED / HOLD 保留。
+> 2026-12-02 已核验公开版本。CLI **0.166.168**、Open VSX **0.37.204** 和 JetBrains **0.4.217** 均已公开。两个 IDE 插件都推荐 CLI **0.166.168**。 [本轮升级与恢复](./cli-ide-update-2026-11-30-168)
 
 <!-- release167-public -->
+
+## CLI 0.166.168（2026-12-02）
+
+修复交互终端过早显示 Ready 导致首条输入丢失。显式启用的验证会话可在原预算内核对交付、请求收尾，并在 JetBrains 重启前保存交付文件。发行限制为 `NOT_PAID_READY`、`NOT_ADMITTED` 和自动晋级 `HOLD`。 [升级指南](./cli-ide-update-2026-11-30-168) · [设计说明](https://design.chainlesschain.com/release-runtime-update-2026-11-30-168.html)
 
 ## CLI 0.166.167（2026-11-29）
 

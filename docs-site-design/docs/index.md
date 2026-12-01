@@ -4,7 +4,7 @@ layout: home
 hero:
   name: ChainlessChain
   text: 系统设计文档
-  tagline: "CLI 0.166.167 与 Open VSX 0.37.203 已公开"
+  tagline: "CLI 0.166.168 与两个 IDE 插件已公开"
   image:
     src: /logo.png
     alt: ChainlessChain Logo
@@ -22,8 +22,8 @@ hero:
 features:
   - icon: 🛡️
     title: CLI 与 IDE 运行时及 LK 模型目录
-    details: "会话恢复执行范围、共享授权与读取期限、取消和历史错误详情；区分已公开配对与未发布候选。"
-    link: /release-runtime-update-2026-11-29-167
+    details: "核对交付文件和终态证据，记录验证会话在预算耗尽前的收尾及 IDE 重启检查点。"
+    link: /release-runtime-update-2026-11-30-168
   - icon: 🏢
     title: 组织目标、授权记忆与站内通知（主线）
     details: 历史产品 .140 已包含显式巡检、多级审批、独立验收、共享记忆与授权通知；当前 .145 独立发行，记忆不自动注入模型。
@@ -96,7 +96,7 @@ features:
 
 ## 当前运行时与发行（2026-11-29）
 
-CLI **0.166.167** 与 Open VSX **0.37.203** 已公开，插件推荐 CLI **0.166.167**。JetBrains **0.4.216** 已上架，推荐 CLI **0.166.166**；源码 **0.4.217** 推荐 CLI **0.166.167**，尚未发布。 本轮增加会话执行范围检查、路径授权与 I/O 共用 10 秒期限的可取消读取，以及历史错误详情保留。 Esc 可关闭模型选择器或中断当前轮次。 [全屏终端、模型切换与授权](/release-runtime-update-2026-11-29-167) · [读取恢复、压缩与轮次隔离](/release-runtime-update-2026-11-25-163)
+CLI **0.166.168**、Open VSX **0.37.204** 和 JetBrains **0.4.217** 均已公开。此次更新核对实际交付文件和模型终态，在显式启用的验证会话内保留预算收尾与 JetBrains 重启前的检查点。CLI 在输入处理器就绪后才接收首轮交互。 [交付核对、终态诊断与 IDE 检查点](/release-runtime-update-2026-11-30-168) · [会话恢复和读取期限](/release-runtime-update-2026-11-29-167)
 
 ## 历史发行与源码核对（2026-11-21）
 

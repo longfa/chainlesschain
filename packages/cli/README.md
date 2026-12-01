@@ -2,7 +2,9 @@
 
 ## CLI 0.166.168 and IDE pairing
 
-This package version is **0.166.168**. Its paired IDE versions are Open VSX **0.37.204** and JetBrains **0.4.217**, both recommending this CLI. Once the release is public, install `npm i -g chainlesschain@0.166.168 --registry https://registry.npmjs.org`, restart the chat host, then run `cc --version` and `cc doctor`. Publication and channel availability must be confirmed from the release readback before treating an upload as public.
+CLI **0.166.168**, Open VSX **0.37.204**, and JetBrains **0.4.217** are publicly available. Both extensions recommend this CLI. Install with `npm i -g chainlesschain@0.166.168 --registry https://registry.npmjs.org`, restart the chat host, and run `cc --version` and `cc doctor`. [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.168) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.204) · [JetBrains](https://plugins.jetbrains.com/plugin/32208-chainlesschain-ide/versions)
+
+GitHub Actions published the CLI via npm Trusted Publishing. The registry archive matches the immutable release artifact, and its signed provenance binds it to `53c6bf14167284cf51ebbdd8cf69ae9701bfb914`. [npm publication](https://github.com/longfa/chainlesschain/actions/runs/46698889862) · [Independent readback](https://github.com/longfa/chainlesschain/actions/runs/46706850424)
 
 The release fixes unknown Seed-family pricing fallback and improves native-task diagnostics and bounded recovery. Recovery remains scoped to explicitly configured verification sessions. Release limits remain **NOT_PAID_READY**, **NOT_ADMITTED**, and automatic promotion **HOLD**; targeted trigger results do not establish a new full 45/45 score or a provider invoice.
 

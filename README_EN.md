@@ -1,12 +1,14 @@
 # ChainlessChain - Personal Mobile AI Management System Based on USB Key and SIMKey
 
-## Next CLI / IDE release preparation (not yet published)
+## Current CLI / IDE release
 
-Target pairing: CLI **0.166.168**, Open VSX **0.37.204**, JetBrains **0.4.217**. Publication requires the selected VERIFY01 trigger reruns and exact-release-commit platform gates. Verify the public CLI before publishing IDEs. This preparation is not proof of public availability. [Release and upgrade notes](docs-site/docs/chainlesschain/cli-ide-update-2026-11-30-168.md).
+CLI **0.166.168**, Open VSX **0.37.204**, and JetBrains **0.4.217** are publicly available. Both extensions recommend this CLI. Install with `npm i -g chainlesschain@0.166.168 --registry https://registry.npmjs.org`, restart the chat host, and run `cc --version` and `cc doctor`. [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.168) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.204) · [JetBrains](https://plugins.jetbrains.com/plugin/32208-chainlesschain-ide/versions)
+
+The interactive CLI displays Ready after installing its input handler. Opted-in verification sessions can request finalization within their existing budget, and JetBrains captures delivered files before a verification host restarts. Release limits remain `NOT_PAID_READY`, `NOT_ADMITTED`, and automatic promotion `HOLD`. [Upgrade notes](docs-site/docs/chainlesschain/cli-ide-update-2026-11-30-168.md) · [Runtime design](docs/design/release-runtime-update-2026-11-30-168.md) · [Publication evidence](docs/research/cli/evidence/release168-public/publication.json)
 
 <!-- release167-public -->
 
-## Current public release (2026-11-29)
+## Previous public release (2026-11-29)
 
 CLI **0.166.167** and Open VSX **0.37.203** are public and paired. Install with `npm i -g chainlesschain@0.166.167 --registry https://registry.npmjs.org`, restart the chat host, then run `cc --version` and `cc doctor`. [npm publication](https://github.com/longfa/chainlesschain/actions/runs/46220283123) · [Public archive and provenance readback](https://github.com/longfa/chainlesschain/actions/runs/46222395221) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.203).
 

@@ -2,9 +2,9 @@
 
 ## 2026-11-29 当前公开运行时
 
-CLI **0.166.167** 与 Open VSX **0.37.203** 已公开，插件推荐 CLI **0.166.167**。JetBrains **0.4.216** 已上架，推荐 CLI **0.166.166**；源码 **0.4.217** 推荐 CLI **0.166.167**，尚未发布。 本轮增加会话执行范围检查、路径授权与 I/O 共用 10 秒期限的可取消读取，以及历史错误详情保留。LK 离线目录为 205 项、89 项对话，默认 gpt-6.1-sol；VERIFY01 选择 gpt-6.2-sol 不增加验收成绩。
+CLI **0.166.168**、Open VSX **0.37.204** 和 JetBrains **0.4.217** 均已公开，两个插件都推荐 CLI **0.166.168**。本轮修复终端过早显示 Ready，区分模型末轮输出和运行时终态，并为显式验证会话补齐原预算内的交付收尾。LK 离线目录为 205 项、89 项对话，默认 gpt-6.1-sol。VERIFY01 选择 gpt-6.2-sol 的样本按原范围记录。
 
-[恢复范围与可中断读取设计](./release-runtime-update-2026-11-29-167) · [用户升级指南](https://docs.chainlesschain.com/chainlesschain/cli-ide-update-2026-11-29-167.html)。NOT_PAID_READY / NOT_ADMITTED / HOLD 保持。下文带日期记录保留历史范围。
+发行限制为 NOT_PAID_READY / NOT_ADMITTED / HOLD。下文带日期的记录按各自版本查阅。 [交付核对与终态诊断设计](./release-runtime-update-2026-11-30-168) · [用户升级指南](https://docs.chainlesschain.com/chainlesschain/cli-ide-update-2026-11-30-168.html)
 
 历史 CLI **0.166.165** 已加入全屏输入、运行期间命令、下一轮模型切换和单独按 Esc 中断，当前公开版继续包含这些能力。 [全屏终端的运行时设计](https://design.chainlesschain.com/release-runtime-update-2026-11-26-164.html)
 

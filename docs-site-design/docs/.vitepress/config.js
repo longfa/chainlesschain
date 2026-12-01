@@ -137,6 +137,10 @@ export default defineConfig({
             link: "/modules/110-agent-platform-release-boundaries",
           },
           {
+            text: "CLI .168 交付核对与终态诊断",
+            link: "/release-runtime-update-2026-11-30-168",
+          },
+          {
             text: "CLI .167 恢复范围与读取期限",
             link: "/release-runtime-update-2026-11-29-167",
           },

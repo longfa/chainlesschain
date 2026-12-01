@@ -60,7 +60,7 @@ export default defineConfig({
           { text: "厂家管理系统", link: "/manufacturer/overview" },
           {
             text: "当前安装与升级",
-            link: "/chainlesschain/cli-ide-update-2026-11-29-167",
+            link: "/chainlesschain/cli-ide-update-2026-11-30-168",
           },
         ],
       },
@@ -1456,6 +1456,10 @@ export default defineConfig({
                   link: "/chainlesschain/cli-ide-update-2026-11-10-146",
                 },
                 {
+                  text: "11-30 .168 交付核对与终态诊断",
+                  link: "/design/release-runtime-update-2026-11-30-168",
+                },
+                {
                   text: "11-29 .167 恢复范围与读取期限",
                   link: "/design/release-runtime-update-2026-11-29-167",
                 },
@@ -1681,6 +1685,10 @@ export default defineConfig({
               text: "当前运行时",
               collapsed: true,
               items: [
+                {
+                  text: "11-30 .168 交付核对与终态诊断",
+                  link: "/design/release-runtime-update-2026-11-30-168",
+                },
                 {
                   text: "11-29 .167 ?????????",
                   link: "/design/release-runtime-update-2026-11-29-167",
