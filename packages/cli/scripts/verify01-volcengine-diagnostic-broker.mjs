@@ -810,6 +810,8 @@ export async function createBoundedDiagnosticBroker(options, profile) {
     };
   }
   const server = http.createServer(async (req, res) => {
+    // Give every client request a fresh loopback connection across tool calls.
+    res.setHeader("Connection", "close");
     const rejectLocal = (code) => {
       if (!res.destroyed) {
         res.writeHead(403, { "Content-Type": "application/json" });
