@@ -1,0 +1,37 @@
+{
+  "schema": "chainlesschain.verify01-reproduction/v1",
+  "sampleId": "verify-02",
+  "entry": "win32-vscode",
+  "model": "gpt-6.2-sol",
+  "versions": {
+    "cli": "0.166.168",
+    "openVsx": "0.37.204"
+  },
+  "original": {
+    "projectCommit": "53c6bf14167284cf51ebbdd8cf69ae9701bfb914",
+    "executionCommit": "8e00134d0e848c8b6cc9e3ffcf0601955a769a18",
+    "runId": 46766136917,
+    "jobId": 143067967989,
+    "artifactId": 15549948923,
+    "generationPassed": false,
+    "failure": "iteration-budget-exhausted",
+    "lastModelRound": 40,
+    "lastFinishReason": "tool_calls",
+    "checkpointEvents": 0,
+    "scopedCandidateDelivered": true,
+    "candidateSha256": "ac4ad3b310242cab0c405f1eba8be845ca7d65f3ad987579da32dd68bdf8e234",
+    "physicalRequests": 41,
+    "requestsWithUsage": 41,
+    "actualBilledCost": null
+  },
+  "cause": "Both the hermetic shared runtime and the native campaign limited the explicit budget checkpoint to CLI and JetBrains, so VS Code continued to the existing turn limit without the checkpoint.",
+  "fix": "Enable the existing checkpoint for opted-in VS Code verification with a compatible installed CLI and require the recovery handshake during independent acceptance.",
+  "controlledReproduction": {
+    "testFile": "packages/cli/__tests__/unit/native-delivery-recovery.test.js",
+    "before": { "passed": 12, "failed": 2 },
+    "after": { "passed": 14, "failed": 0 },
+    "sameBudgets": true,
+    "candidateAcceptanceReportedSeparately": true
+  },
+  "targetedHostedRetest": "pending"
+}

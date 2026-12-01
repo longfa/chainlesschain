@@ -28,6 +28,7 @@ import {
   NATIVE_ARCHIVE_PREPARATION_TIMEOUT_MS,
   extractNativeArchive,
   validateNativeProjectSelection,
+  usesNativeDeliveryRecovery,
 } from "./verify01-native-task-campaign.mjs";
 import {
   loadNativeProjectRevision,
@@ -50,7 +51,14 @@ const hash = (bytes) =>
   "sha256:" + createHash("sha256").update(bytes).digest("hex");
 const json = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
 
-export function assessNativeGeneration(native, stream, entry) {
+export function assessNativeGeneration(
+  native,
+  stream,
+  entry,
+  {
+    requireRecovery = Boolean(native.recoveryPolicy) && entry !== "vscode",
+  } = {},
+) {
   const terminal = verifyAgentTerminal(stream, {
     allowSessionEnd: entry !== "cli",
   });
@@ -59,8 +67,7 @@ export function assessNativeGeneration(native, stream, entry) {
     (event) => event.type === "native_delivery_recovery",
   );
   const recoveryVerified =
-    !native.recoveryPolicy ||
-    entry === "vscode" ||
+    !requireRecovery ||
     (native.recoveryPolicy === NATIVE_DELIVERY_RECOVERY_POLICY &&
       recoveryEvents.filter(
         (event) =>
@@ -381,14 +388,18 @@ export async function checkNativeCampaign({
     prepublication,
     bytes: manifestBytes,
   } = assertNativePackageSet(source, versionsFile);
-  const runtimeRepair = runtimeRepairBinding(
-    manifestBytes ? JSON.parse(manifestBytes.toString("utf8")) : null,
-    {
-      provider: source.modelTransport?.provider,
-      projectCommit,
-      revisionBinding,
-    },
+  const packageManifest = manifestBytes
+    ? JSON.parse(manifestBytes.toString("utf8"))
+    : null;
+  const requireRecovery = usesNativeDeliveryRecovery(
+    packageManifest,
+    source.entry,
   );
+  const runtimeRepair = runtimeRepairBinding(packageManifest, {
+    provider: source.modelTransport?.provider,
+    projectCommit,
+    revisionBinding,
+  });
   assert.deepEqual(source.runtimeRepair ?? null, runtimeRepair);
   const packageBinding = {
     ...(packageSetDigest ? { packageSetDigest } : {}),
@@ -540,6 +551,7 @@ export async function checkNativeCampaign({
             native,
             fs.readFileSync(artifactFile(input, streamPath), "utf8"),
             source.entry,
+            { requireRecovery },
           )
         : {
             passed: false,

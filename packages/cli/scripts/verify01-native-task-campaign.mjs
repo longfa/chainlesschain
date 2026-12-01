@@ -8,7 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { npmEntrypoint } from "./verify01-public-cli-matrix-diagnostic.mjs";
 import { runCaptured } from "./verify01-first-run-cli-diagnostic.mjs";
@@ -86,6 +86,13 @@ export function loadNativePackageSet(versionsFile) {
   const bytes = fs.readFileSync(versionsFile);
   const manifest = JSON.parse(bytes.toString("utf8"));
   assert.equal(manifest.schema, "chainlesschain.native-package-set/v1");
+  if (manifest.nativeDeliveryRecoveryVscode !== undefined) {
+    assert.equal(manifest.nativeDeliveryRecoveryVscode, true);
+    assert.equal(
+      manifest.nativeDeliveryRecovery,
+      NATIVE_DELIVERY_RECOVERY_POLICY,
+    );
+  }
   assert.ok(manifest.versions && typeof manifest.versions === "object");
   assert.deepEqual(
     Object.keys(manifest.versions).sort(),
@@ -108,6 +115,14 @@ export function loadNativePackageSet(versionsFile) {
     packageSetDigest: hash(bytes),
     bytes,
   };
+}
+
+export function usesNativeDeliveryRecovery(manifest, entry) {
+  return (
+    manifest?.nativeDeliveryRecovery === NATIVE_DELIVERY_RECOVERY_POLICY &&
+    (["cli", "jetbrains"].includes(entry) ||
+      (entry === "vscode" && manifest.nativeDeliveryRecoveryVscode === true))
+  );
 }
 
 /** Keep the released CLI's diagnostic planning window equal to the prior cohort. */
@@ -709,6 +724,7 @@ export async function runNativeCampaign(options) {
     ? JSON.parse(packageSetBytes.toString("utf8"))
     : null;
   const budgets = nativeExecutionBudgets(packageManifest, provider);
+  const recoveryEnabled = usesNativeDeliveryRecovery(packageManifest, entry);
   providerProfile = nativeProviderProfile(provider, { budgets });
   const runtimeProvider =
     providerProfile.runtimeProvider ?? providerProfile.provider;
@@ -1306,9 +1322,8 @@ export async function runNativeCampaign(options) {
           NATIVE_DELIVERY_RECOVERY_POLICY,
         );
         row.recoveryPolicy = packageManifest.nativeDeliveryRecovery;
-        if (["cli", "jetbrains"].includes(entry)) {
-          // The published 167 runtime predates this policy. Fail before any paid
-          // request if an operator pairs the new plan with an old CLI package.
+        if (recoveryEnabled) {
+          // Check the selected runtime before admitting model requests.
           const runtimePolicyFile = path.resolve(
             cliPath,
             "../../src/lib/native-delivery-recovery.js",
@@ -1317,6 +1332,13 @@ export async function runNativeCampaign(options) {
             fs.existsSync(runtimePolicyFile),
             "selected CLI lacks native delivery recovery; use a verified updated CLI package",
           );
+          if (entry === "vscode") {
+            const runtime = await import(pathToFileURL(runtimePolicyFile).href);
+            assert.ok(
+              runtime.NATIVE_DELIVERY_RECOVERY_ENTRIES?.includes(entry),
+              "selected CLI lacks the VS Code budget checkpoint",
+            );
+          }
           environment.CC_VERIFY01_RECOVERY_POLICY = row.recoveryPolicy;
           environment.CC_VERIFY01_RECOVERY_ENTRY = entry;
         }
@@ -1330,8 +1352,7 @@ export async function runNativeCampaign(options) {
         requestTimeoutMs: 180000,
         maximumResponseBytes: 16 * 1024 * 1024,
         allowTextOnlyRequests: true,
-        budgetCheckpoint:
-          row.recoveryPolicy && ["cli", "jetbrains"].includes(entry),
+        budgetCheckpoint: recoveryEnabled,
       });
       capability = broker.childKey;
       secrets.push(capability);
@@ -1527,7 +1548,7 @@ export async function runNativeCampaign(options) {
         process.platform === "win32"
           ? "windows-case-insensitive; raw stream retained"
           : "native-case-sensitive";
-      if (row.recoveryPolicy && ["cli", "jetbrains"].includes(entry))
+      if (recoveryEnabled)
         assert.ok(
           row.model.recovery.some(
             (event) =>

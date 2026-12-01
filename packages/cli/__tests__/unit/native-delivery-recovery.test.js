@@ -177,7 +177,7 @@ it("does not continue a changed delivery or opt in a historical execution", asyn
   ).toBe(false);
 });
 
-it.each(["cli", "jetbrains"])(
+it.each(["cli", "jetbrains", "vscode"])(
   "requests one %s checkpoint before the last two turns",
   async (entry) => {
     vi.stubEnv("CC_VERIFY01_RECOVERY_ENTRY", entry);
@@ -198,7 +198,7 @@ it.each(["cli", "jetbrains"])(
   },
 );
 
-it.each(["cli", "jetbrains"])(
+it.each(["cli", "jetbrains", "vscode"])(
   "cannot turn a failed %s checkpoint into success or an extra model request",
   async (entry) => {
     vi.stubEnv("CC_VERIFY01_RECOVERY_ENTRY", entry);
