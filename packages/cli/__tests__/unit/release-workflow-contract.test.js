@@ -535,6 +535,26 @@ describe("CLI release workflow contracts", () => {
     );
   });
 
+  it("opts npm into verified macOS capacity recovery while retaining Linux and Windows verification", () => {
+    const npm = workflowJob(workflow("npm-publish.yml"), "exact-sha-gate");
+    expect(npm).toContain("checks: read");
+    expect(npm).toContain('CC_RELEASE_ALLOW_MACOS_CAPACITY_EXCEPTION: "true"');
+    const cli = workflow("cli-ci.yml");
+    expect(cli).toContain("macos_capacity_recovery:");
+    const verify = workflowJob(cli, "verify-cli");
+    expect(verify).toContain("needs.test-ubuntu.result == 'success'");
+    expect(verify).toContain("needs.test-windows.result == 'success'");
+    expect(verify).toContain(
+      "github.event_name == 'workflow_dispatch' && inputs.macos_capacity_recovery",
+    );
+    const aggregate = workflowJob(cli, "pm-exploration-recovery-aggregate");
+    expect(aggregate).toContain("producers[0].run_attempt");
+    expect(aggregate).toContain("producers[0].head_sha !== source");
+    expect(aggregate).toContain(
+      "artifact-ids: ${{ steps.pm-recovery-artifacts.outputs.ids }}",
+    );
+  });
+
   it("checks out and verifies the exact event commit in both CLI release gates", () => {
     const eventSha = "${{ github.event.pull_request.head.sha || github.sha }}";
     const cliCi = workflow("cli-ci.yml");

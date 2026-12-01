@@ -78,9 +78,9 @@
     },
     {
       "path": "packages/cli/scripts/verify-release-gates.mjs",
-      "digest": "sha256:8ef9b2db9420e4086d89bb569b3d36ddf2b40611e9a883aecbe9f9007b2c59df",
+      "digest": "sha256:e268a64348a150ef5d64868d439b74eea465be346175911ac327b8cb9f4b8926",
       "category": "SERVICE_API",
-      "rationale": "GitHub checks/status readback. API responses are evidence inputs, not publication or financial admission."
+      "rationale": "Authenticated read-only GitHub Actions run, job and check annotation requests. Records exact-source macOS runner capacity evidence for the npm gate. OIDC publish runs in a separate workflow job."
     },
     {
       "path": "packages/cli/scripts/verify01-native-task-campaign.mjs",

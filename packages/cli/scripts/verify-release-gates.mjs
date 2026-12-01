@@ -24,6 +24,12 @@ const PLATFORM_PATTERNS = Object.freeze({
   macos: /macos|mac-/i,
 });
 
+const MACOS_CAPACITY_NOTE =
+  "Due to capacity constraints, jobs targeting macOS arm64 runners";
+const RUNNER_NOT_ACQUIRED = "The job was not acquired by Runner of type hosted";
+const PM_MATRIX_JOB = "Test-only PM exploration recovery three-OS aggregate";
+const PM_MATRIX_REFUSAL = "Refuse an incomplete PM recovery platform matrix";
+
 function assertString(value, name) {
   if (!value || typeof value !== "string") {
     throw new Error(`${name} is required`);
@@ -79,6 +85,165 @@ export function assertGateJobs(gate, jobs) {
   return [...observed].sort();
 }
 
+async function readJobs(get, endpoint) {
+  // Large matrices can return 502 for a 100-job response.
+  const pageSize = 20;
+  const jobs = [];
+  let totalCount;
+  for (let page = 1; ; page += 1) {
+    const separator = endpoint.includes("?") ? "&" : "?";
+    const payload = await get(
+      `${endpoint}${separator}per_page=${pageSize}&page=${page}`,
+    );
+    const pageJobs = payload.jobs || [];
+    totalCount ??= payload.total_count;
+    jobs.push(...pageJobs);
+    if (
+      (totalCount !== undefined && jobs.length >= totalCount) ||
+      pageJobs.length < pageSize
+    )
+      break;
+  }
+  if (totalCount !== undefined && jobs.length !== totalCount) {
+    throw new Error(
+      `GitHub returned ${jobs.length} of ${totalCount} latest jobs for ${endpoint}`,
+    );
+  }
+  return jobs;
+}
+
+function isUnallocatedMacosJob(job) {
+  return (
+    job.status === "completed" &&
+    job.conclusion === "cancelled" &&
+    job.runner_id === 0 &&
+    Array.isArray(job.steps) &&
+    job.steps.length === 0 &&
+    job.labels?.includes("macos-15")
+  );
+}
+
+async function readCapacityEvidence(get, jobs) {
+  const evidence = await Promise.all(
+    jobs.map(async (job) => {
+      if (!Number.isSafeInteger(job.id) || job.id <= 0) return null;
+      const annotations = await get(
+        `check-runs/${job.id}/annotations?per_page=100`,
+      );
+      const messages = annotations.map((annotation) => annotation.message);
+      if (
+        !messages.some((message) => message?.includes(RUNNER_NOT_ACQUIRED)) ||
+        !messages.some((message) => message?.includes(MACOS_CAPACITY_NOTE))
+      )
+        return null;
+      return { id: job.id, name: job.name, labels: job.labels, messages };
+    }),
+  );
+  return evidence.every(Boolean) ? evidence : null;
+}
+
+function isPmMatrixRefusal(gate, job, unallocated) {
+  if (
+    gate.workflow !== "cli-ci.yml" ||
+    job.name !== PM_MATRIX_JOB ||
+    job.conclusion !== "failure" ||
+    !unallocated.some((item) => item.name === "verify-cli (macos-15)")
+  )
+    return false;
+  const steps =
+    job.steps?.filter((step) => step.conclusion === "failure") ?? [];
+  return steps.length === 1 && steps[0].name === PM_MATRIX_REFUSAL;
+}
+
+async function verifyMacosCapacityException({ get, gate, run, sha }) {
+  if (
+    run.status !== "completed" ||
+    run.conclusion !== "failure" ||
+    !Number.isSafeInteger(run.run_attempt) ||
+    run.run_attempt < 2
+  )
+    return null;
+
+  const endpoint = `actions/runs/${run.id}`;
+  const jobs = await readJobs(get, `${endpoint}/jobs?filter=latest`);
+  if (jobs.some((job) => job.head_sha !== sha || job.status !== "completed"))
+    return null;
+  const unallocated = jobs.filter(isUnallocatedMacosJob);
+  if (unallocated.length === 0) return null;
+  const accepted = jobs.filter(
+    (job) =>
+      !unallocated.includes(job) && !isPmMatrixRefusal(gate, job, unallocated),
+  );
+  if (
+    accepted.some(
+      (job) =>
+        job.conclusion !== "success" &&
+        !(
+          job.conclusion === "skipped" &&
+          gate.optionalJobs?.some((pattern) => pattern.test(job.name))
+        ),
+    )
+  )
+    return null;
+
+  const required = gate.platforms.filter((platform) => platform !== "macos");
+  const platforms = [
+    ...new Set(
+      accepted
+        .filter((job) => job.conclusion === "success")
+        .map(jobPlatform)
+        .filter(Boolean),
+    ),
+  ].sort();
+  if (required.some((platform) => !platforms.includes(platform))) return null;
+
+  const previous = await readJobs(
+    get,
+    `${endpoint}/attempts/${run.run_attempt - 1}/jobs`,
+  );
+  if (
+    previous.some((job) => job.head_sha !== sha || job.status !== "completed")
+  )
+    return null;
+  const previousMacos = previous.filter(isUnallocatedMacosJob);
+  if (previousMacos.length === 0) return null;
+  const unresolved = new Set(unallocated.map((job) => job.name));
+  if (
+    previous.some(
+      (job) =>
+        unresolved.has(job.name) &&
+        job.conclusion !== "success" &&
+        !isUnallocatedMacosJob(job),
+    )
+  )
+    return null;
+
+  const [currentEvidence, previousEvidence] = await Promise.all([
+    readCapacityEvidence(get, unallocated),
+    readCapacityEvidence(get, previousMacos),
+  ]);
+  if (!currentEvidence || !previousEvidence) return null;
+  const latest = await get(endpoint);
+  if (
+    latest.head_sha !== sha ||
+    latest.run_attempt !== run.run_attempt ||
+    latest.status !== "completed" ||
+    latest.conclusion !== "failure"
+  )
+    return null;
+  return {
+    platforms: platforms.filter((platform) => platform !== "macos"),
+    macosCapacityException: {
+      attempts: [run.run_attempt - 1, run.run_attempt],
+      waivedJobs: currentEvidence,
+      previousCapacityJobs: previousEvidence,
+      deferredAggregate:
+        jobs.find((job) => isPmMatrixRefusal(gate, job, unallocated))?.name ??
+        null,
+    },
+  };
+}
+
 export async function verifyWorkflowGate(options) {
   const {
     fetchImpl = fetch,
@@ -87,6 +252,7 @@ export async function verifyWorkflowGate(options) {
     token,
     sha,
     gate,
+    allowMacosCapacityException = false,
     waitMs = Number(process.env.CC_RELEASE_GATE_WAIT_MS || 0),
     pollMs = Number(process.env.CC_RELEASE_GATE_POLL_MS || 30000),
     sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
@@ -98,6 +264,8 @@ export async function verifyWorkflowGate(options) {
     `${apiUrl}/repos/${repository}/actions/workflows/${gate.workflow}/runs` +
     `?head_sha=${encodeURIComponent(sha)}&per_page=100`;
   const deadline = Date.now() + Math.max(0, waitMs);
+  const get = (endpoint) =>
+    githubJson(fetchImpl, `${apiUrl}/repos/${repository}/${endpoint}`, token);
   let run;
   let exactRuns = [];
   for (;;) {
@@ -111,6 +279,31 @@ export async function verifyWorkflowGate(options) {
         String(b.updated_at).localeCompare(String(a.updated_at)),
       )[0];
     if (run) break;
+    if (allowMacosCapacityException) {
+      const newest = exactRuns
+        .filter((candidate) => candidate.status === "completed")
+        .sort((a, b) =>
+          String(b.updated_at).localeCompare(String(a.updated_at)),
+        )[0];
+      if (newest) {
+        const exception = await verifyMacosCapacityException({
+          get,
+          gate,
+          run: newest,
+          sha,
+        });
+        if (exception)
+          return {
+            workflow: gate.workflow,
+            name: gate.name,
+            sha,
+            runId: newest.id,
+            runUrl: newest.html_url || null,
+            conclusion: newest.conclusion,
+            ...exception,
+          };
+      }
+    }
     const activeRun = exactRuns.some(
       (candidate) => candidate.status !== "completed",
     );
@@ -134,39 +327,7 @@ export async function verifyWorkflowGate(options) {
     }
     await sleep(Math.max(1000, pollMs));
   }
-  // GitHub keeps jobs from every attempt under the same run id. Release gates
-  // must judge the latest attempt only; `filter=all` would mix an earlier
-  // failed attempt with a successful rerun and permanently reject the SHA.
-  // Large CI matrices can make GitHub return 502 for a 100-job response.
-  // Read every page so a failure beyond the first page cannot be missed.
-  const pageSize = 20;
-  const jobs = [];
-  let totalCount;
-  for (let page = 1; ; page += 1) {
-    const jobsUrl =
-      `${apiUrl}/repos/${repository}/actions/runs/${run.id}/jobs` +
-      `?filter=latest&per_page=${pageSize}&page=${page}`;
-    const jobPayload = await githubJson(fetchImpl, jobsUrl, token);
-    const pageJobs = jobPayload.jobs || [];
-    totalCount ??= jobPayload.total_count;
-    jobs.push(...pageJobs);
-    if (totalCount !== undefined && jobs.length >= totalCount) {
-      if (jobs.length !== totalCount) {
-        throw new Error(
-          `${gate.name} returned ${jobs.length} of ${totalCount} latest jobs`,
-        );
-      }
-      break;
-    }
-    if (pageJobs.length < pageSize) {
-      if (totalCount !== undefined && jobs.length !== totalCount) {
-        throw new Error(
-          `${gate.name} returned ${jobs.length} of ${totalCount} latest jobs`,
-        );
-      }
-      break;
-    }
-  }
+  const jobs = await readJobs(get, `actions/runs/${run.id}/jobs?filter=latest`);
   const platforms = assertGateJobs(gate, jobs);
   return {
     workflow: gate.workflow,
@@ -211,7 +372,10 @@ export async function verifyCliReleaseGates(options = {}) {
 }
 
 async function main() {
-  const result = await verifyCliReleaseGates();
+  const result = await verifyCliReleaseGates({
+    allowMacosCapacityException:
+      process.env.CC_RELEASE_ALLOW_MACOS_CAPACITY_EXCEPTION === "true",
+  });
   const output = path.resolve(
     process.env.CC_RELEASE_GATE_OUTPUT || "cli-release-gate.json",
   );
@@ -219,6 +383,13 @@ async function main() {
   process.stdout.write(
     `Verified ${result.gates.length} CLI release gates for exact SHA ${result.sha}\n`,
   );
+  for (const gate of result.gates) {
+    if (gate.macosCapacityException) {
+      process.stdout.write(
+        `${gate.name} deferred ${gate.macosCapacityException.waivedJobs.length} macOS jobs after verified runner allocation failures\n`,
+      );
+    }
+  }
 }
 
 if (

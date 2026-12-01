@@ -131,6 +131,11 @@ on:
       - ".github/workflows/_cli-linux-subreaper.yml"
       - ".github/actions/setup-node-deps/action.yml"
   workflow_dispatch:
+    inputs:
+      macos_capacity_recovery:
+        description: Complete Linux and Windows checks while macOS capacity is unavailable
+        type: boolean
+        default: false
 
 # Cancel superseded branch and PR matrices before they consume the 60+ job
 # fan-out. Release tags reuse the exact-SHA branch result; manual dispatches use
@@ -188,7 +193,7 @@ jobs:
     # embedded in the macOS PDH job below; this matrix covers Linux/Windows
     # while preserving the complete three-OS preflight gate.
     needs: [docs-scope, pdh-native-tests]
-    if: ${{ needs.docs-scope.result == 'success' && needs.docs-scope.outputs.docs_only == 'false' && needs.pdh-native-tests.result == 'success' }}
+    if: ${{ !cancelled() && needs.docs-scope.result == 'success' && needs.docs-scope.outputs.docs_only == 'false' && (needs.pdh-native-tests.result == 'success' || (github.event_name == 'workflow_dispatch' && inputs.macos_capacity_recovery)) }}
     strategy:
       fail-fast: false
       matrix:
@@ -404,7 +409,7 @@ jobs:
 
   verify-cli:
     needs: [docs-scope, test-ubuntu, test-windows, test-macos]
-    if: ${{ needs.docs-scope.result == 'success' && needs.docs-scope.outputs.docs_only == 'false' }}
+    if: ${{ !cancelled() && needs.docs-scope.result == 'success' && needs.docs-scope.outputs.docs_only == 'false' && needs.test-ubuntu.result == 'success' && needs.test-windows.result == 'success' && (needs.test-macos.result == 'success' || (github.event_name == 'workflow_dispatch' && inputs.macos_capacity_recovery)) }}
     strategy:
       fail-fast: false
       matrix:
@@ -693,6 +698,9 @@ jobs:
     name: Test-only PM exploration recovery three-OS aggregate
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: read
     env:
       CC_PM_RECOVERY_EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
     steps:
@@ -717,9 +725,40 @@ jobs:
           node-version: "22.22.2"
 
       - name: Download exact-SHA PM recovery evidence
+        if: ${{ github.event_name != 'workflow_dispatch' || !inputs.macos_capacity_recovery }}
         uses: actions/download-artifact@v7
         with:
           pattern: pm-exploration-recovery-*-${{ env.CC_PM_RECOVERY_EXPECTED_SHA }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/pm-exploration-recovery-evidence
+          merge-multiple: true
+
+      - name: Select PM recovery artifacts from successful platform jobs
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.macos_capacity_recovery }}
+        id: pm-recovery-artifacts
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const run = { ...context.repo, run_id: context.runId, per_page: 20 };
+            const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun, { ...run, filter: 'latest' });
+            const artifacts = await github.paginate(github.rest.actions.listWorkflowRunArtifacts, run);
+            const source = process.env.CC_PM_RECOVERY_EXPECTED_SHA;
+            const ids = ['ubuntu-latest', 'windows-latest', 'macos-15'].map(os => {
+              const producers = jobs.filter(job => job.name === `verify-cli (${os})`);
+              if (producers.length !== 1 || producers[0].head_sha !== source || producers[0].conclusion !== 'success') {
+                throw new Error(`Missing successful exact-source PM recovery producer for ${os}`);
+              }
+              const name = `pm-exploration-recovery-${os}-${source}-${producers[0].run_attempt}`;
+              const matches = artifacts.filter(artifact => artifact.name === name && !artifact.expired);
+              if (matches.length !== 1) throw new Error(`Missing unique PM recovery artifact ${name}`);
+              return matches[0].id;
+            });
+            core.setOutput('ids', ids.join(','));
+
+      - name: Download PM recovery evidence from successful platform jobs
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.macos_capacity_recovery }}
+        uses: actions/download-artifact@v7
+        with:
+          artifact-ids: ${{ steps.pm-recovery-artifacts.outputs.ids }}
           path: ${{ runner.temp }}/pm-exploration-recovery-evidence
           merge-multiple: true
 

@@ -25,6 +25,85 @@ function response(body, status = 200) {
   };
 }
 
+function capacityFixture({
+  attempt = 2,
+  current,
+  previous,
+  missingNotes = [],
+} = {}) {
+  const sha = "release-sha";
+  const macos = (id) => ({
+    ...job("verify-cli (macos-15)", ["macos-15"]),
+    head_sha: sha,
+    id,
+    conclusion: "cancelled",
+    runner_id: 0,
+    steps: [],
+  });
+  const refusal = {
+    ...job("Test-only PM exploration recovery three-OS aggregate"),
+    head_sha: sha,
+    conclusion: "failure",
+    steps: [
+      {
+        name: "Refuse an incomplete PM recovery platform matrix",
+        conclusion: "failure",
+      },
+    ],
+  };
+  const base = [
+    { ...job("verify-cli (ubuntu-latest)", ["ubuntu-latest"]), head_sha: sha },
+    {
+      ...job("verify-cli (windows-latest)", ["windows-latest"]),
+      head_sha: sha,
+    },
+  ];
+  const run = {
+    id: 80,
+    head_sha: sha,
+    run_attempt: attempt,
+    status: "completed",
+    conclusion: "failure",
+  };
+  const fetchImpl = async (url) => {
+    if (url.includes("/workflows/")) return response({ workflow_runs: [run] });
+    if (url.includes("/attempts/"))
+      return response({ jobs: previous ? previous(macos(81)) : [macos(81)] });
+    if (url.includes("/check-runs/")) {
+      const id = Number(url.match(/check-runs\/(\d+)/)[1]);
+      return response(
+        missingNotes.includes(id)
+          ? []
+          : [
+              {
+                message:
+                  "The job was not acquired by Runner of type hosted even after multiple attempts",
+              },
+              {
+                message:
+                  "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times.",
+              },
+            ],
+      );
+    }
+    if (url.includes("/jobs?"))
+      return response({
+        jobs: current
+          ? current(base, macos(82), refusal)
+          : [...base, macos(82), refusal],
+      });
+    return response(run);
+  };
+  return {
+    fetchImpl,
+    repository: "org/repo",
+    token: "test",
+    sha,
+    gate,
+    allowMacosCapacityException: true,
+  };
+}
+
 describe("exact-SHA CLI release gates", () => {
   it("classifies runner labels and requires all three platforms", () => {
     expect(jobPlatform(job("test", ["ubuntu-latest"]))).toBe("linux");
@@ -241,5 +320,94 @@ describe("exact-SHA CLI release gates", () => {
         sleep: async () => {},
       }),
     ).resolves.toMatchObject({ runId: 5 });
+  });
+
+  it("records the exact same run's repeated macOS acquisition cancellations", async () => {
+    await expect(verifyWorkflowGate(capacityFixture())).resolves.toMatchObject({
+      sha: "release-sha",
+      runId: 80,
+      conclusion: "failure",
+      platforms: ["linux", "windows"],
+      macosCapacityException: {
+        attempts: [1, 2],
+        waivedJobs: [{ id: 82, name: "verify-cli (macos-15)" }],
+        previousCapacityJobs: [{ id: 81 }],
+        deferredAggregate:
+          "Test-only PM exploration recovery three-OS aggregate",
+      },
+    });
+  });
+
+  it.each([
+    ["ordinary full-matrix mode", { allowMacosCapacityException: false }],
+    ["a single attempt", { attempt: 1 }],
+    ["an unconfirmed current cancellation", { missingNotes: [82] }],
+    ["an unconfirmed prior cancellation", { missingNotes: [81] }],
+    [
+      "a prior executed failure for the deferred job",
+      { previous: (mac) => [{ ...mac, runner_id: 5, conclusion: "failure" }] },
+    ],
+    [
+      "a cancellation after runner assignment",
+      {
+        current: (base, mac, refusal) => [
+          ...base,
+          { ...mac, runner_id: 5 },
+          refusal,
+        ],
+      },
+    ],
+    [
+      "a timeout",
+      {
+        current: (base, mac, refusal) => [
+          ...base,
+          { ...mac, conclusion: "timed_out" },
+          refusal,
+        ],
+      },
+    ],
+    [
+      "a different source",
+      {
+        current: (base, mac, refusal) => [
+          ...base,
+          { ...mac, head_sha: "old" },
+          refusal,
+        ],
+      },
+    ],
+    [
+      "a missing Windows verification",
+      { current: (base, mac, refusal) => [base[0], mac, refusal] },
+    ],
+    [
+      "a skipped Windows verification",
+      {
+        current: (base, mac, refusal) => [
+          base[0],
+          { ...base[1], conclusion: "skipped" },
+          mac,
+          refusal,
+        ],
+      },
+    ],
+    [
+      "an unrelated aggregate failure",
+      {
+        current: (base, mac, refusal) => [
+          ...base,
+          mac,
+          {
+            ...refusal,
+            steps: [{ name: "Verify complete matrix", conclusion: "failure" }],
+          },
+        ],
+      },
+    ],
+  ])("blocks the macOS exception for %s", async (_name, options) => {
+    await expect(
+      verifyWorkflowGate({ ...capacityFixture(options), ...options }),
+    ).rejects.toThrow(/no successful completed run for exact SHA/);
   });
 });

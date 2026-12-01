@@ -44,8 +44,9 @@ The primary purpose of the VERIFY01 36+9 campaign is to find reproducible proble
 - Update `packages/cli/README.md` when publishing a new CLI npm version: current public version, IDE pairing, installation command, and release limits must match the published package. Update the root READMEs and public documentation in the same release follow-up.
 - Treat GitHub Actions as the authoritative npm release gate; local tests are supplementary.
 - Before publishing an npm package, verify the exact release commit with the relevant Linux, Windows, and macOS workflow matrix.
-- For CLI releases, require both `CLI CI` and `CLI Strict Sandbox` to pass on all configured operating systems.
-- Do not publish from a local-only result, a partial matrix, a timed-out suite, or checks attached to an older commit.
+- For CLI npm releases, require both `CLI CI` and `CLI Strict Sandbox` on the exact release commit. The npm workflow may defer macOS checks after two consecutive attempts in the same run with GitHub-confirmed macOS ARM64 capacity cancellations before runner assignment. All configured Linux and Windows checks must pass. An executed failure or timeout blocks publication.
+- Record deferred macOS jobs in the npm gate artifact. Use the `macos_capacity_recovery` input on a manual CLI CI run to finish Linux and Windows checks when macOS capacity affects dependencies. Other publication workflows still require the full matrix.
+- Release evidence must come from GitHub Actions for the exact release commit. Publish with the macOS exception only when the npm gate records it.
 
 ## Commit & Pull Request Guidelines
 
