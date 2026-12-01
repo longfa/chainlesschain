@@ -78,9 +78,9 @@
     },
     {
       "path": "packages/cli/scripts/verify-release-gates.mjs",
-      "digest": "sha256:e268a64348a150ef5d64868d439b74eea465be346175911ac327b8cb9f4b8926",
+      "digest": "sha256:d78862e564ae9bf2f0250ade833a9b0e07265a19fd206f1687144cd636391e08",
       "category": "SERVICE_API",
-      "rationale": "Authenticated read-only GitHub Actions run, job and check annotation requests. Records exact-source macOS runner capacity evidence for the npm gate. OIDC publish runs in a separate workflow job."
+      "rationale": "Authenticated read-only GitHub Actions workflow and job requests. Records explicit exact-source macOS deferral for the npm gate. OIDC publish runs in a separate workflow job."
     },
     {
       "path": "packages/cli/scripts/verify01-native-task-campaign.mjs",

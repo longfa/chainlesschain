@@ -317,7 +317,7 @@ describe("CLI release workflow contracts", () => {
     const pmAggregate = workflowJob(cliCi, "pm-exploration-recovery-aggregate");
     expect(pmAggregate).toContain("needs: [docs-scope, verify-cli]");
     expect(pmAggregate).toContain(
-      "if: ${{ needs.docs-scope.result == 'success' && needs.docs-scope.outputs.docs_only == 'false' && (always() && (github.event_name == 'workflow_dispatch' || !cancelled())) }}",
+      "if: ${{ needs.docs-scope.result == 'success' && needs.docs-scope.outputs.docs_only == 'false' && (always() && (github.event_name == 'workflow_dispatch' || !cancelled())) && !(github.event_name == 'workflow_dispatch' && inputs.defer_macos) }}",
     );
     expect(pmAggregate).toContain("if: needs.verify-cli.result != 'success'");
     expect(pmAggregate).toContain(
@@ -535,24 +535,28 @@ describe("CLI release workflow contracts", () => {
     );
   });
 
-  it("opts npm into verified macOS capacity recovery while retaining Linux and Windows verification", () => {
-    const npm = workflowJob(workflow("npm-publish.yml"), "exact-sha-gate");
-    expect(npm).toContain("checks: read");
-    expect(npm).toContain('CC_RELEASE_ALLOW_MACOS_CAPACITY_EXCEPTION: "true"');
+  it("lets the npm release operator start Linux and Windows checks without waiting on macOS", () => {
+    const enable =
+      "github.event_name == 'workflow_dispatch' && inputs.defer_macos";
     const cli = workflow("cli-ci.yml");
-    expect(cli).toContain("macos_capacity_recovery:");
+    const strict = workflow("cli-strict-sandbox.yml");
+    for (const text of [cli, strict]) {
+      expect(text).toContain("defer_macos:");
+      expect(text).toContain(`os: \${{ ${enable} && 'macos-15' || '' }}`);
+      expect(workflowJob(text, "docs-scope")).toContain(
+        "Scoped documentation check (macOS deferred for npm)",
+      );
+    }
     const verify = workflowJob(cli, "verify-cli");
     expect(verify).toContain("needs.test-ubuntu.result == 'success'");
     expect(verify).toContain("needs.test-windows.result == 'success'");
-    expect(verify).toContain(
-      "github.event_name == 'workflow_dispatch' && inputs.macos_capacity_recovery",
+    expect(workflowJob(cli, "test-macos")).toContain(`!(${enable})`);
+    expect(workflowJob(strict, "macos-latest-capability")).toContain(
+      `!(${enable})`,
     );
-    const aggregate = workflowJob(cli, "pm-exploration-recovery-aggregate");
-    expect(aggregate).toContain("producers[0].run_attempt");
-    expect(aggregate).toContain("producers[0].head_sha !== source");
-    expect(aggregate).toContain(
-      "artifact-ids: ${{ steps.pm-recovery-artifacts.outputs.ids }}",
-    );
+    expect(
+      workflowJob(workflow("npm-publish.yml"), "exact-sha-gate"),
+    ).toContain('CC_RELEASE_ALLOW_MACOS_CAPACITY_EXCEPTION: "true"');
   });
 
   it("checks out and verifies the exact event commit in both CLI release gates", () => {

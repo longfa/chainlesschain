@@ -25,74 +25,53 @@ function response(body, status = 200) {
   };
 }
 
-function capacityFixture({
-  attempt = 2,
-  current,
-  previous,
-  missingNotes = [],
+const marker =
+  "Scoped documentation check (macOS deferred for npm) / Detect and validate scoped documentation";
+
+function deferralFixture({
+  event = "workflow_dispatch",
+  mutate = (jobs) => jobs,
+  fullRun = false,
 } = {}) {
   const sha = "release-sha";
-  const macos = (id) => ({
-    ...job("verify-cli (macos-15)", ["macos-15"]),
+  const deferred = {
+    id: 10,
     head_sha: sha,
-    id,
-    conclusion: "cancelled",
-    runner_id: 0,
-    steps: [],
-  });
-  const refusal = {
-    ...job("Test-only PM exploration recovery three-OS aggregate"),
-    head_sha: sha,
-    conclusion: "failure",
-    steps: [
-      {
-        name: "Refuse an incomplete PM recovery platform matrix",
-        conclusion: "failure",
-      },
-    ],
-  };
-  const base = [
-    { ...job("verify-cli (ubuntu-latest)", ["ubuntu-latest"]), head_sha: sha },
-    {
-      ...job("verify-cli (windows-latest)", ["windows-latest"]),
-      head_sha: sha,
-    },
-  ];
-  const run = {
-    id: 80,
-    head_sha: sha,
-    run_attempt: attempt,
+    event,
     status: "completed",
-    conclusion: "failure",
+    conclusion: "success",
+    updated_at: "2026-12-01",
   };
+  const jobs = [
+    job(marker, ["ubuntu-latest"]),
+    job("verify-cli (ubuntu-latest)", ["ubuntu-latest"]),
+    job("verify-cli (windows-latest)", ["windows-latest"]),
+    { ...job("test-macos"), conclusion: "skipped" },
+    {
+      ...job("Test-only PM exploration recovery three-OS aggregate"),
+      conclusion: "skipped",
+    },
+  ].map((job) => ({ ...job, head_sha: sha }));
   const fetchImpl = async (url) => {
-    if (url.includes("/workflows/")) return response({ workflow_runs: [run] });
-    if (url.includes("/attempts/"))
-      return response({ jobs: previous ? previous(macos(81)) : [macos(81)] });
-    if (url.includes("/check-runs/")) {
-      const id = Number(url.match(/check-runs\/(\d+)/)[1]);
-      return response(
-        missingNotes.includes(id)
-          ? []
-          : [
-              {
-                message:
-                  "The job was not acquired by Runner of type hosted even after multiple attempts",
-              },
-              {
-                message:
-                  "Due to capacity constraints, jobs targeting macOS arm64 runners may experience longer queue times.",
-              },
-            ],
-      );
-    }
-    if (url.includes("/jobs?"))
+    if (url.includes("/workflows/"))
       return response({
-        jobs: current
-          ? current(base, macos(82), refusal)
-          : [...base, macos(82), refusal],
+        workflow_runs: fullRun
+          ? [
+              deferred,
+              {
+                ...deferred,
+                id: 11,
+                event: "pull_request",
+                updated_at: "2026-11-30",
+              },
+            ]
+          : [deferred],
       });
-    return response(run);
+    if (url.includes("/runs/11/"))
+      return response({
+        jobs: [...jobs.slice(1, 3), job("mac", ["macos-15"])],
+      });
+    return response({ jobs: mutate(jobs) });
   };
   return {
     fetchImpl,
@@ -322,92 +301,85 @@ describe("exact-SHA CLI release gates", () => {
     ).resolves.toMatchObject({ runId: 5 });
   });
 
-  it("records the exact same run's repeated macOS acquisition cancellations", async () => {
-    await expect(verifyWorkflowGate(capacityFixture())).resolves.toMatchObject({
+  it("records explicit macOS deferral without waiting for a three-platform run", async () => {
+    await expect(verifyWorkflowGate(deferralFixture())).resolves.toMatchObject({
+      runId: 10,
       sha: "release-sha",
-      runId: 80,
-      conclusion: "failure",
       platforms: ["linux", "windows"],
-      macosCapacityException: {
-        attempts: [1, 2],
-        waivedJobs: [{ id: 82, name: "verify-cli (macos-15)" }],
-        previousCapacityJobs: [{ id: 81 }],
-        deferredAggregate:
-          "Test-only PM exploration recovery three-OS aggregate",
-      },
+      deferredPlatforms: ["macos"],
+      deferredJobs: [
+        "test-macos",
+        "Test-only PM exploration recovery three-OS aggregate",
+      ],
+    });
+  });
+
+  it("preserves full-matrix verification when npm deferral is disabled", async () => {
+    await expect(
+      verifyWorkflowGate({
+        ...deferralFixture({ fullRun: true }),
+        allowMacosCapacityException: false,
+      }),
+    ).resolves.toMatchObject({
+      runId: 11,
+      platforms: ["linux", "macos", "windows"],
     });
   });
 
   it.each([
-    ["ordinary full-matrix mode", { allowMacosCapacityException: false }],
-    ["a single attempt", { attempt: 1 }],
-    ["an unconfirmed current cancellation", { missingNotes: [82] }],
-    ["an unconfirmed prior cancellation", { missingNotes: [81] }],
+    ["an unmarked run", { mutate: (jobs) => jobs.slice(1) }],
+    ["a non-dispatch event", { event: "pull_request" }],
     [
-      "a prior executed failure for the deferred job",
-      { previous: (mac) => [{ ...mac, runner_id: 5, conclusion: "failure" }] },
+      "a missing Windows result",
+      { mutate: (jobs) => jobs.filter((job) => !job.name.includes("windows")) },
     ],
     [
-      "a cancellation after runner assignment",
+      "a skipped Linux result",
       {
-        current: (base, mac, refusal) => [
-          ...base,
-          { ...mac, runner_id: 5 },
-          refusal,
-        ],
+        mutate: (jobs) =>
+          jobs.map((job) =>
+            job.name.startsWith("verify-cli (ubuntu")
+              ? { ...job, conclusion: "skipped" }
+              : job,
+          ),
       },
     ],
     [
-      "a timeout",
+      "a failed or timed-out required job",
       {
-        current: (base, mac, refusal) => [
-          ...base,
-          { ...mac, conclusion: "timed_out" },
-          refusal,
-        ],
+        mutate: (jobs) =>
+          jobs.map((job) =>
+            job.name.startsWith("verify-cli (windows")
+              ? { ...job, conclusion: "timed_out" }
+              : job,
+          ),
       },
     ],
     [
-      "a different source",
+      "a failure in the deferred aggregate",
       {
-        current: (base, mac, refusal) => [
-          ...base,
-          { ...mac, head_sha: "old" },
-          refusal,
-        ],
+        mutate: (jobs) =>
+          jobs.map((job) =>
+            job.name.includes("aggregate")
+              ? { ...job, conclusion: "failure" }
+              : job,
+          ),
       },
     ],
     [
-      "a missing Windows verification",
-      { current: (base, mac, refusal) => [base[0], mac, refusal] },
-    ],
-    [
-      "a skipped Windows verification",
+      "a job from a different source",
       {
-        current: (base, mac, refusal) => [
-          base[0],
-          { ...base[1], conclusion: "skipped" },
-          mac,
-          refusal,
-        ],
+        mutate: (jobs) =>
+          jobs.map((job) =>
+            job.name.startsWith("verify-cli (windows")
+              ? { ...job, head_sha: "old" }
+              : job,
+          ),
       },
     ],
-    [
-      "an unrelated aggregate failure",
-      {
-        current: (base, mac, refusal) => [
-          ...base,
-          mac,
-          {
-            ...refusal,
-            steps: [{ name: "Verify complete matrix", conclusion: "failure" }],
-          },
-        ],
-      },
-    ],
-  ])("blocks the macOS exception for %s", async (_name, options) => {
+  ])("rejects macOS deferral with %s", async (_name, options) => {
     await expect(
-      verifyWorkflowGate({ ...capacityFixture(options), ...options }),
-    ).rejects.toThrow(/no successful completed run for exact SHA/);
+      verifyWorkflowGate(deferralFixture(options)),
+    ).rejects.toThrow();
   });
 });
