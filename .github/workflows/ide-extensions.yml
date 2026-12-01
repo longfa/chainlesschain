@@ -125,10 +125,6 @@ on:
       - "scripts/__tests__/verify01-gradle-bootstrap.test.mjs"
   workflow_dispatch:
     inputs:
-      resume_open_vsx_204:
-        description: Publish the verified 0.37.204 VSIX while its macOS hosted runner is unavailable
-        type: boolean
-        default: false
       publish_vscode_marketplace:
         description: >-
           Backfill the official VS Code Marketplace (needs VSCE_PAT). This is
@@ -154,7 +150,6 @@ concurrency:
 jobs:
   capability-manifest:
     name: Public IDE capability manifest (drift gate)
-    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.resume_open_vsx_204 }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -1223,128 +1218,3 @@ jobs:
             echo "$result"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
-
-  open-vsx-capacity-recovery:
-    name: Publish verified Open VSX 0.37.204 candidate
-    if: ${{ github.repository == 'longfa/chainlesschain' && github.event_name == 'workflow_dispatch' && inputs.resume_open_vsx_204 && !inputs.publish_vscode_marketplace }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 135
-    permissions:
-      actions: read
-      contents: read
-    env:
-      RELEASE_SHA: 53c6bf14167284cf51ebbdd8cf69ae9701bfb914
-      TESTED_SHA: 74a9ea88a71fe6b02fb65a3f762f0ac956d1e1db
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          ref: refs/tags/ide-vscode-v0.37.204
-          persist-credentials: false
-      - uses: actions/setup-node@v5
-        with:
-          node-version: "22.12.0"
-      - name: Verify exact candidate and previous hosted checks
-        uses: actions/github-script@v8
-        with:
-          script: |
-            const api = github.rest.actions;
-            const identity = { ...context.repo };
-            const [candidate, verified, cli] = await Promise.all([
-              api.getWorkflowRun({ ...identity, run_id: 46706745552 }),
-              api.getWorkflowRunAttempt({ ...identity, run_id: 46491314628, attempt_number: 2 }),
-              api.getWorkflowRun({ ...identity, run_id: 46698889862 }),
-            ]);
-            const source = process.env.RELEASE_SHA;
-            if (candidate.data.head_sha !== source || candidate.data.event !== 'push' ||
-                candidate.data.head_branch !== 'ide-vscode-v0.37.204' ||
-                candidate.data.path !== '.github/workflows/ide-extensions.yml' ||
-                verified.data.head_sha !== process.env.TESTED_SHA ||
-                verified.data.path !== candidate.data.path || verified.data.conclusion !== 'success' ||
-                cli.data.head_sha !== source || cli.data.path !== '.github/workflows/npm-publish.yml' ||
-                cli.data.head_branch !== 'v-npm-0-166-168' || cli.data.conclusion !== 'success') {
-              throw new Error('Release, tested source, or npm publish identity mismatch');
-            }
-            const [currentJobs, passedJobs] = await Promise.all([
-              github.paginate(api.listJobsForWorkflowRun, { ...identity, run_id: candidate.data.id, filter: 'latest', per_page: 20 }),
-              github.paginate(api.listJobsForWorkflowRunAttempt, { ...identity, run_id: verified.data.id, attempt_number: 2, per_page: 20 }),
-            ]);
-            const check = (jobs, sha, names) => names.every(name => jobs.some(job =>
-              job.name === name && job.head_sha === sha && job.status === 'completed' && job.conclusion === 'success'));
-            if (!check(currentJobs, source, ['VS Code extension (immutable candidate)', 'VS Code extension (Windows host gate)',
-              'VS Code Remote-SSH container (scoped trusted cell)', 'IDE roadmap evidence (trusted scoped aggregate)',
-              'Browser evidence (three-OS required aggregate)']) ||
-              !check(passedJobs, process.env.TESTED_SHA, ['VS Code extension (Windows host gate)',
-                'VS Code extension (macOS host gate)', 'VS Code extension (Linux host gate + publish)'])) {
-              throw new Error('Missing current candidate or prior three-platform host evidence');
-            }
-            const mac = currentJobs.find(job => job.name === 'VS Code extension (macOS host gate)');
-            if (!mac || mac.runner_id || mac.steps.length || !['queued', 'completed'].includes(mac.status) ||
-                (mac.status === 'completed' && mac.conclusion !== 'cancelled')) {
-              throw new Error('The ordinary macOS host check has runner evidence. Follow the tag workflow.');
-            }
-      - name: Download official npm source equivalence record
-        uses: actions/download-artifact@v7
-        with:
-          name: cli-release-gate-53c6bf14167284cf51ebbdd8cf69ae9701bfb914
-          run-id: 46698889862
-          github-token: ${{ github.token }}
-          path: ${{ runner.temp }}/open-vsx-cli-proof
-      - name: Download exact tag VSIX candidate
-        uses: actions/download-artifact@v7
-        with:
-          name: chainlesschain-ide-vscode-candidate
-          run-id: 46706745552
-          github-token: ${{ github.token }}
-          path: ${{ runner.temp }}/open-vsx-vsix
-      - name: Verify source equivalence and the immutable VSIX
-        shell: bash
-        run: |
-          set -euo pipefail
-          test "$(git rev-parse HEAD)" = "$RELEASE_SHA"
-          node --input-type=module <<'NODE'
-          import assert from 'node:assert/strict';
-          import fs from 'node:fs';
-          import { verifyVsixReleaseArtifact } from './packages/vscode-extension/scripts/vsix-release-artifact.mjs';
-          import { listZipEntries, readZipEntry } from './packages/vscode-extension/scripts/verify-vsix.mjs';
-          const tmp = process.env.RUNNER_TEMP;
-          const source = process.env.RELEASE_SHA;
-          const evidence = JSON.parse(fs.readFileSync(`${tmp}/open-vsx-cli-proof/cli-release-gate.json`));
-          assert.equal(evidence.sha, source);
-          assert.equal(evidence.reusedEvidence.source, process.env.TESTED_SHA);
-          const root = `${tmp}/open-vsx-vsix`;
-          const archive = `${root}/chainlesschain-ide.vsix`;
-          const manifest = JSON.parse(fs.readFileSync(`${root}/manifest.json`));
-          verifyVsixReleaseArtifact(archive, manifest, { version: '0.37.204', commit: source,
-            workflowRun: 'https://github.com/longfa/chainlesschain/actions/runs/46706745552' });
-          const bytes = fs.readFileSync(archive);
-          const pack = JSON.parse(readZipEntry(bytes, listZipEntries(bytes).get('extension/package.json')));
-          assert.equal(pack.publisher, 'chainlesschain');
-          assert.equal(pack.name, 'chainlesschain-ide');
-          assert.equal(pack.chainlesschain.recommendedCliVersion, '0.166.168');
-          NODE
-      - name: Require published CLI before VS Code release
-        uses: ./.github/actions/verify-published-cli
-        with:
-          cli-version: "0.166.168"
-      - name: Publish to Open VSX
-        env:
-          OVSX_PAT: ${{ secrets.OVSX_PAT }}
-        run: |
-          set -euo pipefail
-          test -n "$OVSX_PAT"
-          npx --yes ovsx@1.0.2 publish --skip-duplicate "$RUNNER_TEMP/open-vsx-vsix/chainlesschain-ide.vsix"
-      - name: Verify Open VSX listing
-        env:
-          CC_MARKETPLACE_VERIFY_ATTEMPTS: "90"
-          CC_MARKETPLACE_VERIFY_DELAY_MS: "30000"
-          CC_OPEN_VSX_LISTING_VERIFY_ATTEMPTS: "75"
-          CC_OPEN_VSX_LISTING_VERIFY_DELAY_MS: "60000"
-        run: |
-          set -euo pipefail
-          node scripts/verify-ide-marketplace.mjs open-vsx 0.37.204 \
-            --artifact "$RUNNER_TEMP/open-vsx-vsix/chainlesschain-ide.vsix" | tee "$RUNNER_TEMP/open-vsx-readback.json"
-      - uses: actions/upload-artifact@v6
-        with:
-          name: open-vsx-204-public-readback
-          path: ${{ runner.temp }}/open-vsx-readback.json
-          if-no-files-found: error
