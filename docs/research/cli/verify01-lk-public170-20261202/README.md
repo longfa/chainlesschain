@@ -82,3 +82,5 @@ macOS 的 PDH 预检在独立安装 CLI 运行依赖时从 npm 收到 `ETARGET`�
 源码审计曾报告 `agent-core.js` 摘要过期。独立审核确认收尾摘要沿用现有轮次、提供方和结算逻辑，最近的工具结果仍可能随保留上下文发送给已选提供方。更新该文件的审计摘要和审核说明后，扫描的 88 个候选文件均已分类，20 项审计回归全部通过。付费和原生准入由各自的门禁决定。[源码审计失败任务](https://github.com/longfa/chainlesschain/actions/runs/46924168560/job/143623200437)
 
 候选发布源码 `72fb6d210a3e42824ea283f97b46ed5f6b68181f` 包含上述预检修复，重新执行完整的 CLI CI 和 CLI Strict Sandbox 矩阵。[CLI CI](https://github.com/longfa/chainlesschain/actions/runs/46933693693) · [CLI Strict Sandbox](https://github.com/longfa/chainlesschain/actions/runs/46933693512)
+
+该提交的 Linux 集成分片发现一条进程恢复夹具会在子进程到达检查点前耗尽一秒租约。测试现在给实际子进程和恢复端注入同一初始时钟，保留真实进程终止与数据库恢复，并在恢复端从库内读取原租约截止时间后推进时钟。四条恢复和隔离旧进程的用例在本地通过。[失败分片](https://github.com/longfa/chainlesschain/actions/runs/46935141337/job/143657657211)
