@@ -28,6 +28,8 @@ Linux VS Code `verify-32` 在第 35 次模型响应后触发同一保护。运�
 
 CLI 在已确认预期文件被本轮改动、没有待处理写入的情况下，允许用当前预算内的一轮生成交付摘要。该轮隐藏所有工具。文件仍是占位内容，或模型继续请求工具、输出被截断、没有正文时，循环保留失败状态。`agent-core-read-file-range.test.js` 固定回复重放了已保存、未修改和模型尝试继续写入三个分支。读取循环与交付恢复共 95 项通过、1 项跳过。[新候选包构建](https://github.com/longfa/chainlesschain/actions/runs/46910503949) · [候选包身份](../verify01-package-sets/2026-12-02-lk-public170-read-loop-candidate.json)
 
+`verify-32` 候选复测在第 23 轮已保存交付，最后 8 轮仍持续搜索或读取，最终用尽 40 轮。CLI 现在可在至少六轮连续读取并确认预期文件已有本轮改动后，把最后一个模型轮次用于无工具摘要。模型继续请求工具时，保持预算耗尽结果。两条用例先在旧代码上复现最后请求仍携带工具，修复后对应回归共 97 项通过、1 项跳过。[复测失败任务](https://github.com/longfa/chainlesschain/actions/runs/46914225046/job/143579031525)
+
 ## 宿主准备失败
 
 - Linux JetBrains `verify-15` 在 Gradle 配置阶段从 Maven Central 拉取 Kotlin BOM 等依赖时收到 HTTP 429，宿主自动重试仍受限。两个准备阶段都早于模型生成。[原始任务](https://github.com/longfa/chainlesschain/actions/runs/46900235363/job/143562233712)

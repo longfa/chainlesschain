@@ -16171,9 +16171,13 @@ export async function* agentLoop(messages, options) {
     }
     const fileReadsStalled =
       readFileLoopGuard.stalled && !readFileLoopGuard.hasEditRecoveryReads;
+    const lastDeliveryTurn =
+      budget.remaining() === 1 &&
+      consecutiveDeliveryReadRounds >= 6 &&
+      !readFileLoopGuard.hasEditRecoveryReads;
     let deliverySynthesisRequired = false;
     if (
-      fileReadsStalled &&
+      (fileReadsStalled || lastDeliveryTurn) &&
       deliveryBefore &&
       hasFileContentChanges &&
       !prActionTask &&
@@ -17239,13 +17243,16 @@ export async function* agentLoop(messages, options) {
         {
           role: "system",
           content:
-            "Repeated file reads made no progress. The expected files have verified changes. Give the final delivery summary now from the retained evidence. No tools may execute. Explicitly report unfinished work and any checks you did not run.",
+            (fileReadsStalled
+              ? "Repeated file reads made no progress. "
+              : "This is the last model turn. ") +
+            "The expected files have verified changes. Give the final delivery summary now from the retained evidence. No tools may execute. Explicitly report unfinished work and any checks you did not run.",
         },
       ];
       contextMemoryTrustedSystemIndexes.push(callMessages.length - 1);
       yield {
         type: "iteration-warning",
-        message: "Repeated reads stopped. Summarizing the saved deliverables.",
+        message: "Summarizing the saved deliverables before the turn ends.",
       };
     }
 
@@ -17655,6 +17662,7 @@ export async function* agentLoop(messages, options) {
         typeof msg?.content !== "string" ||
         !msg.content.trim()
       ) {
+        if (!fileReadsStalled) break;
         const error = new Error(
           "Repeated reads stopped after saving the expected files. The model did not provide a complete summary. Review the saved files to continue.",
         );
