@@ -20,6 +20,7 @@ import { DIAGNOSTIC } from "./verify01-volcengine-task-diagnostic.mjs";
 import { runtimeRepairBinding } from "./verify01-volcengine-historical-retry.mjs";
 import { assertNativePrereleaseProject } from "./verify01-native-provider-profile.mjs";
 import {
+  nativeSamplePlatform,
   selectNativeSamples,
   parseNativeSampleIds,
   inspectNativeScope,
@@ -247,10 +248,31 @@ export function assessFrozenBefore(expected, captured, platform, legacy) {
   }
 }
 
-export function validateNativeSelection(plan, source, sampleIds) {
+export function validateNativeSelection(
+  plan,
+  source,
+  sampleIds,
+  substituteMacosOn,
+) {
+  if (substituteMacosOn !== undefined) {
+    assert.equal(source.platform, substituteMacosOn);
+    assert.equal(source.actualPlatform, substituteMacosOn);
+    assert.equal(source.group, `${substituteMacosOn}-${source.entry}`);
+    assert.equal(source.selectionScope, "operator-subset");
+  }
+  const samplePlatform = nativeSamplePlatform(source.platform, {
+    substituteMacos: substituteMacosOn !== undefined,
+    provider: source.modelTransport?.provider,
+    sampleIds,
+  });
+  assert.equal(
+    source.plannedPlatform,
+    substituteMacosOn === undefined ? undefined : samplePlatform,
+    "delivery substitution differs from the operator selection",
+  );
   const selected = selectNativeSamples(
     plan,
-    source.platform,
+    samplePlatform,
     source.entry,
     sampleIds,
   );
@@ -340,6 +362,7 @@ export async function checkNativeCampaign({
   sampleIds,
   versionsFile,
   projectRevisionFile,
+  substituteMacosOn,
 }) {
   assert.equal(
     process.platform,
@@ -447,7 +470,12 @@ export async function checkNativeCampaign({
       packageSetDigest,
       "archived package set differs",
     );
-  const selected = validateNativeSelection(plan, source, sampleIds);
+  const selected = validateNativeSelection(
+    plan,
+    source,
+    sampleIds,
+    substituteMacosOn,
+  );
   const image = JSON.parse(
     execFileSync("docker", ["image", "inspect", imageId], { encoding: "utf8" }),
   )[0];
@@ -514,6 +542,7 @@ export async function checkNativeCampaign({
     startedAt: new Date().toISOString(),
     samples: [],
     selectionScope: source.selectionScope ?? "full-native-group",
+    ...(substituteMacosOn ? { plannedPlatform: source.plannedPlatform } : {}),
     selectedSampleIds: selected.map((sample) => sample.id),
     passed: false,
   };
@@ -545,6 +574,10 @@ export async function checkNativeCampaign({
       assert.equal(native.taskId, sample.taskId);
       assert.equal(native.kind, sample.kind);
       assert.equal(native.stratum, sample.stratum);
+      if (substituteMacosOn) {
+        assert.equal(native.actualPlatform, substituteMacosOn);
+        assert.equal(native.actualEntry, source.entry);
+      }
       const streamPath = `${sample.id}/model-stream.ndjson`;
       row.generationAssessment = fs.existsSync(path.join(input, streamPath))
         ? assessNativeGeneration(
@@ -741,6 +774,7 @@ if (
       samples: { type: "string" },
       "versions-file": { type: "string" },
       "project-revision-file": { type: "string" },
+      "substitute-macos-on": { type: "string" },
     },
   });
   checkNativeCampaign({
@@ -749,6 +783,7 @@ if (
     sourceSha: values["source-sha"],
     checkerSourceSha: values["checker-source-sha"],
     imageId: values["image-id"],
+    substituteMacosOn: values["substitute-macos-on"],
     sampleIds: parseNativeSampleIds(values.samples),
     versionsFile: values["versions-file"],
     projectRevisionFile: values["project-revision-file"],

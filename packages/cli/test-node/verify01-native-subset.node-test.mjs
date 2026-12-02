@@ -10,6 +10,7 @@ import {
   selectNativeSamples,
 } from "../scripts/verify01-native-task-campaign.mjs";
 import { validateNativeSelection } from "../scripts/verify01-native-task-checker.mjs";
+import { nativeProviderCells } from "../scripts/verify01-native-round-matrix.mjs";
 
 const repository = fileURLToPath(new URL("../../../", import.meta.url));
 const plan = JSON.parse(
@@ -61,6 +62,56 @@ test("operator sample parser rejects empty and duplicate IDs before paid work", 
     20,
   ])
     assert.throws(() => parseNativeSampleIds(value));
+});
+
+test("macOS functional substitutes keep the original task and bind the actual host in acceptance", () => {
+  const ids = ["first-run-darwin-vscode", "verify-08"];
+  for (const [host, os] of [
+    ["linux", "ubuntu-24.04"],
+    ["win32", "windows-latest"],
+  ]) {
+    const group = `${host}-vscode`;
+    const rows = [{ group, os, entry: "vscode" }];
+    const options = { substituteMacos: true };
+    const cells = nativeProviderCells(rows, plan, ids, "lk", options);
+    assert.deepEqual(
+      cells.map(({ sample_ids, substitute_platform, cell_id }) => [
+        sample_ids,
+        substitute_platform,
+        cell_id,
+      ]),
+      ids.map((id) => [id, host, `${group}-for-darwin-${id}`]),
+    );
+    const delivery = {
+      ...source(ids),
+      platform: host,
+      actualPlatform: host,
+      group,
+      plannedPlatform: "darwin",
+      modelTransport: { provider: "lk" },
+    };
+    assert.deepEqual(
+      validateNativeSelection(plan, delivery, ids, host).map((sample) => [
+        sample.kind,
+        sample.taskId,
+      ]),
+      [
+        ["first-run", "verify-08"],
+        ["task", "verify-08"],
+      ],
+    );
+    assert.throws(() => validateNativeSelection(plan, delivery, ids));
+    assert.throws(() => validateNativeSelection(plan, delivery, ids, "darwin"));
+    assert.throws(() =>
+      nativeProviderCells(rows, plan, undefined, "lk", options),
+    );
+    assert.throws(() =>
+      nativeProviderCells(rows, plan, ids, "openai", options),
+    );
+    assert.throws(() =>
+      nativeProviderCells(rows, plan, ["verify-02"], "lk", options),
+    );
+  }
 });
 
 function source(ids) {

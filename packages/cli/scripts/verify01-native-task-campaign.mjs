@@ -241,6 +241,20 @@ export function parseNativeSampleIds(value) {
   return ids;
 }
 
+export function nativeSamplePlatform(
+  platform,
+  { substituteMacos = false, sampleIds, provider } = {},
+) {
+  if (!substituteMacos) return platform;
+  assert.ok(
+    provider === "lk" &&
+      ["linux", "win32"].includes(platform) &&
+      sampleIds?.length,
+    "macOS substitution requires explicit LK samples on Windows or Linux",
+  );
+  return "darwin";
+}
+
 export function selectNativeSamples(plan, platform, entry, sampleIds) {
   assert.ok(["linux", "win32", "darwin"].includes(platform));
   assert.ok(["cli", "vscode", "jetbrains"].includes(entry));
@@ -277,9 +291,17 @@ export function nativeTaskPrompt(
   task,
   spec,
   sample,
-  { repairedSource = false, modelTurns = 20, followupGuidance = "" } = {},
+  {
+    repairedSource = false,
+    modelTurns = 20,
+    followupGuidance = "",
+    substitutePlatform,
+  } = {},
 ) {
-  return `${task.prompt}\n\nThis is an unseeded native ${sample.stratum} execution, sample ${sample.id}, kind ${sample.kind}. ${followupGuidance ? "No previous candidate is supplied. This follow-up includes an explicit source/fixture guidance policy." : "No previous candidate or repair feedback is supplied."} First-run and ordinary samples use independent profiles and workspaces.
+  const execution = substitutePlatform
+    ? `functional substitute on ${substitutePlatform} for ${sample.stratum}`
+    : `native ${sample.stratum} execution`;
+  return `${task.prompt}\n\nThis is an unseeded ${execution}, sample ${sample.id}, kind ${sample.kind}. ${followupGuidance ? "No previous candidate is supplied. This follow-up includes an explicit source/fixture guidance policy." : "No previous candidate or repair feedback is supplied."} First-run and ordinary samples use independent profiles and workspaces.
 Read the frozen source and relevant existing tests before writing. Verify actual exported APIs, argument names, return fields and fixture construction. Read bounded slices and avoid repeated unchanged reads.
 Frozen source files: ${task.sourcePaths.join(", ")}
 Related existing tests: ${spec.baselineTests.join(", ")}
@@ -701,6 +723,7 @@ export async function runNativeCampaign(options) {
     sourceSha,
     confirmLive,
     sampleIds,
+    substituteMacos = false,
     versionsFile,
     projectRevisionFile,
     fetchDiagnostics = false,
@@ -911,7 +934,17 @@ export async function runNativeCampaign(options) {
   const revisionMetadata = revisionBinding
     ? { projectRevision: revisionBinding }
     : {};
-  const samples = selectNativeSamples(plan, process.platform, entry, sampleIds);
+  const samplePlatform = nativeSamplePlatform(process.platform, {
+    substituteMacos,
+    sampleIds,
+    provider,
+  });
+  if (substituteMacos)
+    assert.ok(
+      packageManifest?.expectedPublicArtifacts && !candidatePackages,
+      "macOS substitution requires a pinned public package set",
+    );
+  const samples = selectNativeSamples(plan, samplePlatform, entry, sampleIds);
   const scratch = fs.realpathSync.native(
     fs.mkdtempSync(
       path.join(
@@ -970,6 +1003,7 @@ export async function runNativeCampaign(options) {
     samples: [],
     selectionScope:
       sampleIds === undefined ? "full-native-group" : "operator-subset",
+    ...(substituteMacos ? { plannedPlatform: samplePlatform } : {}),
     selectedSampleIds: samples.map((sample) => sample.id),
     generationPassed: false,
     acceptancePending: true,
@@ -1440,6 +1474,7 @@ export async function runNativeCampaign(options) {
         {
           repairedSource: revisionBinding !== null,
           modelTurns: budgets.modelTurns,
+          substitutePlatform: substituteMacos ? process.platform : undefined,
           followupGuidance: lkFollowupGuidance(
             packageManifest,
             provider,
@@ -1685,6 +1720,7 @@ if (
       "source-sha": { type: "string" },
       "confirm-live": { type: "boolean" },
       samples: { type: "string" },
+      "substitute-macos": { type: "boolean", default: false },
       "versions-file": { type: "string" },
       "project-revision-file": { type: "string" },
       "fetch-diagnostics": { type: "boolean", default: false },
@@ -1698,6 +1734,7 @@ if (
     sourceSha: values["source-sha"],
     confirmLive: values["confirm-live"],
     sampleIds: parseNativeSampleIds(values.samples),
+    substituteMacos: values["substitute-macos"],
     versionsFile: values["versions-file"],
     projectRevisionFile: values["project-revision-file"],
     fetchDiagnostics: values["fetch-diagnostics"],
