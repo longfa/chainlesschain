@@ -264,7 +264,7 @@ jobs:
             }
             const selected = process.env.HOST_SELECTION;
             const ids = parseNativeSampleIds(process.env.SAMPLE_SELECTION);
-            const macosRunner = process.env.MACOS_RUNNER;
+            const macosRunner = process.env.MACOS_RUNNER || "macos-15";
             if (macosRunner !== "macos-15" && (macosRunner !== "macos-26" || selected !== "macos" || provider !== "lk" || !ids || run)) throw new Error("Alternate macOS image requires explicit LK macOS generation samples");
             const hosts = {windows: ["win32", "windows-latest"], linux: ["linux", "ubuntu-24.04"], macos: ["darwin", macosRunner]};
             if (selected !== "all" && !Object.hasOwn(hosts, selected)) throw new Error("unknown host");

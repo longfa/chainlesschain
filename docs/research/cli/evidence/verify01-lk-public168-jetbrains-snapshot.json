@@ -50,7 +50,13 @@
     "trustedParentDevice": "2010190021",
     "sameInode": true,
     "beforeFix": "A valid regular file failed both the original snapshot and the post-stop retry.",
-    "afterFix": "The same runtime retained valid candidate bytes; all eight focused tests passed, including path, credential, size and missing-file checks."
+    "afterFix": "The same runtime retained valid candidate bytes; all eight focused tests passed, including path, credential, size and missing-file checks.",
+    "originalCandidateReplay": {
+      "artifactId": 15552673149,
+      "snapshotBytes": 2854,
+      "snapshotSha256": "4f042663fd554b57860aab95e959b5a11ae1bd3b9dc47d3cd73d8cdc0978c2cc",
+      "matchesOriginal": true
+    }
   },
   "fix": "Keep the original pre-restart snapshot and use the shared trusted-parent path/handle identity check. Verify handle stability with full-precision file metadata and retain stage-specific diagnostics and the original generation and acceptance rules.",
   "targetedHostedRetest": "pending"
