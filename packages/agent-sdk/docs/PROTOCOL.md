@@ -215,17 +215,6 @@ limits or a bound on filesystem latency.
 | `slash_command_result`                                          | `request_id`, `command`, `ok`; success has `text`, failure has `error:{code,message}`; does not replace or terminate a turn                                                                                                                                                                                                                                                   |
 | `result`                                                        | terminal per turn: `subtype:"success"\|"error"\|"blocked"\|"interrupted"`, `is_error`, `result`, `session_id`, `num_turns`, `duration_ms`, `tool_calls`, `usage`, `denials?`                                                                                                                                                                                                  |
 
-A terminal `result` with subtype `error_max_turns` may include
-`budget_recovery: {reason:"turn_budget_exhausted", can_resume, saved_files:[{path,digest}]}`.
-The optional list contains up to 16 verified workspace-relative paths with
-changed content. A client can use `can_resume` to offer an explicit continuation
-in the same session. The stopped turn retains its error status.
-
-An ordinary provider failure may include `failure: {stage, request_state}`.
-`request_transport` uses `not_sent` or `unknown`. A rejected response uses
-`provider_request` and `response_received`. An unknown outcome requires a
-review of the saved conversation and provider usage before resending.
-
 Unknown `type`s MUST be ignored (forward compatibility), not treated as errors.
 The canonical known discriminator inventory is
 `$defs.AgentStreamEventType` in `@chainlesschain/agent-protocol/schema`; the

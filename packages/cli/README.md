@@ -1,8 +1,8 @@
 # chainlesschain CLI
 
-## CLI 0.166.169 release candidate
+## CLI 0.166.170 and IDE compatibility
 
-The source candidate pairs with Open VSX **0.37.206** and JetBrains **0.4.218** for budget recovery, verified saved files, and request-stage diagnostics. After npm publication, install the paired CLI with `npm i -g chainlesschain@0.166.169 --registry https://registry.npmjs.org`. The release limits remain **NOT_PAID_READY**, **NOT_ADMITTED**, and automatic promotion **HOLD**.
+CLI **0.166.170** pairs with Open VSX **0.37.206** and JetBrains **0.4.218** for budget recovery, verified saved files, and request-stage diagnostics. Install this version with `npm i -g chainlesschain@0.166.170 --registry https://registry.npmjs.org`, restart the IDE, and run `cc doctor`. The release limits remain **NOT_PAID_READY**, **NOT_ADMITTED**, and automatic promotion **HOLD**.
 
 ## CLI 0.166.168 and IDE pairing
 
