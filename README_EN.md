@@ -2,6 +2,12 @@
 
 ## Current CLI / IDE release
 
+CLI **0.166.170** is available from npm. Install with `npm i -g chainlesschain@0.166.170 --registry https://registry.npmjs.org`, restart the chat host, and run `cc --version` and `cc doctor`. The paired Open VSX **0.37.206** and JetBrains **0.4.218** releases are in progress. [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.170) · [Upgrade notes](docs-site/docs/chainlesschain/cli-ide-update-2026-12-02-170.md) · [Signed package verification](https://github.com/longfa/chainlesschain/actions/runs/46879347910)
+
+This release improves delivery checkpoints when a turn runs out of budget, verification of saved files, and request-stage diagnostics. Release limits are `NOT_PAID_READY`, `NOT_ADMITTED`, and automatic promotion `HOLD`.
+
+## Previous public IDE pairing
+
 CLI **0.166.168**, Open VSX **0.37.204**, and JetBrains **0.4.217** are publicly available. Both extensions recommend this CLI. Install with `npm i -g chainlesschain@0.166.168 --registry https://registry.npmjs.org`, restart the chat host, and run `cc --version` and `cc doctor`. [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.168) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.204) · [JetBrains](https://plugins.jetbrains.com/plugin/32208-chainlesschain-ide/versions)
 
 The interactive CLI displays Ready after installing its input handler. Opted-in verification sessions can request finalization within their existing budget, and JetBrains captures delivered files before a verification host restarts. Release limits remain `NOT_PAID_READY`, `NOT_ADMITTED`, and automatic promotion `HOLD`. [Upgrade notes](docs-site/docs/chainlesschain/cli-ide-update-2026-11-30-168.md) · [Runtime design](docs/design/release-runtime-update-2026-11-30-168.md) · [Publication evidence](docs/research/cli/evidence/release168-public/publication.json)
