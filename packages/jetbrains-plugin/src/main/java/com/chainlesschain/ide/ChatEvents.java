@@ -394,7 +394,11 @@ public final class ChatEvents {
                 String persistence = persistenceFailure(evt, subtype);
                 text = persistence != null ? persistence : first(evt, "error", "result");
                 if (text == null) text = "turn failed";
-                if (persistence == null && evt.get("failure") instanceof Map<?, ?> failure) {
+                String code = str(evt, "code", "");
+                if (persistence == null && "CC_AGENT_REPEATED_FILE_READ".equals(code)) {
+                    m.put("terminalDiagnostic", "⚠ " + text + " [" + code + "]");
+                    text = null;
+                } else if (persistence == null && evt.get("failure") instanceof Map<?, ?> failure) {
                     Object stage = failure.get("stage");
                     Object request = failure.get("request_state");
                     if ("request_transport".equals(stage) && "not_sent".equals(request))

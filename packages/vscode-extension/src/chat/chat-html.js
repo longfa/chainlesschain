@@ -1911,7 +1911,7 @@ function buildChatHtml({ cspSource, nonce, l10n, hostDomToken = null }) {
           });
           add("info", "").appendChild(resume);
         }
-        const outcome = m.budgetRecovery ? "turn budget exhausted" : "ready";
+        const outcome = m.budgetStatus || "ready";
         updateStatus(m.usage
           ? outcome + " · " + tokfmt(m.usage.input_tokens||0) + "→" + tokfmt(m.usage.output_tokens||0) + " tokens" +
             " (cache read " + tokfmt(m.usage.cache_read_input_tokens||0) +

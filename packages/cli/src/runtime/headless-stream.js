@@ -159,6 +159,7 @@ import {
   resolveEnabledTools,
   parseToolList,
   installPipeSafety,
+  REPEATED_FILE_READ_CODE,
 } from "./headless-runner.js";
 import {
   startSession as jsonlStartSession,
@@ -6181,12 +6182,17 @@ async function runAgentHeadlessStreamInWorkspace(
       const providerDetails = providerStreamErrorDetails(err);
       const errorDetails = providerDetails || transportErrorDetails(err);
       const failure = describeProviderFailure(err, providerDetails);
+      const code =
+        providerDetails?.code ??
+        (err?.code === REPEATED_FILE_READ_CODE
+          ? REPEATED_FILE_READ_CODE
+          : null);
       emit({
         type: "result",
         subtype: "error",
         is_error: true,
         error: err?.message || String(err),
-        ...(providerDetails ? { code: providerDetails.code } : {}),
+        ...(code ? { code } : {}),
         ...(errorDetails ? { error_details: errorDetails } : {}),
         ...(failure ? { failure } : {}),
         turn: turns,

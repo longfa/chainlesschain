@@ -1,4 +1,4 @@
-import "../helpers/test-model-egress.js";
+import { runAgentHeadless } from "../helpers/test-model-egress.js";
 /**
  * Unit tests for the streaming-input headless runner (--input-format stream-json).
  * The agent loop, bootstrap, approval gate, and stdin are all injected, so the
@@ -464,6 +464,47 @@ describe("runAgentHeadlessStream", () => {
     });
     expect(JSON.stringify(terminal)).not.toContain("private endpoint");
   });
+
+  it.each(["json", "stream-json", "IDE stream"])(
+    "preserves the repeated-read stop code in %s output",
+    async (format) => {
+      const code = "CC_AGENT_REPEATED_FILE_READ";
+      const deps = baseDeps({
+        input: input({ text: "write a candidate test" }),
+        resolveAgentMcp: async () => null,
+        agentLoop: async function* () {
+          yield { type: "run-started", runId: "read-stall" };
+          throw Object.assign(
+            new Error("Repeated file reads made no progress."),
+            { code },
+          );
+        },
+      });
+      const options = {
+        persist: false,
+        hermeticExecution: true,
+        expandFileRefs: false,
+        useRegisteredMcp: false,
+      };
+      const outcome =
+        format === "IDE stream"
+          ? await runAgentHeadlessStream(options, deps)
+          : await runAgentHeadless(
+              {
+                ...options,
+                prompt: "write a candidate test",
+                outputFormat: format,
+              },
+              deps,
+            );
+      expect(outcome.exitCode).toBe(1);
+      const result = parseEmitted(deps._lines).find(
+        (row) => row.type === "result",
+      );
+      expect(result).toMatchObject({ subtype: "error", is_error: true, code });
+      expect(result).not.toHaveProperty("failure");
+    },
+  );
 
   it("carries the operator window through IDE stream input into the planner", async () => {
     const cwd = mkdtempSync(path.join(tmpdir(), "cc-stream-window-"));

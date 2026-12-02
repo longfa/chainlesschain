@@ -1649,6 +1649,7 @@ class ChatViewProvider {
           ? {
               ...ui,
               ...(!evt.is_error ||
+              ui.budgetStatus ||
               resultTranscriptReferences(evt, conv.sessionId)
                 ? { finalText: evt.result }
                 : {}),
