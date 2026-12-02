@@ -21,6 +21,7 @@
     "afterFix": "The same trigger preserves the first four images and publishes the limit message through the announcer.",
     "node": "22.12.0",
     "testsPassed": 45,
+    "fullVscodeUnitTestsPassed": 360,
     "suites": [
       "host-dom-relay.test.cjs",
       "sessions-view-delivery.test.cjs",
