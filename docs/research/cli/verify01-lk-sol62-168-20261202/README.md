@@ -62,6 +62,15 @@
 - `verify-36` 的权限从 `acceptEdits` 收紧到 `manual` 时，`background-launch-profile.test.js` 验证实际原因码为 `permission-mode-changed`。两个 IDE 的后台恢复界面从同一 CLI JSON 错误读取原因码。
 - `verify-26` 和 `verify-33` 涉及受保护表单回退及附件超限。表单提示说明草稿保留范围，附件与草稿错误沿用 IDE 的无障碍状态区。
 
+### 结束事件的兼容字段
+
+- `error_max_turns` 可附带 `budget_recovery`。其中 `reason` 为 `turn_budget_exhausted`，`can_resume` 表示可以继续同一会话，`saved_files` 最多列出 16 个经过内容验证的工作区相对路径及摘要。该轮保留失败状态。
+- 普通提供方错误可附带 `failure: {stage, request_state}`。传输错误使用 `request_transport`，状态为 `not_sent` 或 `unknown`。已收到的提供方错误使用 `provider_request` 与 `response_received`。状态未知时，先核对会话和提供方用量，再决定是否重发。
+
+### npm 发布复验
+
+`v-npm-0-166-169` 的提交检查和 CLI 打包通过。工作流在上传仅增加协议文档的 Agent SDK `0.2.19` 时收到 npm `ENEEDAUTH`，CLI `0.166.169` 上传尚未启动。后续候选复用与上次正式发布逐字节相同的 Agent SDK `0.2.18` 源码，并把新增协议说明保留在上节。[发布日志](https://github.com/longfa/chainlesschain/actions/runs/46845966627/job/143340860287)
+
 ## macOS 队列与功能替代
 
 原批次 macOS 留下三份交付。CLI `verify-16` 与 JetBrains `verify-09` 完成原生生成。JetBrains 首次运行在收到预算保存提醒后继续调用模型，40 次请求后用尽轮次，已保存 1615 字节的候选快照，状态仍为生成失败。其余 12 个用例分配给 Windows 或 Linux，原生队列在两项在跑作业结束后停止。已排队的 macOS 26 补跑取消。最初的补跑曾因新增预检缺少默认值失败，修正后成功排入队列，预检失败期间模型请求为零。[首次运行队列记录](https://github.com/longfa/chainlesschain/actions/runs/46766136917/job/143094297192) · [JetBrains 首次运行记录](https://github.com/longfa/chainlesschain/actions/runs/46766136917/job/143111502092) · [macOS 26 首次预检](https://github.com/longfa/chainlesschain/actions/runs/46779882152)
