@@ -29,7 +29,29 @@
     "verify-30"
   ],
   "observation": "Five Windows JetBrains samples contained candidate files in the delivery artifact while their initial host snapshot reported unavailable. The Linux JetBrains first-run snapshot retained its candidate.",
-  "controlledReproduction": "The original verify-03 candidate was archived with its identical digest when the same snapshot reader ran on stable Windows files. The initial runner receipt lacked the failing filesystem operation.",
-  "fix": "Keep the original pre-restart snapshot; retry only unavailable files after confirmed host shutdown, with the same file and credential protections. Record the failed stage and error code. Retain the original generation and acceptance rules.",
+  "diagnosticHostedRetest": {
+    "runId": 46775540237,
+    "executionCommit": "c56146934661131b4e32d414324df68f3eb5e51b",
+    "deliveryArtifactId": 15555132387,
+    "acceptanceArtifactId": 15555223743,
+    "generationPassed": true,
+    "independentAcceptancePassed": false,
+    "physicalRequests": 7,
+    "beforeRestartFailureStage": "identity",
+    "afterHostStopFailureStage": "identity",
+    "errorCode": "ERR_ASSERTION"
+  },
+  "controlledReproduction": {
+    "platform": "win32",
+    "node": "22.12.0",
+    "libuv": "1.49.1",
+    "pathDevice": "0",
+    "handleDevice": "2010190021",
+    "trustedParentDevice": "2010190021",
+    "sameInode": true,
+    "beforeFix": "A valid regular file failed both the original snapshot and the post-stop retry.",
+    "afterFix": "The same runtime retained valid candidate bytes; all eight focused tests passed, including path, credential, size and missing-file checks."
+  },
+  "fix": "Keep the original pre-restart snapshot and use the shared trusted-parent path/handle identity check. Verify handle stability with full-precision file metadata and retain stage-specific diagnostics and the original generation and acceptance rules.",
   "targetedHostedRetest": "pending"
 }

@@ -15,7 +15,6 @@ import { inspectModelTrace } from "../scripts/verify01-volcengine-task-diagnosti
 import { assessNativeGeneration } from "../scripts/verify01-native-task-checker.mjs";
 import {
   snapshotNativeCandidates,
-  retryNativeCandidateCheckpoint,
   jetBrainsCheckpointFailureCode,
 } from "../../jetbrains-plugin/scripts/verify01-native-task-adapter.mjs";
 import {
@@ -307,55 +306,23 @@ test("pre-restart snapshot preserves candidate bytes and rejects unsafe paths, s
     root,
     ["test-capability"],
   );
+  const [saved, ...rejected] = checkpoint.files;
+  assert.equal(saved.failureCode, undefined, JSON.stringify(saved));
   assert.equal(
-    fs.readFileSync(path.join(root, checkpoint.files[0].path), "utf8"),
+    fs.readFileSync(path.join(root, saved.path), "utf8"),
     "candidate",
   );
   assert.match(checkpoint.files[0].digest, /^sha256:[a-f0-9]{64}$/u);
   assert.ok(
-    checkpoint.files
-      .slice(1)
-      .every((file) => file.failureCode === "candidate-snapshot-unavailable"),
+    rejected.every(
+      (file) => file.failureCode === "candidate-snapshot-unavailable",
+    ),
   );
-});
-
-test("JetBrains retries unavailable candidate files after shutdown and preserves the initial snapshot", (t) => {
-  const workspace = temporary(t, "cc-checkpoint-retry-");
-  const outputDir = path.join(workspace, "report");
-  const secrets = ["fixture-capability"];
-  fs.writeFileSync(path.join(workspace, "saved.js"), "initial bytes");
-  fs.writeFileSync(path.join(workspace, "protected.js"), secrets[0]);
-  const initial = snapshotNativeCandidates(
-    workspace,
-    ["saved.js", "late.js", "protected.js"],
-    outputDir,
-    secrets,
+  assert.deepEqual(
+    rejected.map((file) => file.failureStage),
+    ["resolve", "credentials", "inspect", "resolve"],
   );
-  assert.equal(initial.files[1].failureStage, "resolve");
-  assert.equal(initial.files[1].errorCode, "ENOENT");
-  fs.writeFileSync(path.join(workspace, "saved.js"), "later bytes");
-  fs.writeFileSync(path.join(workspace, "late.js"), "recovered bytes");
-  const result = retryNativeCandidateCheckpoint(initial, {
-    workspace,
-    outputDir,
-    secrets,
-  });
-  assert.deepEqual(result.files[0], initial.files[0]);
-  assert.equal(
-    fs.readFileSync(path.join(outputDir, result.files[0].path), "utf8"),
-    "initial bytes",
-  );
-  assert.equal(result.files[1].capturePhase, "after-host-stop");
-  assert.deepEqual(result.files[1].firstFailure, {
-    stage: "resolve",
-    errorCode: "ENOENT",
-  });
-  assert.equal(
-    fs.readFileSync(path.join(outputDir, result.files[1].path), "utf8"),
-    "recovered bytes",
-  );
-  assert.equal(result.files[2].failureCode, "candidate-snapshot-unavailable");
-  assert.equal(result.files[2].failureStage, "credentials");
+  assert.equal(rejected.at(-1).errorCode, "ENOENT");
 });
 
 test("physical budget checkpoint is requested once, recorded, and cannot extend the broker allowance", async (t) => {

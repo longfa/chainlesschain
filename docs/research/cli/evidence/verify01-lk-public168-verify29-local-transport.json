@@ -32,5 +32,16 @@
     "requiredConnectionHeader": "close",
     "requestsChecked": 2
   },
-  "targetedHostedRetest": "pending"
+  "targetedHostedRetest": {
+    "runId": 46772445665,
+    "executionCommit": "48b3f03dbdff0ed36c834d68991f0a4b50c94ec3",
+    "deliveryArtifactId": 15555120130,
+    "acceptanceArtifactId": 15554567194,
+    "generationPassed": true,
+    "independentAcceptancePassed": true,
+    "physicalRequests": 5,
+    "requestsWithUsage": 5,
+    "setupReceiptDigest": "sha256:5f8f2486b896ecdb05a40402eb8ab035eac368f54e68e1e68b1f10e571d237b0",
+    "checkReceiptDigest": "sha256:38632c901ed0347eab05b66db4f9b4a127b296f26f15cf56ea84a8c4bfc617bf"
+  }
 }
