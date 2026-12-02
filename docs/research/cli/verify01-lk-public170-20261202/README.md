@@ -11,3 +11,9 @@
 | JetBrains | 固定输入包含部分回复的轮次或费用耗尽事件。原映射在无持久化回复引用时把停止原因写入助手回复。费用耗尽时，状态播报仍显示 `ready`。有引用时宿主另有预算提示逻辑，但会覆盖映射层已经给出的交付诊断。 | 统一由事件映射提供预算诊断与状态。宿主分别显示助手文本和停止原因，带持久化引用的成功结果也保留交付核实提示。共享协议夹具检查用户可见文本的顺序。见 `ChatEventsTest.java` 和 `ProtocolFixturesTest.java`。 |
 
 Windows 本地通过 1,482 项 CLI 和 VS Code Vitest 用例。JetBrains Gradle 全量套件 1,047 项通过、3 项跳过。正式样本结果以公开包运行的独立验收为准。[修复候选包构建](https://github.com/longfa/chainlesschain/actions/runs/46903286306)
+
+二进制回放也复现了三项差异。已安装的 CLI `0.166.170` 仅在剩余 6 轮时提醒，修复源码在剩余 6 轮和 2 轮各提醒一次。已发布 VSIX 的转录只保留停止原因，本地打包的 `0.37.207` VSIX 也保留 `tests/saved.test.js`。Marketplace `0.4.218` 的映射把费用耗尽写进回复，本地候选 JAR 独立提供停止诊断和实际状态。VSIX 通过 18 项包检查，JetBrains 公开 ZIP 的 SHA-256 与公开读取凭据一致。
+
+## 候选包复测
+
+三端候选包构建通过。原定 Windows VS Code `verify-02`、Windows JetBrains `verify-03` 及 macOS JetBrains `verify-18` 曾在前轮遇到过轮次耗尽，用这三个样本复测候选包。候选包与其任务项目使用同一修复提交 `704219f7aab198287c6430fbd41134a6e636566a`，沿用 40 轮和 48 次请求上限。候选运行按现有工作流配置使用 32,768 token 规划窗口。PR 另将 VS Code 版本递增到 `0.37.207` 以满足版本检查。[候选包身份](../verify01-package-sets/2026-12-02-lk-public170-fix-candidate.json) · [候选项目修订](../verify01-project-revisions/2026-12-02-lk-public170-fix-candidate.json)
