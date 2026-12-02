@@ -1005,10 +1005,10 @@ function buildChatHtml({ cspSource, nonce, l10n, hostDomToken = null }) {
     saveComposer();
     const owner = tabKey();
     const draft = composerDraft(owner);
-    if (draft.images.length + draft.reads >= 4) { add("error", "Attach at most 4 images per message."); return; }
-    if (!["image/png", "image/jpeg", "image/gif", "image/webp"].includes(blob.type)) { add("error", "Use PNG, JPEG, GIF or WebP images."); return; }
+    if (draft.images.length + draft.reads >= 4) { addImageError("Attach at most 4 images per message."); return; }
+    if (!["image/png", "image/jpeg", "image/gif", "image/webp"].includes(blob.type)) { addImageError("Use PNG, JPEG, GIF or WebP images."); return; }
     const total = draft.images.reduce((n, image) => n + (image.size || image.data.length * 0.75), 0) + draft.readingBytes + blob.size;
-    if (!blob.size || blob.size > 20 * 1024 * 1024 || total > 20 * 1024 * 1024) { add("error", "Images must total at most 20 MiB per message."); return; }
+    if (!blob.size || blob.size > 20 * 1024 * 1024 || total > 20 * 1024 * 1024) { addImageError("Images must total at most 20 MiB per message."); return; }
     draft.reads += 1;
     draft.readingBytes += blob.size;
     const fr = new FileReader();
@@ -1028,12 +1028,16 @@ function buildChatHtml({ cspSource, nonce, l10n, hostDomToken = null }) {
         pendingImages = draft.images;
         renderAttach();
         renderDraftPanel();
-        if (error) add("error", "Image could not be read. Please attach it again.");
+        if (error) addImageError("Image could not be read. Please attach it again.");
       }
     };
     fr.onload = () => finish(false);
     fr.onerror = fr.onabort = () => finish(true);
     try { fr.readAsDataURL(blob); } catch { finish(true); }
+  }
+  function addImageError(message) {
+    add("error", message);
+    announceTranscript("error", message);
   }
   input.addEventListener("paste", (e) => {
     const items = (e.clipboardData && e.clipboardData.items) || [];
