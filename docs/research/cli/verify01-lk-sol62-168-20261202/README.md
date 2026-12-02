@@ -15,6 +15,18 @@
 
 30 个样本中 26 个完成原生生成，18 个严格通过。常规任务通过 13/24，首次运行通过 5/6。`verify-02` 和 `verify-03` 的候选各自通过独立检查，原生生成轮次耗尽使两项严格验收失败。[Windows 验收](https://github.com/longfa/chainlesschain/actions/runs/46777429865) · [Linux 验收](https://github.com/longfa/chainlesschain/actions/runs/46777463112)
 
+## 45 个功能样本的最终结果
+
+33 个样本在原计划平台完成执行，另外 12 个在 Windows 或 Linux 执行等价功能用例。45 个样本均有生成与独立验收记录，39 个通过生成阶段。首次严格验收 23/45，修正基线判定后用同一批产物重验，严格通过 25/45，含常规任务 19/36、首次运行 6/9。[逐项结果、运行与产物 ID](results.json)
+
+| 覆盖范围             | 样本 | 生成通过 | 首次严格通过 | 修正验收后 |
+| -------------------- | ---: | -------: | -----------: | ---------: |
+| 原计划平台           |   33 |       28 |           18 |         20 |
+| Windows CLI 替代     |    4 |        4 |            3 |          3 |
+| Linux VS Code 替代   |    5 |        5 |            1 |          1 |
+| Linux JetBrains 替代 |    3 |        2 |            1 |          1 |
+| 合计                 |   45 |       39 |           23 |         25 |
+
 ## 修复和复验
 
 | 触发样本    | 原因与修复                                                                                                                                     | 复验                                                                                                                                                                                                                            |
@@ -25,12 +37,16 @@
 | `verify-06` | Linux JetBrains 的 Gradle 准备阶段收到 Maven HTTP 429，模型请求为零。诊断脚本保留首个宿主错误，宿主成功后才检查恢复握手。                      | 同一公开包严格通过，用了 9 次请求。 [证据](../evidence/verify01-lk-public168-verify06-maven-limits.json)                                                                                                                        |
 | `verify-33` | VS Code 原有上限提示只显示在对话记录。批量添加有效图片，超限错误未送达读屏状态区。修复后通过已有的播报队列发布错误。                           | 定向回归用同一输入从失败变为通过，前四张仍全部保留。三个相关测试文件通过 45 项，VS Code 单元测试共通过 360 项。原候选断言的 DOM 角色与现有实现不同。 [证据](../evidence/verify01-lk-public168-verify33-image-announcement.json) |
 
-独立验收器在 `verify-16`、`verify-21` 和 `verify-22` 执行候选前中止。Linux 上的可信基线按平台跳过 Windows 专项用例，Vitest 输出 `skipped`，验收器原先只识别 `pending`。修复后，三份原始基线报告均通过解析器重放。候选与变异测试继续要求实际执行。托管复验仅重新读回原产物。[基线失败及重放证据](../evidence/verify01-lk-public168-vitest-baseline-skips.json)
+独立验收器在 `verify-16`、`verify-21` 和 `verify-22` 执行候选前中止。Linux 上的可信基线按平台跳过 Windows 专项用例，Vitest 输出 `skipped`，验收器原先只识别 `pending`。修复后三份原始报告均通过基线验证。候选与变异测试继续要求实际执行。托管复验从原产物重新验收，`verify-21` 和 `verify-22` 严格通过，`verify-16` 的候选未识别出指定变异。[基线失败及重放证据](../evidence/verify01-lk-public168-vitest-baseline-skips.json)
 
 其余候选失败各自保留原始判定。例如 `verify-28` 将下拉框值设成了夹具没有提供的选项，`verify-04` 的费用对照遗漏缓存写入时长，`verify-31` 声明的故障注入未接到实际调用。`verify-30` 的基准和候选均通过，变异版产生了解码异常，未满足要求的行为断言判定。Windows JetBrains 首次运行的候选把项目已明确列价的 Claude 5.5 型号当成未知型号。复验保留独立结果，原批次成绩固定在对应产物。
+
+功能替代批次的失败也保留阶段。两份 `verify-08` 候选分别从错误的投影事件读取消息，以及把有意保留的分支系统标记算进可见消息。另有分页数量假设错误（`verify-07`）、对未知表单格式的安全回退预期错误（`verify-26`）、变异仍通过（`verify-17`）及权限变更原因预期错误（`verify-36`）。`verify-18` 收到预算保存提醒后用尽 40 轮，3597 字节的候选快照与最终候选一致。其独立候选检查和变异检查通过，生成没有成功结束，严格结果为失败。[逐项记录](results.json)
 
 ## macOS 队列与功能替代
 
 原批次 macOS 留下三份交付。CLI `verify-16` 与 JetBrains `verify-09` 完成原生生成。JetBrains 首次运行在收到预算保存提醒后继续调用模型，40 次请求后用尽轮次，已保存 1615 字节的候选快照，状态仍为生成失败。其余 12 个用例分配给 Windows 或 Linux，原生队列在两项在跑作业结束后停止。已排队的 macOS 26 补跑取消。最初的补跑曾因新增预检缺少默认值失败，修正后成功排入队列，预检失败期间模型请求为零。[首次运行队列记录](https://github.com/longfa/chainlesschain/actions/runs/46766136917/job/143094297192) · [JetBrains 首次运行记录](https://github.com/longfa/chainlesschain/actions/runs/46766136917/job/143111502092) · [macOS 26 首次预检](https://github.com/longfa/chainlesschain/actions/runs/46779882152)
 
 替代用例沿用原样本 ID、公开安装包、冻结源码、模型及预算，实际宿主为 Windows CLI 4 项、Linux VS Code 5 项、Linux JetBrains 3 项。首次运行样本使用独立工作区和配置，照常经过独立 Linux Docker 验收。运行产物同时记录原计划平台和实际宿主，功能替代可以检验相同用例，macOS 安装、权限和宿主细节仍以原生证据为准。新增选择和验收约束通过 218 项预检。[Windows CLI](https://github.com/longfa/chainlesschain/actions/runs/46781422765) · [Linux VS Code](https://github.com/longfa/chainlesschain/actions/runs/46781422718) · [Linux JetBrains](https://github.com/longfa/chainlesschain/actions/runs/46781423551) · [macOS CLI 验收补读](https://github.com/longfa/chainlesschain/actions/runs/46781635157) · [macOS JetBrains 验收补读](https://github.com/longfa/chainlesschain/actions/runs/46782206602)
+
+本地 Docker 补充验收的两个尝试都在锁定依赖安装阶段遇到 `spawnSync docker ETIMEDOUT`，候选尚未执行。最终成绩依据托管验收产物。
