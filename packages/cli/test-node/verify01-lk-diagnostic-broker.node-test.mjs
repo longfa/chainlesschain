@@ -188,7 +188,7 @@ test("LK checks separately reported reasoning against the total and output limit
   }
 });
 
-test("LK records provider usage while retaining unknown billing and estimate", async (t) => {
+test("LK isolates local connections and records provider usage with unknown billing", async (t) => {
   const root = mkdtempSync(join(tmpdir(), "cc-lk-native-broker-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const outputDir = join(root, "receipts");
@@ -221,21 +221,25 @@ test("LK records provider usage while retaining unknown billing and estimate", a
   let summary;
   try {
     broker.beginTask("verify-01");
-    const response = await fetch(broker.baseUrl + "/chat/completions", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: "Bearer " + broker.childKey,
-      },
-      body: JSON.stringify(request),
-    });
-    assert.equal(response.status, 200);
-    await response.text();
+    for (let index = 0; index < 2; index += 1) {
+      const response = await fetch(broker.baseUrl + "/chat/completions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + broker.childKey,
+        },
+        body: JSON.stringify(request),
+      });
+      await response.text();
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get("connection"), "close");
+    }
     assert.equal(broker.taskStatus("verify-01").passed, true);
   } finally {
     summary = await broker.close();
   }
-  assert.equal(summary.usageCompleteRequests, 1);
+  assert.equal(summary.physicalRequestsStarted, 2);
+  assert.equal(summary.usageCompleteRequests, 2);
   assert.equal(summary.actualBilledCostUsd, null);
   assert.equal(summary.tokenOnlyEstimateUsd, null);
   assert.equal(summary.knownTokenOnlyEstimateUsd, null);

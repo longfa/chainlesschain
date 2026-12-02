@@ -9,6 +9,7 @@ import {
   nativeCliSelfCheck,
   inspectionStream,
   inspectNativeChangeReview,
+  usesNativeDeliveryRecovery,
 } from "../scripts/verify01-native-task-campaign.mjs";
 import { inspectModelTrace } from "../scripts/verify01-volcengine-task-diagnostic.mjs";
 import { assessNativeGeneration } from "../scripts/verify01-native-task-checker.mjs";
@@ -82,6 +83,41 @@ test("independent checker rejects absent recovery handshake or more than one CLI
       native,
       stream([configured, { ...continuation, attempt: 2 }, result]),
       "cli",
+    ).passed,
+    false,
+  );
+  const legacy = { nativeDeliveryRecovery: native.recoveryPolicy };
+  const selected = { ...legacy, nativeDeliveryRecoveryVscode: true };
+  assert.equal(usesNativeDeliveryRecovery(legacy, "vscode"), false);
+  assert.equal(usesNativeDeliveryRecovery(selected, "vscode"), true);
+  assert.equal(usesNativeDeliveryRecovery(legacy, "cli"), true);
+  assert.equal(usesNativeDeliveryRecovery(legacy, "jetbrains"), true);
+  assert.equal(
+    assessNativeGeneration(native, stream([result]), "vscode").passed,
+    true,
+  );
+  const options = {
+    requireRecovery: usesNativeDeliveryRecovery(selected, "vscode"),
+  };
+  assert.equal(
+    assessNativeGeneration(native, stream([result]), "vscode", options).passed,
+    false,
+  );
+  assert.equal(
+    assessNativeGeneration(
+      native,
+      stream([configured, result]),
+      "vscode",
+      options,
+    ).passed,
+    true,
+  );
+  assert.equal(
+    assessNativeGeneration(
+      native,
+      stream([configured, continuation, result]),
+      "vscode",
+      options,
     ).passed,
     false,
   );
@@ -270,16 +306,23 @@ test("pre-restart snapshot preserves candidate bytes and rejects unsafe paths, s
     root,
     ["test-capability"],
   );
+  const [saved, ...rejected] = checkpoint.files;
+  assert.equal(saved.failureCode, undefined, JSON.stringify(saved));
   assert.equal(
-    fs.readFileSync(path.join(root, checkpoint.files[0].path), "utf8"),
+    fs.readFileSync(path.join(root, saved.path), "utf8"),
     "candidate",
   );
   assert.match(checkpoint.files[0].digest, /^sha256:[a-f0-9]{64}$/u);
   assert.ok(
-    checkpoint.files
-      .slice(1)
-      .every((file) => file.failureCode === "candidate-snapshot-unavailable"),
+    rejected.every(
+      (file) => file.failureCode === "candidate-snapshot-unavailable",
+    ),
   );
+  assert.deepEqual(
+    rejected.map((file) => file.failureStage),
+    ["resolve", "credentials", "inspect", "resolve"],
+  );
+  assert.equal(rejected.at(-1).errorCode, "ENOENT");
 });
 
 test("physical budget checkpoint is requested once, recorded, and cannot extend the broker allowance", async (t) => {

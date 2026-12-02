@@ -8,7 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { npmEntrypoint } from "./verify01-public-cli-matrix-diagnostic.mjs";
 import { runCaptured } from "./verify01-first-run-cli-diagnostic.mjs";
@@ -86,6 +86,13 @@ export function loadNativePackageSet(versionsFile) {
   const bytes = fs.readFileSync(versionsFile);
   const manifest = JSON.parse(bytes.toString("utf8"));
   assert.equal(manifest.schema, "chainlesschain.native-package-set/v1");
+  if (manifest.nativeDeliveryRecoveryVscode !== undefined) {
+    assert.equal(manifest.nativeDeliveryRecoveryVscode, true);
+    assert.equal(
+      manifest.nativeDeliveryRecovery,
+      NATIVE_DELIVERY_RECOVERY_POLICY,
+    );
+  }
   assert.ok(manifest.versions && typeof manifest.versions === "object");
   assert.deepEqual(
     Object.keys(manifest.versions).sort(),
@@ -108,6 +115,14 @@ export function loadNativePackageSet(versionsFile) {
     packageSetDigest: hash(bytes),
     bytes,
   };
+}
+
+export function usesNativeDeliveryRecovery(manifest, entry) {
+  return (
+    manifest?.nativeDeliveryRecovery === NATIVE_DELIVERY_RECOVERY_POLICY &&
+    (["cli", "jetbrains"].includes(entry) ||
+      (entry === "vscode" && manifest.nativeDeliveryRecoveryVscode === true))
+  );
 }
 
 /** Keep the released CLI's diagnostic planning window equal to the prior cohort. */
@@ -226,6 +241,20 @@ export function parseNativeSampleIds(value) {
   return ids;
 }
 
+export function nativeSamplePlatform(
+  platform,
+  { substituteMacos = false, sampleIds, provider } = {},
+) {
+  if (!substituteMacos) return platform;
+  assert.ok(
+    provider === "lk" &&
+      ["linux", "win32"].includes(platform) &&
+      sampleIds?.length,
+    "macOS substitution requires explicit LK samples on Windows or Linux",
+  );
+  return "darwin";
+}
+
 export function selectNativeSamples(plan, platform, entry, sampleIds) {
   assert.ok(["linux", "win32", "darwin"].includes(platform));
   assert.ok(["cli", "vscode", "jetbrains"].includes(entry));
@@ -262,9 +291,17 @@ export function nativeTaskPrompt(
   task,
   spec,
   sample,
-  { repairedSource = false, modelTurns = 20, followupGuidance = "" } = {},
+  {
+    repairedSource = false,
+    modelTurns = 20,
+    followupGuidance = "",
+    substitutePlatform,
+  } = {},
 ) {
-  return `${task.prompt}\n\nThis is an unseeded native ${sample.stratum} execution, sample ${sample.id}, kind ${sample.kind}. ${followupGuidance ? "No previous candidate is supplied. This follow-up includes an explicit source/fixture guidance policy." : "No previous candidate or repair feedback is supplied."} First-run and ordinary samples use independent profiles and workspaces.
+  const execution = substitutePlatform
+    ? `functional substitute on ${substitutePlatform} for ${sample.stratum}`
+    : `native ${sample.stratum} execution`;
+  return `${task.prompt}\n\nThis is an unseeded ${execution}, sample ${sample.id}, kind ${sample.kind}. ${followupGuidance ? "No previous candidate is supplied. This follow-up includes an explicit source/fixture guidance policy." : "No previous candidate or repair feedback is supplied."} First-run and ordinary samples use independent profiles and workspaces.
 Read the frozen source and relevant existing tests before writing. Verify actual exported APIs, argument names, return fields and fixture construction. Read bounded slices and avoid repeated unchanged reads.
 Frozen source files: ${task.sourcePaths.join(", ")}
 Related existing tests: ${spec.baselineTests.join(", ")}
@@ -686,6 +723,7 @@ export async function runNativeCampaign(options) {
     sourceSha,
     confirmLive,
     sampleIds,
+    substituteMacos = false,
     versionsFile,
     projectRevisionFile,
     fetchDiagnostics = false,
@@ -709,6 +747,7 @@ export async function runNativeCampaign(options) {
     ? JSON.parse(packageSetBytes.toString("utf8"))
     : null;
   const budgets = nativeExecutionBudgets(packageManifest, provider);
+  const recoveryEnabled = usesNativeDeliveryRecovery(packageManifest, entry);
   providerProfile = nativeProviderProfile(provider, { budgets });
   const runtimeProvider =
     providerProfile.runtimeProvider ?? providerProfile.provider;
@@ -895,7 +934,17 @@ export async function runNativeCampaign(options) {
   const revisionMetadata = revisionBinding
     ? { projectRevision: revisionBinding }
     : {};
-  const samples = selectNativeSamples(plan, process.platform, entry, sampleIds);
+  const samplePlatform = nativeSamplePlatform(process.platform, {
+    substituteMacos,
+    sampleIds,
+    provider,
+  });
+  if (substituteMacos)
+    assert.ok(
+      packageManifest?.expectedPublicArtifacts && !candidatePackages,
+      "macOS substitution requires a pinned public package set",
+    );
+  const samples = selectNativeSamples(plan, samplePlatform, entry, sampleIds);
   const scratch = fs.realpathSync.native(
     fs.mkdtempSync(
       path.join(
@@ -954,6 +1003,7 @@ export async function runNativeCampaign(options) {
     samples: [],
     selectionScope:
       sampleIds === undefined ? "full-native-group" : "operator-subset",
+    ...(substituteMacos ? { plannedPlatform: samplePlatform } : {}),
     selectedSampleIds: samples.map((sample) => sample.id),
     generationPassed: false,
     acceptancePending: true,
@@ -1306,9 +1356,8 @@ export async function runNativeCampaign(options) {
           NATIVE_DELIVERY_RECOVERY_POLICY,
         );
         row.recoveryPolicy = packageManifest.nativeDeliveryRecovery;
-        if (["cli", "jetbrains"].includes(entry)) {
-          // The published 167 runtime predates this policy. Fail before any paid
-          // request if an operator pairs the new plan with an old CLI package.
+        if (recoveryEnabled) {
+          // Check the selected runtime before admitting model requests.
           const runtimePolicyFile = path.resolve(
             cliPath,
             "../../src/lib/native-delivery-recovery.js",
@@ -1317,6 +1366,13 @@ export async function runNativeCampaign(options) {
             fs.existsSync(runtimePolicyFile),
             "selected CLI lacks native delivery recovery; use a verified updated CLI package",
           );
+          if (entry === "vscode") {
+            const runtime = await import(pathToFileURL(runtimePolicyFile).href);
+            assert.ok(
+              runtime.NATIVE_DELIVERY_RECOVERY_ENTRIES?.includes(entry),
+              "selected CLI lacks the VS Code budget checkpoint",
+            );
+          }
           environment.CC_VERIFY01_RECOVERY_POLICY = row.recoveryPolicy;
           environment.CC_VERIFY01_RECOVERY_ENTRY = entry;
         }
@@ -1330,8 +1386,7 @@ export async function runNativeCampaign(options) {
         requestTimeoutMs: 180000,
         maximumResponseBytes: 16 * 1024 * 1024,
         allowTextOnlyRequests: true,
-        budgetCheckpoint:
-          row.recoveryPolicy && ["cli", "jetbrains"].includes(entry),
+        budgetCheckpoint: recoveryEnabled,
       });
       capability = broker.childKey;
       secrets.push(capability);
@@ -1419,6 +1474,7 @@ export async function runNativeCampaign(options) {
         {
           repairedSource: revisionBinding !== null,
           modelTurns: budgets.modelTurns,
+          substitutePlatform: substituteMacos ? process.platform : undefined,
           followupGuidance: lkFollowupGuidance(
             packageManifest,
             provider,
@@ -1527,7 +1583,7 @@ export async function runNativeCampaign(options) {
         process.platform === "win32"
           ? "windows-case-insensitive; raw stream retained"
           : "native-case-sensitive";
-      if (row.recoveryPolicy && ["cli", "jetbrains"].includes(entry))
+      if (recoveryEnabled && result.ok)
         assert.ok(
           row.model.recovery.some(
             (event) =>
@@ -1664,6 +1720,7 @@ if (
       "source-sha": { type: "string" },
       "confirm-live": { type: "boolean" },
       samples: { type: "string" },
+      "substitute-macos": { type: "boolean", default: false },
       "versions-file": { type: "string" },
       "project-revision-file": { type: "string" },
       "fetch-diagnostics": { type: "boolean", default: false },
@@ -1677,6 +1734,7 @@ if (
     sourceSha: values["source-sha"],
     confirmLive: values["confirm-live"],
     sampleIds: parseNativeSampleIds(values.samples),
+    substituteMacos: values["substitute-macos"],
     versionsFile: values["versions-file"],
     projectRevisionFile: values["project-revision-file"],
     fetchDiagnostics: values["fetch-diagnostics"],

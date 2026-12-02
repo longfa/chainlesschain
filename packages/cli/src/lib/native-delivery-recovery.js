@@ -4,6 +4,11 @@ import {
 } from "./workspace-delivery-receipt.js";
 
 export const NATIVE_DELIVERY_RECOVERY_POLICY = "native-delivery-recovery-v1";
+export const NATIVE_DELIVERY_RECOVERY_ENTRIES = Object.freeze([
+  "cli",
+  "jetbrains",
+  "vscode",
+]);
 
 /** Record sizes at the provider boundary, without retaining text or arguments. */
 export function summarizeNativeModelResponse(message, round, finishReason) {
@@ -36,7 +41,7 @@ export async function createNativeDeliveryRecovery(options, env = process.env) {
   const entry = env.CC_VERIFY01_RECOVERY_ENTRY;
   if (
     env.CC_VERIFY01_RECOVERY_POLICY !== NATIVE_DELIVERY_RECOVERY_POLICY ||
-    !["cli", "jetbrains"].includes(entry) ||
+    !NATIVE_DELIVERY_RECOVERY_ENTRIES.includes(entry) ||
     options.hermeticExecution !== true ||
     options.exactToolNames !== true ||
     !options.fileMutationScope?.allowedPaths?.length

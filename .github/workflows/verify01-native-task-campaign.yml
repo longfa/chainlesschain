@@ -31,6 +31,17 @@ on:
         required: true
         default: all
         options: [all, windows, linux, macos]
+      macos_runner:
+        description: "Alternate macOS image for an explicit LK sample retry after runner allocation fails"
+        type: choice
+        required: false
+        default: macos-15
+        options: [macos-15, macos-26]
+      substitute_macos:
+        description: "Run explicit planned macOS samples on the selected Windows or Linux host as functional substitutes"
+        type: boolean
+        required: false
+        default: false
       entries:
         description: "Run all entries or repeat a corrected native adapter"
         type: choice
@@ -73,6 +84,11 @@ on:
         description: "Exact delivery execution commit, required together with the existing run ID"
         type: string
         default: ""
+      accept_existing_full_delivery:
+        description: "Use the full campaign artifact name when accepting explicit samples from an existing run"
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -152,9 +168,12 @@ jobs:
         shell: bash
         env:
           HOST_SELECTION: ${{ inputs.hosts || 'all' }}
+          MACOS_RUNNER: ${{ inputs.macos_runner || 'macos-15' }}
+          SUBSTITUTE_MACOS: ${{ inputs.substitute_macos && 'true' || 'false' }}
           ENTRY_SELECTION: ${{ inputs.entries || 'all' }}
           DELIVERY_RUN: ${{ inputs.accept_existing_run }}
           DELIVERY_COMMIT: ${{ inputs.accept_existing_commit }}
+          EXISTING_FULL_DELIVERY: ${{ inputs.accept_existing_full_delivery && 'true' || 'false' }}
           SAMPLE_SELECTION: ${{ inputs.sample_ids }}
           PACKAGE_SET_SELECTION: ${{ inputs.package_set || 'latest' }}
           FETCH_DIAGNOSTICS: ${{ inputs.fetch_diagnostics && 'true' || 'false' }}
@@ -168,7 +187,7 @@ jobs:
         run: |
           node --input-type=module <<'NODE'
             import fs from "node:fs";
-            import {parseNativeSampleIds, selectNativeSamples, validateNativeProjectSelection} from "./packages/cli/scripts/verify01-native-task-campaign.mjs";
+            import {nativeSamplePlatform, parseNativeSampleIds, selectNativeSamples, validateNativeProjectSelection} from "./packages/cli/scripts/verify01-native-task-campaign.mjs";
             import {loadNativeProjectRevision} from "./packages/cli/scripts/verify01-project-revision.mjs";
             import {DIAGNOSTIC} from "./packages/cli/scripts/verify01-volcengine-task-diagnostic.mjs";
             import {validateNativePackageSetFile, assertUnfinishedNativeSamples} from "./packages/cli/scripts/verify01-native-retest-plan.mjs";
@@ -255,13 +274,18 @@ jobs:
               if (!run && !process.env.OPENAI_API_KEY?.trim()) throw new Error("Dedicated repository OPENAI_API_KEY is required; the Volcengine credential must not be reused");
               if (!run && Number(process.env.GITHUB_RUN_ATTEMPT || "1") !== 1) throw new Error("Reconcile the previous live attempt before a new OpenAI dispatch");
             }
-            const hosts = {windows: ["win32", "windows-latest"], linux: ["linux", "ubuntu-24.04"], macos: ["darwin", "macos-15"]};
             const selected = process.env.HOST_SELECTION;
+            const ids = parseNativeSampleIds(process.env.SAMPLE_SELECTION);
+            if (process.env.EXISTING_FULL_DELIVERY === "true" && (!run || !ids)) throw new Error("Reading selected full campaign artifacts requires an existing run and explicit sample IDs");
+            const macosRunner = process.env.MACOS_RUNNER || "macos-15";
+            const substituteMacos = process.env.SUBSTITUTE_MACOS === "true";
+            if (substituteMacos && (!["windows", "linux"].includes(selected) || packageSet !== "latest")) throw new Error("macOS substitution requires one Windows or Linux host and public packages");
+            if (macosRunner !== "macos-15" && (macosRunner !== "macos-26" || selected !== "macos" || provider !== "lk" || !ids || run)) throw new Error("Alternate macOS image requires explicit LK macOS generation samples");
+            const hosts = {windows: ["win32", "windows-latest"], linux: ["linux", "ubuntu-24.04"], macos: ["darwin", macosRunner]};
             if (selected !== "all" && !Object.hasOwn(hosts, selected)) throw new Error("unknown host");
             const entries = ["cli", "vscode", "jetbrains"].filter(entry => process.env.ENTRY_SELECTION === "all" || process.env.ENTRY_SELECTION === entry);
             if (!entries.length) throw new Error("unknown entry");
             let rows = Object.entries(hosts).filter(([name]) => selected === "all" || name === selected).flatMap(([, [platform, os]]) => entries.map(entry => ({group: `${platform}-${entry}`, os, entry})));
-            const ids = parseNativeSampleIds(process.env.SAMPLE_SELECTION);
             if (provider === "lk") assertNativePrereleaseProject(candidate, {...project, provider, sampleIds: ids});
             const sampleKey = ids ? [...ids].sort().join("-") : "all";
             if (sampleKey.length > 160 || !/^[a-z0-9-]+$/.test(sampleKey)) throw new Error("sample concurrency key exceeds canonical bounds");
@@ -272,8 +296,10 @@ jobs:
             if (ids) {
               if (rows.length !== 1) throw new Error("explicit sample IDs require exactly one host and one entry");
               const plan = JSON.parse(fs.readFileSync("docs/research/cli/verify01-plan-2026-10-13-volcengine/plan.json", "utf8"));
-              selectNativeSamples(plan, rows[0].group.split("-")[0], rows[0].entry, ids);
+              const platform = nativeSamplePlatform(rows[0].group.split("-")[0], {substituteMacos, sampleIds: ids, provider});
+              selectNativeSamples(plan, platform, rows[0].entry, ids);
             }
+            if (substituteMacos && !ids) throw new Error("macOS substitution requires explicit sample IDs");
             if (!run && provider === "volcengine" && !freshVolcengineRound) {
               assertUnfinishedNativeSamples(ids, {versionsFile: process.env.NATIVE_PACKAGE_SET_FILE || undefined});
             }
@@ -283,9 +309,9 @@ jobs:
               const {nativeExecutionBudgets} = await import("./packages/cli/scripts/verify01-native-execution-budgets.mjs");
               nativeExecutionBudgets(JSON.parse(packageBinding.bytes.toString("utf8")), provider);
             }
-            rows = nativeProviderCells(rows, taskPlan, ids, provider, {isolateJetbrains: freshVolcengineRound, isolateAllSamples: Boolean(budgetRetry) || lkFollowup, sampleIdsByGroup: budgetRetry?.sampleIdsByGroup});
+            rows = nativeProviderCells(rows, taskPlan, ids, provider, {isolateJetbrains: freshVolcengineRound, isolateAllSamples: Boolean(budgetRetry) || lkFollowup, sampleIdsByGroup: budgetRetry?.sampleIdsByGroup, substituteMacos});
             fs.appendFileSync(process.env.GITHUB_OUTPUT, `matrix=${JSON.stringify({include: rows})}\ngroups=${JSON.stringify([...new Set(rows.map(row => row.group))])}\n`);
-            fs.appendFileSync(process.env.GITHUB_OUTPUT, `acceptance_matrix=${JSON.stringify({include: rows.map(({group, cell_id, sample_ids}) => ({group, cell_id, sample_ids}))})}\n`);
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `acceptance_matrix=${JSON.stringify({include: rows.map(({group, cell_id, sample_ids, substitute_platform}) => ({group, cell_id, sample_ids, substitute_platform}))})}\n`);
             fs.appendFileSync(process.env.GITHUB_OUTPUT, `sample_key=${sampleKey}\n`);
           NODE
 
@@ -388,6 +414,7 @@ jobs:
           NATIVE_ENTRY: ${{ matrix.entry }}
           EXECUTION_SOURCE_SHA: ${{ github.sha }}
           NATIVE_SAMPLES: ${{ matrix.sample_ids || inputs.sample_ids }}
+          SUBSTITUTE_MACOS: ${{ inputs.substitute_macos && 'true' || 'false' }}
           FETCH_DIAGNOSTICS: ${{ inputs.fetch_diagnostics && 'true' || 'false' }}
           REVIEW_CHANGES: ${{ inputs.review_changes && 'true' || 'false' }}
           NATIVE_PROJECT_REVISION_FILE: ${{ inputs.project_revision_file || '' }}
@@ -412,6 +439,9 @@ jobs:
           fi
           if [[ -n "$NATIVE_SAMPLES" ]]; then
             selection=(--samples "$NATIVE_SAMPLES")
+          fi
+          if [[ "$SUBSTITUTE_MACOS" == "true" ]]; then
+            selection+=(--substitute-macos)
           fi
           if [[ "$RUNNER_OS" == "Linux" && "$NATIVE_ENTRY" != "cli" ]]; then
             display=(xvfb-run --auto-servernum '--server-args=-screen 0 1920x1080x24')
@@ -535,7 +565,7 @@ jobs:
           --legacy-peer-deps --no-audit --no-fund
       - uses: actions/download-artifact@v7
         with:
-          name: verify01-native-${{ inputs.sample_ids != '' && 'subset-delivery' || 'delivery' }}-${{ matrix.cell_id || matrix.group }}-${{ inputs.accept_existing_commit || github.sha }}
+          name: verify01-native-${{ inputs.sample_ids != '' && !inputs.accept_existing_full_delivery && 'subset-delivery' || 'delivery' }}-${{ matrix.cell_id || matrix.group }}-${{ inputs.accept_existing_commit || github.sha }}
           path: ${{ runner.temp }}/native-delivery
           github-token: ${{ secrets.GITHUB_TOKEN }}
           run-id: ${{ inputs.accept_existing_run || github.run_id }}
@@ -574,6 +604,7 @@ jobs:
           EXECUTION_SOURCE_SHA: ${{ inputs.accept_existing_commit || github.sha }}
           CHECKER_SOURCE_SHA: ${{ github.sha }}
           NATIVE_SAMPLES: ${{ matrix.sample_ids || inputs.sample_ids }}
+          SUBSTITUTE_PLATFORM: ${{ matrix.substitute_platform || '' }}
           NATIVE_PROJECT_REVISION_FILE: ${{ inputs.project_revision_file || '' }}
         shell: bash
         run: |
@@ -588,6 +619,9 @@ jobs:
           fi
           if [[ -n "$NATIVE_SAMPLES" ]]; then
             selection=(--samples "$NATIVE_SAMPLES")
+          fi
+          if [[ -n "$SUBSTITUTE_PLATFORM" ]]; then
+            selection+=(--substitute-macos-on "$SUBSTITUTE_PLATFORM")
           fi
           node packages/cli/scripts/verify01-native-task-checker.mjs \
             --input-dir "$RUNNER_TEMP/native-delivery" \

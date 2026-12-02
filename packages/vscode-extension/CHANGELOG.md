@@ -1,5 +1,9 @@
 # Changelog — ChainlessChain IDE Bridge (VS Code)
 
+## [0.37.205] - Candidate
+
+- Announce local image attachment errors through the conversation's screen-reader status region.
+
 ## [0.37.204] - CLI 0.166.168 pairing (2026-11-30)
 
 - Recommend CLI `0.166.168` for pricing and task diagnostic fixes.
