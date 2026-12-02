@@ -4,13 +4,28 @@ ChainlessChain agent workspace for VS Code-compatible editors with streaming cha
 
 ## Release pairing
 
-Version **0.37.204** recommends CLI **0.166.168**. Publication requires tests and verified upstream CLI availability; confirm the public channel readback before installing. New chats automatically approve routine tool use. Use `/normal` to require regular approval prompts.
+Version **0.37.205** recommends CLI **0.166.168**. New chats automatically approve routine tool use. Use `/normal` to require regular approval prompts.
 
 ## Installation pairing
 
-The paired install command is `npm i -g chainlesschain@0.166.168 --registry https://registry.npmjs.org` once that release is public. Target tag: `ide-vscode-v0.37.204`. Current public pairing remains recorded below until independent channel readback confirms the new version.
+Install the paired CLI with `npm i -g chainlesschain@0.166.168 --registry https://registry.npmjs.org`. The target tag for the source candidate is `ide-vscode-v0.37.205`.
 
 ## Current release
+
+<!-- release168-status -->
+
+Open VSX version **0.37.204** pairs with public CLI `0.166.168`.
+Tag `ide-vscode-v0.37.204` identifies this pairing.
+
+| Component                 | Current public status                                       |
+| ------------------------- | ----------------------------------------------------------- |
+| VS Code extension         | **0.37.204**; verified public Open VSX release              |
+| Recommended CLI           | **`chainlesschain@0.166.168`**; verified public npm package |
+| Base bridge compatibility | `cc >= 0.162.190`; newer features require the paired CLI    |
+
+Using `@0.166.168` selects this pairing. Restart the host after installing the CLI and run `cc --version` and `cc doctor`. [Open VSX publication](https://github.com/longfa/chainlesschain/actions/runs/46706745552) · [Download the verified VSIX](https://open-vsx.org/api/chainlesschain/chainlesschain-ide/0.37.204/file/chainlesschain.chainlesschain-ide-0.37.204.vsix)
+
+### Previous verified release (0.37.203)
 
 <!-- release167-status -->
 
