@@ -8,7 +8,7 @@ Version **0.37.206** recommends CLI **0.166.170** for budget recovery and reques
 
 ## Installation pairing
 
-Install the paired CLI with `npm i -g chainlesschain@0.166.170 --registry https://registry.npmjs.org`. The target tag for the source candidate is `ide-vscode-v0.37.206`.
+Once CLI 0.166.170 is published, install it with `npm i -g chainlesschain@0.166.170 --registry https://registry.npmjs.org`. The target tag for the source candidate is `ide-vscode-v0.37.206`.
 
 ## Current release
 
@@ -23,7 +23,7 @@ Tag `ide-vscode-v0.37.204` identifies this pairing.
 | Recommended CLI           | **`chainlesschain@0.166.168`**; verified public npm package |
 | Base bridge compatibility | `cc >= 0.162.190`; newer features require the paired CLI    |
 
-Using `@0.166.168` selects this pairing. Restart the host after installing the CLI and run `cc --version` and `cc doctor`. [Open VSX publication](https://github.com/longfa/chainlesschain/actions/runs/46706745552) · [Download the verified VSIX](https://open-vsx.org/api/chainlesschain/chainlesschain-ide/0.37.204/file/chainlesschain.chainlesschain-ide-0.37.204.vsix)
+Install the public CLI with `npm i -g chainlesschain@0.166.168 --registry https://registry.npmjs.org`. Using `@0.166.168` selects this pairing. Restart the host and run `cc --version` and `cc doctor`. [Open VSX publication](https://github.com/longfa/chainlesschain/actions/runs/46706745552) · [Download the verified VSIX](https://open-vsx.org/api/chainlesschain/chainlesschain-ide/0.37.204/file/chainlesschain.chainlesschain-ide-0.37.204.vsix)
 
 ### Previous verified release (0.37.203)
 
