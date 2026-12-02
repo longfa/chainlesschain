@@ -356,22 +356,18 @@ public final class ChatEvents {
                 m.put("usage", null);
                 return m;
             }
-            // Budget stops (error_max_turns / error_max_budget) carry the FULL
-            // final text in evt.result — repainting it as the error would
-            // duplicate everything that already streamed, in red. Show the stop
-            // reason instead (the dedicated budget events carry the figures).
             String subtype = str(evt, "subtype", "");
             if ("error_max_turns".equals(subtype) || "error_max_budget".equals(subtype)) {
-                String reason = "error_max_turns".equals(subtype)
-                        ? "⏹ stopped: turn budget exhausted"
-                        : "⏹ stopped: cost budget exhausted";
+                boolean turnBudget = "error_max_turns".equals(subtype);
+                String budgetStatus = turnBudget ? "turn budget exhausted" : "cost budget exhausted";
                 String result = evt.get("result") == null
                         ? "" : String.valueOf(evt.get("result"));
                 m.put("isError", true);
-                m.put("text", sawDelta ? reason
-                        : result.isEmpty() ? reason : result + "\n" + reason);
+                m.put("text", sawDelta || result.isEmpty() ? null : result);
+                m.put("terminalDiagnostic", "⏹ stopped: " + budgetStatus);
+                m.put("budgetStatus", budgetStatus);
                 m.put("usage", evt.get("usage"));
-                if ("error_max_turns".equals(subtype)
+                if (turnBudget
                         && evt.get("budget_recovery") instanceof Map<?, ?> recovery
                         && "turn_budget_exhausted".equals(recovery.get("reason"))) {
                     List<String> paths = new ArrayList<>();

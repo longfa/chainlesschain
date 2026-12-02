@@ -37,16 +37,25 @@ export function summarizeNativeModelResponse(message, round, finishReason) {
 }
 
 export function createDeliveryCheckpoint(cwd, before, signal) {
-  let requested = false;
+  let earlyRequested = false;
+  let finalChecked = false;
   return async (remaining, consecutiveReadOnlyRounds) => {
-    if (requested || remaining > 6) return null;
-    if (remaining > 2 && consecutiveReadOnlyRounds < 3) return null;
+    const finalWindow = remaining <= 2;
+    if (finalChecked || remaining > 6) return null;
+    if (!finalWindow && (earlyRequested || consecutiveReadOnlyRounds < 3)) {
+      return null;
+    }
     const receipt = await verifyDelivery(cwd, before, { signal }).catch(
       () => null,
     );
     const changed = receipt?.status === "verified";
-    if (remaining > 2 && (!receipt || changed)) return null;
-    requested = true;
+    if (finalWindow) {
+      finalChecked = true;
+      if (earlyRequested && changed) return null;
+    } else {
+      if (!receipt || changed) return null;
+      earlyRequested = true;
+    }
     return {
       kind: "budget-checkpoint-requested",
       remainingModelTurns: remaining,

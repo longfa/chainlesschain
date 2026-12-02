@@ -135,6 +135,40 @@ it.each([false, true])(
   },
 );
 
+it.each([false, true])(
+  "checks again at the final reminder window (saved after the early checkpoint=%s)",
+  async (saved) => {
+    const reads = Array.from({ length: 7 }, (_, index) => ({
+      role: "assistant",
+      content: "",
+      tool_calls: [
+        {
+          id: `explore-${index}`,
+          type: "function",
+          function: {
+            name: "read_file",
+            arguments: JSON.stringify({ path: `notes-${index}.md` }),
+          },
+        },
+      ],
+    }));
+    replies = [...reads];
+    replies.splice(saved ? 3 : 7, 0, write());
+    replies.push({ role: "assistant", content: "Saved the candidate." });
+    const { events } = await drive(9);
+    const reminders = events.filter(
+      (event) => event.kind === "budget-checkpoint-requested",
+    );
+    expect(reminders.map((event) => event.remainingModelTurns)).toEqual(
+      saved ? [6] : [6, 2],
+    );
+    expect(requests).toHaveLength(9);
+    expect(fs.readFileSync(path.join(workspace, "test.js"), "utf8")).toContain(
+      "independent candidate",
+    );
+  },
+);
+
 it("reports an ordinary built-in write at the budget boundary without declaring delivery complete", async () => {
   vi.stubEnv("CC_VERIFY01_RECOVERY_POLICY", "");
   replies = [write()];

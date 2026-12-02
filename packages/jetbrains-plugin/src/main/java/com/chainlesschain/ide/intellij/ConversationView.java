@@ -2497,8 +2497,8 @@ final class ConversationView {
             transcript.collapseCompletedReasoning();
             transcript.announce("Assistant response", transcript.lastAssistantText(),
                     "turn-end:" + transcript.currentTurnNumber());
-            transcript.announce("Status", ui.containsKey("savedDeliverables") ? "turn budget exhausted" : "ready",
-                    "status:ready:" + transcript.currentTurnNumber());
+            String status = (String) ui.getOrDefault("budgetStatus", "ready");
+            transcript.announce("Status", status, "status:" + status + ":" + transcript.currentTurnNumber());
             append("\n");
             if (ui.get("terminalDiagnostic") instanceof String diagnostic) append(diagnostic + "\n");
             if (ui.get("failureNotice") instanceof String notice) {
@@ -2512,8 +2512,7 @@ final class ConversationView {
             interruptRequested = null; // turn is over — next Stop starts fresh
             Map<String, Object> usage = asMapOrNull(ui.get("usage"));
             if (usage != null) {
-                String detail = ChatEvents.readyLine(usage);
-                if (ui.containsKey("savedDeliverables")) detail = detail.replaceFirst("^ready", "turn budget exhausted");
+                String detail = ChatEvents.readyLine(usage).replaceFirst("^ready", status);
                 contextLabel.setText(" " + detail);
                 contextLabel.setForeground(com.intellij.ui.JBColor.GRAY);
             }

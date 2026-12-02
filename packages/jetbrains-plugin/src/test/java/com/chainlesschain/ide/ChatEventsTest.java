@@ -377,7 +377,9 @@ class ChatEventsTest {
         Map<String, Object> ui = ChatEvents.mapAgentEvent(result, st);
         assertEquals("turn_end", ui.get("kind"));
         assertEquals(Boolean.TRUE, ui.get("isError"));
-        assertEquals("⏹ stopped: turn budget exhausted", ui.get("text"));
+        assertNull(ui.get("text"));
+        assertEquals("⏹ stopped: turn budget exhausted", ui.get("terminalDiagnostic"));
+        assertEquals("turn budget exhausted", ui.get("budgetStatus"));
     }
 
     @Test
@@ -396,7 +398,7 @@ class ChatEventsTest {
     }
 
     @Test
-    void budgetResultWithoutStreamedTextKeepsTheResultPlusReason() {
+    void budgetResultWithoutStreamedTextKeepsTheResponseAndDiagnostic() {
         ChatEvents.TurnState st = new ChatEvents.TurnState();
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("type", "result");
@@ -404,15 +406,18 @@ class ChatEventsTest {
         result.put("is_error", true);
         result.put("result", "partial answer");
         Map<String, Object> ui = ChatEvents.mapAgentEvent(result, st);
-        assertEquals("partial answer\n⏹ stopped: cost budget exhausted", ui.get("text"));
+        assertEquals("partial answer", ui.get("text"));
+        assertEquals("⏹ stopped: cost budget exhausted", ui.get("terminalDiagnostic"));
+        assertEquals("cost budget exhausted", ui.get("budgetStatus"));
 
         Map<String, Object> empty = new LinkedHashMap<>();
         empty.put("type", "result");
         empty.put("subtype", "error_max_budget");
         empty.put("is_error", true);
         empty.put("result", "");
-        assertEquals("⏹ stopped: cost budget exhausted",
-                ChatEvents.mapAgentEvent(empty, new ChatEvents.TurnState()).get("text"));
+        Map<String, Object> emptyUi = ChatEvents.mapAgentEvent(empty, new ChatEvents.TurnState());
+        assertNull(emptyUi.get("text"));
+        assertEquals("⏹ stopped: cost budget exhausted", emptyUi.get("terminalDiagnostic"));
     }
 
     // ── buildSessionArgs (unambiguous from source) ──────────────────────────
