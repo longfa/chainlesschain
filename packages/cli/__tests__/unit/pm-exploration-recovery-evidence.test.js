@@ -261,7 +261,7 @@ describe("PM exploration recovery evidence", () => {
     ).toThrow(/fault evidence is incomplete/);
   });
 
-  it("is an exact-SHA three-platform gate in the authoritative CLI CI", () => {
+  it("requires exact-SHA evidence from all three platforms outside explicit npm deferrals", () => {
     const workflow = fs.readFileSync(
       path.join(REPOSITORY_ROOT, ".github", "workflows", "cli-ci.yml"),
       "utf8",
@@ -288,7 +288,7 @@ describe("PM exploration recovery evidence", () => {
 
     const aggregateJob = workflow.slice(aggregateStart, nextJob);
     expect(aggregateJob).toContain(
-      "if: ${{ needs.docs-scope.result == 'success' && needs.docs-scope.outputs.docs_only == 'false' && (always() && (github.event_name == 'workflow_dispatch' || !cancelled())) }}",
+      "if: ${{ needs.docs-scope.result == 'success' && needs.docs-scope.outputs.docs_only == 'false' && (always() && (github.event_name == 'workflow_dispatch' || !cancelled())) && !(github.event_name == 'workflow_dispatch' && inputs.defer_macos) }}",
     );
     expect(aggregateJob).toContain("needs: [docs-scope, verify-cli]");
     expect(aggregateJob).toContain("if: needs.verify-cli.result != 'success'");
