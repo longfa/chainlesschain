@@ -917,7 +917,7 @@ public final class SessionsWorkbenchToolWindowFactory implements ToolWindowFacto
                     return;
                 }
                 long commandStarted = System.nanoTime();
-                String out = AgentChatSession.runCapture(args, cwd, CLI_TIMEOUT_MS);
+                String out = AgentChatSession.runSessionAction(args, cwd, CLI_TIMEOUT_MS);
                 long commandFinished = System.nanoTime();
                 if (showOutput) {
                     final String text = out == null || out.isEmpty()

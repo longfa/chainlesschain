@@ -1247,7 +1247,12 @@ class ChatViewProvider {
         text:
           "Saved conversation could not be loaded: " +
           historyFailureMessage(error) +
-          ". Select Latest messages to retry.",
+          ([
+            "SESSION_TRANSCRIPT_HISTORY_LIMIT",
+            "SESSION_TRANSCRIPT_UNAVAILABLE",
+          ].includes(error?.code)
+            ? "."
+            : ". Select Latest messages to retry."),
       });
     }
   }
@@ -1428,7 +1433,11 @@ class ChatViewProvider {
       if (
         evt?.type === "session_error" ||
         isSessionReviewResult(evt) ||
-        (evt?.type === "result" && evt.acceptance === "unknown")
+        (evt?.type === "result" &&
+          (evt.subtype === "error_max_turns" ||
+            evt.acceptance === "unknown" ||
+            (evt.failure?.stage === "request_transport" &&
+              evt.failure.request_state === "unknown")))
       ) {
         this._pauseLoopForSessionReview(convId);
       }
@@ -1660,7 +1669,11 @@ class ChatViewProvider {
           text: "Delivery files verified. Checks are unverified.",
         });
       }
-      if (evt?.type === "result" && evt.subtype === "error_max_turns") {
+      if (
+        evt?.type === "result" &&
+        evt.subtype === "error_max_turns" &&
+        !ui?.budgetRecovery
+      ) {
         this._postFrom(convId, {
           kind: "info",
           text:

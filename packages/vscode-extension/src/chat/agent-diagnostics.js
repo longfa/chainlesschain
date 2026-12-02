@@ -79,9 +79,26 @@ function errorDiagnostic(event) {
     };
   }
   if (!isPersistenceResult(event)) {
+    const failure = event.failure;
+    const hint =
+      failure?.stage === "provider_request" &&
+      failure.request_state === "response_received"
+        ? "Provider responded with an error. Review the provider details before retrying."
+        : failure?.stage === "request_transport"
+          ? failure.request_state === "not_sent"
+            ? "The request did not reach the provider. Check the connection and retry."
+            : failure.request_state === "unknown"
+              ? "Request outcome is unknown. Review the saved session and provider usage before retrying."
+              : ""
+          : "";
     // Ordinary provider/configuration errors still need their actionable reason.
     const reason = event.error || event.result || "turn failed";
-    return { ...identifier, text: code ? `${reason} [${code}]` : reason };
+    return {
+      ...identifier,
+      text: [code ? `${reason} [${code}]` : reason, hint]
+        .filter(Boolean)
+        .join(" "),
+    };
   }
   // Persistence failures can wrap a provider request. Only project the known
   // protocol fields; do not infer the failure phase from arbitrary prose.
@@ -95,10 +112,39 @@ function errorDiagnostic(event) {
   };
 }
 
+function budgetRecovery(event) {
+  const recovery = event.budget_recovery;
+  if (
+    event.subtype !== "error_max_turns" ||
+    recovery?.reason !== "turn_budget_exhausted"
+  )
+    return null;
+  const files = Array.isArray(recovery.saved_files)
+    ? recovery.saved_files
+        .slice(0, 16)
+        .map((file) => file?.path)
+        .filter(
+          (path) =>
+            typeof path === "string" &&
+            path.length <= 1024 &&
+            !/[:\\]/u.test(path) &&
+            !Array.from(path).some((character) => {
+              const code = character.charCodeAt(0);
+              return code < 32 || (code >= 127 && code <= 159);
+            }) &&
+            path
+              .split("/")
+              .every((part) => part && part !== "." && part !== ".."),
+        )
+    : [];
+  return { files, canResume: recovery.can_resume === true };
+}
+
 module.exports = {
   boundedErrorCode,
   isPersistenceResult,
   isCompactionUsageUnknownResult,
   isSessionReviewResult,
   errorDiagnostic,
+  budgetRecovery,
 };

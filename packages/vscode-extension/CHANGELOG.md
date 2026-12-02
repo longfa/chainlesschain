@@ -1,5 +1,10 @@
 # Changelog — ChainlessChain IDE Bridge (VS Code)
 
+## [0.37.206] - Candidate
+
+- Show saved workspace files after a turn exhausts its budget and prepare a continuation for review in the composer.
+- Show requests with unknown outcomes, actionable saved history errors, and accessible draft feedback.
+
 ## [0.37.205] - Candidate
 
 - Announce local image attachment errors through the conversation's screen-reader status region.

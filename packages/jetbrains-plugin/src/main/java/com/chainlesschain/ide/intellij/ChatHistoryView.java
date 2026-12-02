@@ -202,7 +202,7 @@ final class ChatHistoryView {
             cancel();
             status.setText(" Saved conversation could not be loaded: "
                     + historyFailureMessage(error)
-                    + ". Select Latest messages to retry.");
+                    + (error instanceof SessionHistoryReader.HistoryUnavailable ? "." : ". Select Latest messages to retry."));
             status.setToolTipText(status.getText()); updateControls(); return;
         }
         if (next.incremental() || next.cursor() == null) {

@@ -371,6 +371,24 @@ public final class ChatEvents {
                 m.put("text", sawDelta ? reason
                         : result.isEmpty() ? reason : result + "\n" + reason);
                 m.put("usage", evt.get("usage"));
+                if ("error_max_turns".equals(subtype)
+                        && evt.get("budget_recovery") instanceof Map<?, ?> recovery
+                        && "turn_budget_exhausted".equals(recovery.get("reason"))) {
+                    List<String> paths = new ArrayList<>();
+                    if (recovery.get("saved_files") instanceof List<?> files) {
+                        for (Object file : files.subList(0, Math.min(16, files.size()))) {
+                            if (file instanceof Map<?, ?> entry && entry.get("path") instanceof String name
+                                    && name.length() <= 1024 && name.indexOf(':') < 0
+                                    && name.indexOf('\\') < 0 && name.chars().noneMatch(Character::isISOControl)
+                                    && java.util.Arrays.stream(name.split("/", -1)).noneMatch(
+                                        part -> part.isEmpty() || ".".equals(part) || "..".equals(part))) {
+                                paths.add(name);
+                            }
+                        }
+                    }
+                    m.put("savedDeliverables", List.copyOf(paths));
+                    m.put("canPrepareContinuation", Boolean.TRUE.equals(recovery.get("can_resume")));
+                }
                 return m;
             }
             boolean isError = isTrue(evt.get("is_error"));
@@ -380,6 +398,16 @@ public final class ChatEvents {
                 String persistence = persistenceFailure(evt, subtype);
                 text = persistence != null ? persistence : first(evt, "error", "result");
                 if (text == null) text = "turn failed";
+                if (persistence == null && evt.get("failure") instanceof Map<?, ?> failure) {
+                    Object stage = failure.get("stage");
+                    Object request = failure.get("request_state");
+                    if ("request_transport".equals(stage) && "not_sent".equals(request))
+                        m.put("failureNotice", "The request did not reach the provider. Check the connection and retry.");
+                    else if ("request_transport".equals(stage) && "unknown".equals(request))
+                        m.put("failureNotice", "Request outcome is unknown. Review the saved session and provider usage before retrying.");
+                    else if ("provider_request".equals(stage) && "response_received".equals(request))
+                        m.put("failureNotice", "Provider responded with an error. Review the provider details before retrying.");
+                }
             } else {
                 // If text streamed via deltas, the final result repeats it — drop.
                 text = sawDelta ? null : evt.get("result");

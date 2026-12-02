@@ -17,6 +17,7 @@ import {
 import { isFormalBudgetError } from "../lib/formal-budget-errors.js";
 import {
   createNativeDeliveryRecovery,
+  createDeliveryCheckpoint,
   summarizeNativeModelResponse,
 } from "../lib/native-delivery-recovery.js";
 import { withProviderRequestAdmission } from "../lib/provider-request-admission.js";
@@ -238,6 +239,11 @@ import {
   resolveStreamRetryDelay,
   waitForStreamRetry,
 } from "../lib/stream-retry.js";
+import {
+  markProviderConnectFailure,
+  markUnknownProviderOutcome,
+  providerRequestWasNotSent,
+} from "../lib/transport-error-details.js";
 import {
   annotateLines,
   replaceByHash,
@@ -13062,6 +13068,7 @@ async function chatWithToolsAdmitted(rawMessages, options, captureAdmission) {
         ),
       {
         signal,
+        requirePreDispatch: provider === "custom",
         retries:
           options.workflowEffectId || options.disableTransportRetry === true
             ? 0
@@ -13083,6 +13090,7 @@ async function chatWithToolsAdmitted(rawMessages, options, captureAdmission) {
 
   const response = await providerFetch(`${url}/chat/completions`, {
     method: "POST",
+    ...(provider === "custom" ? { redirect: "error" } : {}),
     headers: {
       "Content-Type": "application/json",
       ...(key ? { Authorization: `Bearer ${key}` } : {}),
@@ -13099,6 +13107,8 @@ async function chatWithToolsAdmitted(rawMessages, options, captureAdmission) {
         ? { max_tokens: options.maxOutputTokens }
         : {}),
     }),
+  }).catch((error) => {
+    throw provider === "custom" ? markProviderConnectFailure(error) : error;
   });
 
   if (!response.ok) {
@@ -13435,7 +13445,11 @@ export async function _retryStreamingChat(streamFn, opts = {}) {
     try {
       return await streamFn(attempt);
     } catch (err) {
-      if (attempt >= retries || !_isRetryableStreamError(err, signal))
+      if (
+        attempt >= retries ||
+        (opts.requirePreDispatch && !providerRequestWasNotSent(err)) ||
+        !_isRetryableStreamError(err, signal)
+      )
         throw err;
       const attemptEndedAt = now();
       const delayMs = resolveStreamRetryDelay(err, attempt + 1, {
@@ -13735,6 +13749,7 @@ async function _chatOpenAIStreaming(
 ) {
   const response = await providerFetch(apiUrl, {
     method: "POST",
+    ...(provider === "custom" ? { redirect: "error" } : {}),
     headers: {
       "Content-Type": "application/json",
       ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
@@ -13744,6 +13759,8 @@ async function _chatOpenAIStreaming(
     },
     signal,
     body: JSON.stringify(body),
+  }).catch((error) => {
+    throw provider === "custom" ? markProviderConnectFailure(error) : error;
   });
   if (!response.ok) {
     throw await createProviderResponseError(provider, response);
@@ -13756,7 +13773,10 @@ async function _chatOpenAIStreaming(
   let buf = "";
   try {
     for await (const value of _iterateStreamWithStall(reader, {
-      onStall,
+      onStall:
+        provider === "custom" && typeof onStall === "function"
+          ? (elapsedMs) => onStall(elapsedMs, 0)
+          : onStall,
       stallMs,
       stallTimeoutMs,
     })) {
@@ -13777,6 +13797,17 @@ async function _chatOpenAIStreaming(
     if (err?.code === CHAT_COMPLETIONS_STREAM_FAILED) {
       cancelProviderStreamReader(reader);
       throw err;
+    }
+    if (
+      provider === "custom" &&
+      !signal?.aborted &&
+      !isFormalBudgetError(err) &&
+      err?.isOutputBackpressureFailure !== true
+    ) {
+      return {
+        ..._finalizeTruncatedStream(_openaiFinalize, state),
+        streamFailure: markUnknownProviderOutcome(err),
+      };
     }
     if (!ui.hasVisibleOutput() && !state.text && state.tools.length)
       err.noReplay = true;
@@ -13799,6 +13830,10 @@ async function _chatOpenAIStreaming(
     return out;
   }
   const out = _openaiFinalize(state);
+  if (provider === "custom" && !state.streamDone)
+    out.streamFailure = markUnknownProviderOutcome(
+      new Error("Model stream ended before its completion marker"),
+    );
   const providerReceipt = _openAIProviderRequestReceipt(
     response,
     { id: state.responseId },
@@ -15500,6 +15535,15 @@ export async function* agentLoop(messages, options) {
   );
   const hermeticExecution = options.hermeticExecution === true;
   const nativeDeliveryRecovery = await createNativeDeliveryRecovery(options);
+  const deliveryCheckpoint =
+    nativeDeliveryRecovery?.checkpoint ||
+    (options.deliveryCheckpointSnapshot
+      ? createDeliveryCheckpoint(
+          options.cwd || process.cwd(),
+          options.deliveryCheckpointSnapshot,
+          signal,
+        )
+      : null);
   if (nativeDeliveryRecovery)
     yield {
       type: "native-delivery-recovery",
@@ -16023,8 +16067,12 @@ export async function* agentLoop(messages, options) {
     }
   };
 
+  let consecutiveDeliveryReadRounds = 0;
   while (budget.hasRemaining()) {
-    const checkpoint = nativeDeliveryRecovery?.checkpoint(budget.remaining());
+    const checkpoint = await deliveryCheckpoint?.(
+      budget.remaining(),
+      consecutiveDeliveryReadRounds,
+    );
     if (checkpoint) {
       appendMessages(
         markRuntimeOnlySessionMessage({
@@ -16034,7 +16082,14 @@ export async function* agentLoop(messages, options) {
       );
       const evidence = { ...checkpoint };
       delete evidence.prompt;
-      yield { type: "native-delivery-recovery", ...evidence };
+      if (nativeDeliveryRecovery)
+        yield { type: "native-delivery-recovery", ...evidence };
+      else
+        yield {
+          type: "iteration-warning",
+          message:
+            "The turn is nearing its budget. Save the expected deliverables.",
+        };
     }
     if (loopMcpCatalog) {
       currentMcpSnapshot = readMcpToolCatalog(loopMcpCatalog);
@@ -17469,6 +17524,14 @@ export async function* agentLoop(messages, options) {
       throw error;
     }
 
+    if (result?.streamFailure) {
+      await _awaitBackgroundUsageSettlement(
+        backgroundSubAgents,
+        backgroundUsageFailureState,
+      );
+      throw result.streamFailure;
+    }
+
     if (result?.finishReason === "content_filter") {
       // Usage has settled above. A provider-filtered round is never a complete
       // answer or an executable tool batch, and must not trigger a fresh call.
@@ -17664,6 +17727,18 @@ export async function* agentLoop(messages, options) {
       }
     }
 
+    if (deliveryCheckpoint) {
+      const readOnlyBatch =
+        toolCalls?.length > 0 &&
+        toolCalls.every(
+          (call) =>
+            _CHECKPOINT_READ_ONLY.has(call?.function?.name) &&
+            !effectiveToolOptions.externalToolExecutors?.[call.function.name],
+        );
+      consecutiveDeliveryReadRounds = readOnlyBatch
+        ? consecutiveDeliveryReadRounds + 1
+        : 0;
+    }
     if (!toolCalls || toolCalls.length === 0) {
       // A final answer while background sub-agents are still outstanding is
       // premature — their results must not be silently lost. Wait for ALL of

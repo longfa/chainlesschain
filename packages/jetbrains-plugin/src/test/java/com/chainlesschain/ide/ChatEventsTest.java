@@ -15,6 +15,29 @@ import org.junit.jupiter.api.Test;
 class ChatEventsTest {
 
     @Test
+    void backgroundResumeFailureUsesOnlyBoundedCliReasonCodes() {
+        String json = MiniJson.stringify(Map.of("error", Map.of(
+                "code", "BACKGROUND_LAUNCH_PROFILE_INCOMPATIBLE",
+                "reasons", List.of("permission-mode-changed", "invalid-profile-override: private configuration"))));
+        assertEquals("Saved launch profile is incompatible (permission-mode-changed). Review the saved profile with cc daemon view before continuing.",
+                AgentChatSession.backgroundResumeFailure(json));
+        assertEquals("", AgentChatSession.backgroundResumeFailure("{\"error\":{\"code\":\"OTHER\"}}"));
+    }
+
+    @Test
+    void budgetStopListsOnlyWorkspaceDeliverablesAndKeepsErrorState() {
+        Map<String, Object> result = ChatEvents.mapAgentEvent(Map.of(
+                "type", "result", "is_error", true, "subtype", "error_max_turns",
+                "budget_recovery", Map.of("reason", "turn_budget_exhausted", "can_resume", true,
+                        "saved_files", List.of(Map.of("path", "tests/saved.java"), Map.of("path", "../outside")))),
+                new ChatEvents.TurnState());
+        assertEquals("turn_end", result.get("kind"));
+        assertEquals(true, result.get("isError"));
+        assertEquals(List.of("tests/saved.java"), result.get("savedDeliverables"));
+        assertEquals(true, result.get("canPrepareContinuation"));
+    }
+
+    @Test
     void persistenceFailureUsesTheReportedPhaseAndFixedRetryGuidance() {
         Map<String, Object> result = ChatEvents.mapAgentEvent(Map.of(
                 "type", "result", "is_error", true, "subtype", "error_persistence",

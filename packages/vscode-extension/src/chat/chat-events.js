@@ -19,7 +19,7 @@
 const {
   CC_AGENT_STREAM_EVENT_TYPES,
 } = require("../vendor/agent-sdk/generated/app-protocol.js");
-const { errorDiagnostic } = require("./agent-diagnostics");
+const { budgetRecovery, errorDiagnostic } = require("./agent-diagnostics");
 
 const KNOWN_AGENT_STREAM_EVENT_TYPES = new Set(CC_AGENT_STREAM_EVENT_TYPES);
 const GOAL_STATUS = {
@@ -281,9 +281,11 @@ function mapAgentEvent(evt, state) {
           evt.subtype === "error_max_turns"
             ? "⏹ stopped: turn budget exhausted"
             : "⏹ stopped: cost budget exhausted";
+        const recovery = budgetRecovery(evt);
         return {
           kind: "turn_end",
           isError: true,
+          ...(recovery ? { budgetRecovery: recovery } : {}),
           text: sawDelta
             ? reason
             : evt.result

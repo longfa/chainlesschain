@@ -181,6 +181,7 @@ final class ConversationView {
     // view — checked at the top of ensureSession and every queued task body.
     private volatile boolean disposed = false;
     private volatile Object sessionGeneration;
+    private JButton budgetContinuation;
     // One shared worker funnels ALL session-index writes off the EDT:
     // indexConversation used to read+parse+rewrite the 200-record index file
     // synchronously on the EDT several times per turn. Application-level (not
@@ -250,6 +251,8 @@ final class ConversationView {
         this.history.ownerSource(() -> sessionGeneration);
         this.drafts = new ChatComposerDrafts(project, conv, draftStore, input, images,
                 () -> sendInFlight, this::liveSession, this::append);
+        drafts.onError(text -> transcript.announce("Draft error", text, "draft:" + drafts.revision() + ":" + text));
+        images.onError(text -> transcript.announce("Attachment error", text, "attachment:" + transcript.currentTurnNumber() + ":" + text));
         this.questions = new QuestionDraftRegistry(draftStore, conv.draftKey);
         questions.onChange(() -> SwingUtilities.invokeLater(this::refreshQuestions));
         this.popups = new ChatMentionPopups(project, input);
@@ -2477,7 +2480,7 @@ final class ConversationView {
             turnActive = session != null && session.hasPendingTurns();
             questions.turnEnded();
             invalidateApprovalCards();
-            indexConversation("completed");
+            indexConversation(Boolean.TRUE.equals(ui.get("isError")) ? "errored" : "completed");
             Object text = ui.get("text");
             // The final result text only arrives here when nothing streamed; run
             // it through the same markdown path. (When deltas streamed, text is
@@ -2494,17 +2497,24 @@ final class ConversationView {
             transcript.collapseCompletedReasoning();
             transcript.announce("Assistant response", transcript.lastAssistantText(),
                     "turn-end:" + transcript.currentTurnNumber());
-            transcript.announce("Status", "ready",
+            transcript.announce("Status", ui.containsKey("savedDeliverables") ? "turn budget exhausted" : "ready",
                     "status:ready:" + transcript.currentTurnNumber());
             append("\n");
             if (ui.get("terminalDiagnostic") instanceof String diagnostic) append(diagnostic + "\n");
+            if (ui.get("failureNotice") instanceof String notice) {
+                append(notice + "\n");
+                transcript.announce("Request error", notice, "request-error:" + transcript.currentTurnNumber());
+            }
+            showBudgetContinuation(ui);
             // Authoritative turn total replaces the live tally until the async
             // context probe repaints the ⊟ indicator.
             turnTokens = null;
             interruptRequested = null; // turn is over — next Stop starts fresh
             Map<String, Object> usage = asMapOrNull(ui.get("usage"));
             if (usage != null) {
-                contextLabel.setText(" " + ChatEvents.readyLine(usage));
+                String detail = ChatEvents.readyLine(usage);
+                if (ui.containsKey("savedDeliverables")) detail = detail.replaceFirst("^ready", "turn budget exhausted");
+                contextLabel.setText(" " + detail);
                 contextLabel.setForeground(com.intellij.ui.JBColor.GRAY);
             }
             deleteOldestSentImageBatch(); // THIS turn's images — CLI consumed them at its start
@@ -2548,6 +2558,36 @@ final class ConversationView {
 
     // ---- §5 interactive cards ------------------------------------------
 
+    private void showBudgetContinuation(Map<String, Object> ui) {
+        if (budgetContinuation != null) {
+            cardsPanel.remove(budgetContinuation);
+            budgetContinuation = null;
+            ChatCardsLayout.refresh(cardsPanel);
+        }
+        if (!(ui.get("savedDeliverables") instanceof List<?> files)) return;
+        String notice = files.isEmpty() ? "Review the workspace for work saved before the stop."
+                : "Saved deliverables: " + String.join(", ", files.stream().map(String::valueOf).toList());
+        append(notice + "\n");
+        transcript.announce("Stopped task", notice, "budget-stop:" + transcript.currentTurnNumber());
+        if (!Boolean.TRUE.equals(ui.get("canPrepareContinuation"))) return;
+        Object owner = sessionGeneration;
+        int turn = transcript.currentTurnNumber();
+        JButton button = new JButton("Prepare continuation");
+        button.addActionListener(event -> {
+            if (disposed || owner != sessionGeneration || turn != transcript.currentTurnNumber()) return;
+            if (turnActive || sendInFlight || !drafts.ready() || !input.getText().isEmpty() || !images.isEmpty() || images.isPreparing()) {
+                append("Finish or clear the current draft before preparing a continuation.\n");
+                return;
+            }
+            input.setText("Review the current workspace and continue the unfinished task.");
+            input.requestFocusInWindow();
+            button.setEnabled(false);
+        });
+        budgetContinuation = button;
+        cardsPanel.add(button);
+        ChatCardsLayout.refresh(cardsPanel);
+    }
+
     // Theme-aware amber: darker for light UIs, brighter for Darcula.
     private static final Color WARN = new com.intellij.ui.JBColor(
             new Color(0xCC, 0x88, 0x00), new Color(0xE0, 0xA5, 0x2E));
@@ -2562,7 +2602,7 @@ final class ConversationView {
                     () -> {
                         QuestionFormView dismissed = questionCards.remove(entry);
                         if (dismissed != null) { dismissed.dispose(); cardsPanel.remove(dismissed.component()); ChatCardsLayout.refresh(cardsPanel); }
-                    });
+                    }, text -> transcript.announce("Question draft error", text, "question-draft:" + ui.get("id") + ":" + text));
             questionCards.put(entry, form); cardsPanel.add(form.component());
             ChatCardsLayout.refresh(cardsPanel);
             transcript.announce("Agent question", String.valueOf(ui.get("question")), "question:" + ui.get("id"));

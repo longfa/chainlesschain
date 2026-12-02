@@ -38,6 +38,51 @@ const CODES = new Set([
   "UND_ERR_REQ_CONTENT_LENGTH_MISMATCH",
   "UND_ERR_RES_CONTENT_LENGTH_MISMATCH",
 ]);
+const CONNECT_FAILURES = new Set([
+  "ECONNREFUSED",
+  "ENOTFOUND",
+  "EAI_AGAIN",
+  "EHOSTUNREACH",
+  "ENETUNREACH",
+  "UND_ERR_CONNECT_TIMEOUT",
+]);
+const beforeDispatch = new WeakSet();
+const unknownOutcome = new WeakSet();
+
+/** Call only at the initial fetch boundary, before reading any response. */
+export function markProviderConnectFailure(error) {
+  const details = transportErrorDetails(error);
+  if (details && CONNECT_FAILURES.has(details.causeCode || details.code))
+    beforeDispatch.add(error);
+  else markUnknownProviderOutcome(error);
+  return error;
+}
+
+export function markUnknownProviderOutcome(error) {
+  if (error && typeof error === "object") {
+    beforeDispatch.delete(error);
+    unknownOutcome.add(error);
+  }
+  return error;
+}
+
+export function providerRequestWasNotSent(error) {
+  return beforeDispatch.has(error);
+}
+
+export function describeProviderFailure(error, providerDetails) {
+  const status = data(error, "status");
+  if (
+    providerDetails ||
+    (Number.isInteger(status) && status >= 400 && status <= 599)
+  )
+    return { stage: "provider_request", request_state: "response_received" };
+  if (!unknownOutcome.has(error) && !transportErrorDetails(error)) return null;
+  return {
+    stage: "request_transport",
+    request_state: providerRequestWasNotSent(error) ? "not_sent" : "unknown",
+  };
+}
 
 // Never invoke accessors, coercion hooks or Proxy traps. Native Error.name is
 // inherited, so inspect a bounded number of prototype data descriptors.

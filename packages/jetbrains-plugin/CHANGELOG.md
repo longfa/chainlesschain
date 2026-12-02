@@ -1,5 +1,10 @@
 # Changelog — ChainlessChain IDE Bridge (JetBrains)
 
+## [0.4.218] - Candidate
+
+- Show saved workspace files after a turn exhausts its budget and prepare a continuation for review in the composer.
+- Show requests with unknown outcomes, actionable saved history errors, and accessible attachment and draft feedback.
+
 ## [0.4.217] - CLI 0.166.168 pairing (2026-11-30)
 
 - Pair with the CLI pricing and native-task recovery fixes; publication requires the verified upstream npm release.

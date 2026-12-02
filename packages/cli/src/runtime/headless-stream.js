@@ -18,12 +18,17 @@
 
 import { createPersistedModelInputObserver } from "../lib/session-model-input-diagnostics.js";
 import { randomUUID } from "node:crypto";
-import { transportErrorDetails } from "../lib/transport-error-details.js";
+import {
+  describeProviderFailure,
+  transportErrorDetails,
+} from "../lib/transport-error-details.js";
 import { providerStreamErrorDetails } from "../lib/stream-retry.js";
 import {
   DELIVERY_UNVERIFIED,
   DELIVERY_UNVERIFIED_MESSAGE,
+  captureBudgetRecovery,
   snapshotDelivery,
+  trackWorkspaceWrites,
   verifyDelivery,
 } from "../lib/workspace-delivery-receipt.js";
 import { storageFailureCauseSuffix } from "../lib/storage-failure-cause-codes.js";
@@ -968,6 +973,7 @@ async function runTurn(
     turnNumber,
     turnBindingFeed,
     waitForOutput,
+    workspaceWrites,
     persistUsageEvent,
     persistToolEvent,
     sessionBudget,
@@ -1003,6 +1009,7 @@ async function runTurn(
   );
 
   for await (const event of runLoop(messages, loopOptions)) {
+    await workspaceWrites?.observe(event);
     if (evolutionIngress !== null) {
       await evolutionIngress.ingestAgentEvent(event);
     }
@@ -5945,6 +5952,7 @@ async function runAgentHeadlessStreamInWorkspace(
 
     let outcome;
     let deliveryBefore = null;
+    const workspaceWrites = trackWorkspaceWrites(cwd, turnSignal);
     try {
       if (turns === 1) {
         deliveryBefore = await snapshotDelivery(
@@ -5957,6 +5965,7 @@ async function runAgentHeadlessStreamInWorkspace(
         messages,
         {
           ...loopOptionsBase,
+          deliveryCheckpointSnapshot: deliveryBefore,
           permissionConfirm: interactive
             ? (context) => interactiveConfirm(context, turn)
             : undefined,
@@ -6030,6 +6039,7 @@ async function runAgentHeadlessStreamInWorkspace(
           turnNumber: turns,
           turnBindingFeed,
           waitForOutput: deps.outputFlow?.wait,
+          workspaceWrites,
           now: deps.now || Date.now,
           persistUsageEvent,
           persistToolEvent,
@@ -6170,6 +6180,7 @@ async function runAgentHeadlessStreamInWorkspace(
       if (!settleToolRoundsForHost("after-model")) break;
       const providerDetails = providerStreamErrorDetails(err);
       const errorDetails = providerDetails || transportErrorDetails(err);
+      const failure = describeProviderFailure(err, providerDetails);
       emit({
         type: "result",
         subtype: "error",
@@ -6177,6 +6188,7 @@ async function runAgentHeadlessStreamInWorkspace(
         error: err?.message || String(err),
         ...(providerDetails ? { code: providerDetails.code } : {}),
         ...(errorDetails ? { error_details: errorDetails } : {}),
+        ...(failure ? { failure } : {}),
         turn: turns,
       });
       sawError = true;
@@ -6356,6 +6368,17 @@ async function runAgentHeadlessStreamInWorkspace(
       });
     }
 
+    const budgetRecovery =
+      exhausted && !persistenceFailure
+        ? await captureBudgetRecovery(
+            cwd,
+            workspaceWrites.before(deliveryBefore),
+            {
+              sessionId: persist ? sessionId : null,
+              signal: turnSignal,
+            },
+          )
+        : null;
     emit({
       type: "result",
       subtype: exhausted
@@ -6377,6 +6400,7 @@ async function runAgentHeadlessStreamInWorkspace(
       ...(transcriptRefs ? { transcript_refs: transcriptRefs } : {}),
       ...(persistenceFailure ? { persistence: persistenceFailure } : {}),
       ...(delivery ? { delivery } : {}),
+      ...(budgetRecovery ? { budget_recovery: budgetRecovery } : {}),
       ...(deliveryUnverified
         ? { code: DELIVERY_UNVERIFIED, error: DELIVERY_UNVERIFIED_MESSAGE }
         : {}),

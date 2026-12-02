@@ -36,6 +36,27 @@ export function summarizeNativeModelResponse(message, round, finishReason) {
   };
 }
 
+export function createDeliveryCheckpoint(cwd, before, signal) {
+  let requested = false;
+  return async (remaining, consecutiveReadOnlyRounds) => {
+    if (requested || remaining > 6) return null;
+    if (remaining > 2 && consecutiveReadOnlyRounds < 3) return null;
+    const receipt = await verifyDelivery(cwd, before, { signal }).catch(
+      () => null,
+    );
+    const changed = receipt?.status === "verified";
+    if (remaining > 2 && (!receipt || changed)) return null;
+    requested = true;
+    return {
+      kind: "budget-checkpoint-requested",
+      remainingModelTurns: remaining,
+      prompt: changed
+        ? "The task budget is nearly exhausted. The expected files already contain verified changes. Stop exploration and summarize the work. Report incomplete work and checks you have not run."
+        : "The task budget is nearly exhausted. Stop exploration now. Write the completed candidate files in this request, then finish with a concise final response in the remaining budget. Report any incomplete work explicitly; do not claim unrun tests passed.",
+    };
+  };
+}
+
 /** Opt-in native campaign policy; never increases the loop or broker budgets. */
 export async function createNativeDeliveryRecovery(options, env = process.env) {
   const entry = env.CC_VERIFY01_RECOVERY_ENTRY;
@@ -54,8 +75,8 @@ export async function createNativeDeliveryRecovery(options, env = process.env) {
     options.signal,
   );
   let continued = false;
-  let checkpointRequested = false;
   return {
+    checkpoint: createDeliveryCheckpoint(cwd, before, options.signal),
     async continuation(remaining) {
       if (entry !== "cli" || continued || remaining < 1) return null;
       const receipt = await verifyDelivery(cwd, before, {
@@ -71,16 +92,6 @@ export async function createNativeDeliveryRecovery(options, env = process.env) {
         files: receipt.files,
         prompt:
           "The expected deliverable still has unchanged placeholder content. Continue this same task once within the remaining budget. Inspect the read-only implementation as needed, write the expected files, then give your final response. Do not claim tests ran or weaken the task requirements.",
-      };
-    },
-    checkpoint(remaining) {
-      if (checkpointRequested || remaining > 2) return null;
-      checkpointRequested = true;
-      return {
-        kind: "budget-checkpoint-requested",
-        remainingModelTurns: remaining,
-        prompt:
-          "The task budget is nearly exhausted. Stop exploration now. Write the completed candidate files in this request, then finish with a concise final response in the remaining budget. Report any incomplete work explicitly; do not claim unrun tests passed.",
       };
     },
   };

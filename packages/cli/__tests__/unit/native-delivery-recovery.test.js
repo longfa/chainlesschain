@@ -11,6 +11,7 @@ import { runAgentHeadlessStream } from "../../src/runtime/headless-stream.js";
 import { verifyAgentTerminal } from "../../src/lib/eval/stream-terminal.js";
 import { NATIVE_DELIVERY_RECOVERY_POLICY } from "../../src/lib/native-delivery-recovery.js";
 import { IterationBudget } from "../../src/lib/iteration-budget.js";
+import exitCodes from "../../src/lib/exit-codes.cjs";
 
 let workspace;
 let requests;
@@ -98,6 +99,91 @@ async function drive(maxIterations = 4) {
     events.push(event);
   return { events, messages };
 }
+
+it.each([false, true])(
+  "checks real file changes before an early checkpoint (already saved=%s)",
+  async (saved) => {
+    const read = ["test.js", "notes.md", "outline.md"].map((file, index) => ({
+      role: "assistant",
+      content: "",
+      tool_calls: [
+        {
+          id: `read-${index}`,
+          type: "function",
+          function: {
+            name: "read_file",
+            arguments: JSON.stringify({ path: file }),
+          },
+        },
+      ],
+    }));
+    replies = saved ? [write(), ...read] : [...read, write()];
+    const { events } = await drive(9);
+    expect(requests).toHaveLength(5);
+    const checkpoints = events.filter(
+      (event) => event.kind === "budget-checkpoint-requested",
+    );
+    expect(checkpoints).toHaveLength(saved ? 0 : 1);
+    if (!saved) {
+      expect(checkpoints[0].remainingModelTurns).toBe(6);
+      expect(
+        requests[3].messages.some((message) =>
+          message.content?.includes("budget is nearly exhausted"),
+        ),
+      ).toBe(true);
+    }
+  },
+);
+
+it("reports an ordinary built-in write at the budget boundary without declaring delivery complete", async () => {
+  vi.stubEnv("CC_VERIFY01_RECOVERY_POLICY", "");
+  replies = [write()];
+  const output = [];
+  const run = await runAgentHeadless(
+    {
+      prompt: "Write independent tests.",
+      cwd: workspace,
+      provider: "deepseek",
+      model: "deepseek-chat",
+      apiKey: "fixture",
+      baseUrl: "https://native-recovery.invalid/v1",
+      outputFormat: "stream-json",
+      stream: false,
+      ephemeral: true,
+      hermeticExecution: true,
+      exactToolNames: true,
+      allowedTools: ["write_file"],
+      maxTurns: 1,
+      expandFileRefs: false,
+      slashMacros: false,
+      projectMemory: false,
+    },
+    {
+      bootstrap: async () => ({ db: null }),
+      getApprovalGate: async () => null,
+      writeOut: (value) => output.push(value),
+      writeErr: () => {},
+    },
+  );
+  const result = output.join("").trim().split("\n").map(JSON.parse).at(-1);
+  expect(run.exitCode).toBe(exitCodes.HEADLESS_EXIT_CODES.MAX_TURNS);
+  expect(requests).toHaveLength(1);
+  expect(result).toMatchObject({
+    type: "result",
+    subtype: "error_max_turns",
+    is_error: true,
+    budget_recovery: {
+      reason: "turn_budget_exhausted",
+      can_resume: false,
+      saved_files: [
+        {
+          path: "test.js",
+          digest: expect.stringMatching(/^sha256:[a-f0-9]{64}$/u),
+        },
+      ],
+    },
+  });
+});
 
 it("continues an unchanged delivery once in the same conversation and accounts for each request", async () => {
   replies = [

@@ -3,6 +3,19 @@
   "releases": [
     {
       "productVersion": null,
+      "cliVersion": "0.166.169",
+      "cliVersions": ["0.166.169"],
+      "date": "2026-12-02",
+      "title": "",
+      "sections": [
+        {
+          "heading": "Fixed - cc CLI 0.166.169 and IDE pairing (candidate, 2026-12-02)",
+          "body": "- Request a bounded delivery checkpoint and report verified saved files when a task exhausts its turn budget.\n- Keep unknown custom-provider request outcomes visible and restrict automatic replay to confirmed connection failures before dispatch.\n- Document display-history and live cursors and surface background resume diagnostics in both IDEs.\n- Pair CLI 0.166.169 with Open VSX 0.37.206 and JetBrains 0.4.218. Both IDE candidates recommend CLI 0.166.169.\n- Refresh the root lockfile to the fixed cross-spawn versions 7.1.0 and 6.0.7."
+        }
+      ]
+    },
+    {
+      "productVersion": null,
       "cliVersion": "0.166.168",
       "cliVersions": ["0.166.168"],
       "date": "2026-11-30",

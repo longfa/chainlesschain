@@ -25,12 +25,17 @@ import { createPersistedModelInputObserver } from "../lib/session-model-input-di
 
 import { randomUUID } from "node:crypto";
 import { isProxy } from "node:util/types";
-import { transportErrorDetails } from "../lib/transport-error-details.js";
+import {
+  describeProviderFailure,
+  transportErrorDetails,
+} from "../lib/transport-error-details.js";
 import { providerStreamErrorDetails } from "../lib/stream-retry.js";
 import {
   DELIVERY_UNVERIFIED,
   DELIVERY_UNVERIFIED_MESSAGE,
+  captureBudgetRecovery,
   snapshotDelivery,
+  trackWorkspaceWrites,
   verifyDelivery,
 } from "../lib/workspace-delivery-receipt.js";
 import { captureAgentExecutionPolicy } from "../lib/agent-execution-policy.js";
@@ -3036,6 +3041,7 @@ async function runAgentHeadlessInWorkspace(
       })
     : options.onModelInputDiagnostic;
   const loopOptions = {
+    deliveryCheckpointSnapshot: deliveryBefore,
     onModelInputDiagnostic,
     contextMemoryModelWindowTokens: options.contextMemoryModelWindowTokens,
     ...(evolutionIngress === null ? {} : { evolutionIngress }),
@@ -3845,6 +3851,7 @@ async function runAgentHeadlessInWorkspace(
 
   let loopFailureOutcome = null;
   let cleanupFailure = null;
+  const workspaceWrites = trackWorkspaceWrites(cwd, loopOptions.signal);
   const activePlanItems = new Map();
   try {
     if (goalSetupFailure) throw goalSetupFailure;
@@ -3862,6 +3869,7 @@ async function runAgentHeadlessInWorkspace(
         });
       }
       for await (const event of runLoop(messages, loopOptions)) {
+        await workspaceWrites.observe(event);
         if (evolutionIngress !== null) {
           await evolutionIngress.ingestAgentEvent(event);
         }
@@ -4531,6 +4539,10 @@ async function runAgentHeadlessInWorkspace(
       errorSubtype === "error" ? providerStreamErrorDetails(err) : undefined;
     const transportDetails =
       errorSubtype === "error" ? transportErrorDetails(err) : undefined;
+    const failure =
+      errorSubtype === "error"
+        ? describeProviderFailure(err, providerDetails)
+        : null;
     const diagnosticFields = providerDetails
       ? { code: providerDetails.code, error_details: providerDetails }
       : transportDetails
@@ -4558,6 +4570,7 @@ async function runAgentHeadlessInWorkspace(
             }
           : {}),
         ...diagnosticFields,
+        ...(failure ? { failure } : {}),
       });
     } else if (isJson) {
       writeOut(
@@ -4576,10 +4589,15 @@ async function runAgentHeadlessInWorkspace(
             compactionDegradations,
           }),
           ...diagnosticFields,
+          ...(failure ? { failure } : {}),
         }) + "\n",
       );
     } else {
       writeErr(`Error: ${message}\n`);
+      if (failure?.request_state === "unknown")
+        writeErr(
+          "Provider request outcome could not be confirmed. Review the session and provider usage before retrying.\n",
+        );
     }
     // Provider/transport failures get their own exit code (5) so CI can tell
     // "the model call failed" from "the run itself errored" (1).
@@ -4976,6 +4994,22 @@ async function runAgentHeadlessInWorkspace(
     sessionPersistenceCode ||
     (subtype === "error_deliverable_unverified" ? DELIVERY_UNVERIFIED : null) ||
     (deniedDestructiveRequest ? DESTRUCTIVE_SHELL_DENIAL_CODE : null);
+  const budgetRecovery =
+    subtype === "error_max_turns"
+      ? await captureBudgetRecovery(
+          cwd,
+          workspaceWrites.before(deliveryBefore),
+          {
+            sessionId: persist ? sessionId : null,
+            signal: options.signal,
+          },
+        )
+      : null;
+  if (isText && budgetRecovery?.saved_files.length) {
+    writeErr(
+      `Saved deliverables: ${budgetRecovery.saved_files.map(({ path }) => path).join(", ")}\n`,
+    );
+  }
   const deliveryFields = delivery
     ? {
         delivery,
@@ -4983,7 +5017,9 @@ async function runAgentHeadlessInWorkspace(
           ? { error: DELIVERY_UNVERIFIED_MESSAGE }
           : {}),
       }
-    : {};
+    : budgetRecovery
+      ? { budget_recovery: budgetRecovery }
+      : {};
   if (isStream) {
     emitStream({
       type: "result",
