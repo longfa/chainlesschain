@@ -2362,12 +2362,11 @@ final class ConversationView {
                 com.chainlesschain.ide.TranscriptReferences refs = com.chainlesschain.ide.TranscriptReferences.result(event, conv.sessionId);
                 if (refs != null && event.get("result") instanceof String finalText) {
                     ui.put("transcriptReferences", refs); ui.put("finalText", finalText); ui.put("transcriptOwner", generation);
-                    String subtype = String.valueOf(event.get("subtype"));
-                    String diagnostic = "error_max_turns".equals(subtype) ? "⏹ stopped: turn budget exhausted"
-                            : "error_max_budget".equals(subtype) ? "⏹ stopped: cost budget exhausted"
-                            : Boolean.TRUE.equals(ui.get("interrupted")) ? "⏹ interrupted"
-                            : Boolean.TRUE.equals(ui.get("isError")) ? "⚠ " + (event.get("error") == null ? "turn failed" : event.get("error")) : null;
-                    ui.put("terminalDiagnostic", diagnostic);
+                    if (Boolean.TRUE.equals(ui.get("interrupted"))) {
+                        ui.putIfAbsent("terminalDiagnostic", "⏹ interrupted");
+                    } else if (Boolean.TRUE.equals(ui.get("isError"))) {
+                        ui.putIfAbsent("terminalDiagnostic", "⚠ " + (event.get("error") == null ? "turn failed" : event.get("error")));
+                    }
                 }
                 render(ui);
                 UiEventDiagnostics.record(Stage.RENDER_RETURNED, ui, generation, conv.sessionId, null);
