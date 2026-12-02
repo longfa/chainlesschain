@@ -3,6 +3,19 @@
   "releases": [
     {
       "productVersion": null,
+      "cliVersion": "0.166.171",
+      "cliVersions": ["0.166.171"],
+      "date": "2026-12-02",
+      "title": "",
+      "sections": [
+        {
+          "heading": "Fixed - cc CLI 0.166.171 and IDE pairing (candidate, 2026-12-02)",
+          "body": "- Check for unsaved deliverables again when two model rounds remain after an earlier reminder.\n- Use one request within the remaining budget to summarize verified saved files when repeated reads stall. After prolonged exploration, the final model round can also produce a tool-free delivery summary.\n- Keep saved file names visible in VS Code when switching back to a conversation. Preserve stop reasons and delivery diagnostics alongside saved replies in JetBrains.\n- Pair CLI 0.166.171 with Open VSX 0.37.207 and JetBrains 0.4.219. Both IDE candidates recommend CLI 0.166.171."
+        }
+      ]
+    },
+    {
+      "productVersion": null,
       "cliVersion": "0.166.170",
       "cliVersions": ["0.166.170"],
       "date": "2026-12-02",
