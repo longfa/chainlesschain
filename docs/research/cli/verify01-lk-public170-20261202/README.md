@@ -34,3 +34,7 @@ CLI 在已确认预期文件被本轮改动、没有待处理写入的情况下�
 - Linux JetBrains `verify-24` 的 Gradle 日志显示无法解析 Kotlin BOM、JetBrains `structure-base` 等依赖。运行停在宿主准备，尚未开始模型生成。[原始任务](https://github.com/longfa/chainlesschain/actions/runs/46900235363/job/143563485468)
 
 两项均用同一公开包和原 Linux JetBrains 宿主配置重试。[宿主重试](https://github.com/longfa/chainlesschain/actions/runs/46912475421)
+
+`verify-15` 在重试中完成原生生成。`verify-24` 重试时 Gradle 准备成功，随后模型提供方返回 `HTTP 403 / DIAGNOSTIC_LK_PROVIDER_ERROR`，运行仍失败。两次 `verify-24` 的失败分别发生在宿主准备和提供方请求阶段。[重试失败任务](https://github.com/longfa/chainlesschain/actions/runs/46912475421/job/143572713327)
+
+默认 macOS 执行器长时间未分配。同仓库 `macos-15-intel` 已完成 VS Code 宿主诊断，也已分配 JetBrains 诊断宿主。工作流为明确列出样本的 LK macOS 复测增加该执行器，按实际 `darwin/x64` 记录。默认配置仍分配 `macos-15`。[宿主诊断](https://github.com/longfa/chainlesschain/actions/runs/46903964191)

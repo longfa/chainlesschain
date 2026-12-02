@@ -226,6 +226,28 @@ test("manual selector binds OpenAI and LK cells to their packages and dedicated 
     lkMatrix.reduce((sum, row) => sum + row.sample_count, 0),
     15,
   );
+  const intel = {
+    ...lk,
+    LK_CREDENTIAL_PRESENT: "true",
+    MACOS_RUNNER: "macos-15-intel",
+  };
+  assert.match(
+    run(intel).stderr,
+    /requires explicit LK macOS generation samples/u,
+  );
+  const intelRetry = run({
+    ...intel,
+    ENTRY_SELECTION: "vscode",
+    SAMPLE_SELECTION: "verify-08",
+  });
+  assert.equal(intelRetry.status, 0, intelRetry.stderr);
+  const intelOutput = fs.readFileSync(intelRetry.output, "utf8");
+  const [intelCell] = JSON.parse(
+    /^matrix=(.+)$/mu.exec(intelOutput)[1],
+  ).include;
+  assert.equal(intelCell.os, "macos-15-intel");
+  assert.equal(intelCell.group, "darwin-vscode");
+  assert.equal(intelCell.sample_count, 1);
   assert.match(
     workflow,
     /CC_API_KEY: \$\{\{ inputs\.provider == 'lk' && secrets\.LK_VERIFY01_API_KEY \|\| '' \}\}/u,

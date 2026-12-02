@@ -36,7 +36,7 @@ on:
         type: choice
         required: false
         default: macos-15
-        options: [macos-15, macos-26]
+        options: [macos-15, macos-26, macos-15-intel]
       substitute_macos:
         description: "Run explicit planned macOS samples on the selected Windows or Linux host as functional substitutes"
         type: boolean
@@ -280,7 +280,8 @@ jobs:
             const macosRunner = process.env.MACOS_RUNNER || "macos-15";
             const substituteMacos = process.env.SUBSTITUTE_MACOS === "true";
             if (substituteMacos && (!["windows", "linux"].includes(selected) || packageSet !== "latest")) throw new Error("macOS substitution requires one Windows or Linux host and public packages");
-            if (macosRunner !== "macos-15" && (macosRunner !== "macos-26" || selected !== "macos" || provider !== "lk" || !ids || run)) throw new Error("Alternate macOS image requires explicit LK macOS generation samples");
+            const alternateMacos = ["macos-26", "macos-15-intel"].includes(macosRunner);
+            if (macosRunner !== "macos-15" && (!alternateMacos || selected !== "macos" || provider !== "lk" || !ids || run)) throw new Error("Alternate macOS image requires explicit LK macOS generation samples");
             const hosts = {windows: ["win32", "windows-latest"], linux: ["linux", "ubuntu-24.04"], macos: ["darwin", macosRunner]};
             if (selected !== "all" && !Object.hasOwn(hosts, selected)) throw new Error("unknown host");
             const entries = ["cli", "vscode", "jetbrains"].filter(entry => process.env.ENTRY_SELECTION === "all" || process.env.ENTRY_SELECTION === entry);
