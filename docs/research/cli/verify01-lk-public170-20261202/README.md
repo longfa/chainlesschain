@@ -10,4 +10,4 @@
 | VS Code   | 注入带 `tests/saved.test.js` 的真实事件格式 `error_max_turns`，重新显示同一会话。宿主发出的转录只有预算耗尽原因，已保存文件提示只存在于原来的 Webview。                                          | 宿主将文件提示随停止原因放入转录，恢复同一会话后仍显示。继续按钮可以预填空白草稿，现有草稿与发送操作仍由用户掌控。见 `vscode-ext-transcript-sync.test.js`。                                               |
 | JetBrains | 固定输入包含部分回复的轮次或费用耗尽事件。原映射在无持久化回复引用时把停止原因写入助手回复。费用耗尽时，状态播报仍显示 `ready`。有引用时宿主另有预算提示逻辑，但会覆盖映射层已经给出的交付诊断。 | 统一由事件映射提供预算诊断与状态。宿主分别显示助手文本和停止原因，带持久化引用的成功结果也保留交付核实提示。共享协议夹具检查用户可见文本的顺序。见 `ChatEventsTest.java` 和 `ProtocolFixturesTest.java`。 |
 
-Windows 本地通过 1,482 项 CLI 和 VS Code Vitest 用例，以及 54 项 JetBrains 定向 JUnit 用例。本地回归验证触发条件，正式样本结果以公开包运行的独立验收为准。
+Windows 本地通过 1,482 项 CLI 和 VS Code Vitest 用例。JetBrains Gradle 全量套件 1,047 项通过、3 项跳过。正式样本结果以公开包运行的独立验收为准。[修复候选包构建](https://github.com/longfa/chainlesschain/actions/runs/46903286306)

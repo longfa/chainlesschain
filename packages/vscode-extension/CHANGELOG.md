@@ -1,5 +1,9 @@
 # Changelog — ChainlessChain IDE Bridge (VS Code)
 
+## [0.37.207] - Candidate
+
+- Keep the saved file list visible after reopening a conversation that stopped at its turn limit.
+
 ## [0.37.206] - Candidate
 
 - Show saved workspace files after a turn exhausts its budget and prepare a continuation for review in the composer.
