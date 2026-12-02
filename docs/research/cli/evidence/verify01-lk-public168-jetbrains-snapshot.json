@@ -1,0 +1,35 @@
+{
+  "schema": "chainlesschain.verify01-reproduction/v1",
+  "sampleId": "verify-03",
+  "entry": "win32-jetbrains",
+  "model": "gpt-6.2-sol",
+  "versions": {
+    "cli": "0.166.168",
+    "jetbrains": "0.4.217"
+  },
+  "original": {
+    "runId": 46766136917,
+    "executionCommit": "8e00134d0e848c8b6cc9e3ffcf0601955a769a18",
+    "artifactId": 15552673149,
+    "jobId": 143076866731,
+    "generationPassed": false,
+    "failure": "budget-exhausted-without-checkpoint",
+    "checkpointRequestedWithRemainingTurns": 2,
+    "modelContinuedThroughRound": 40,
+    "physicalRequests": 40,
+    "requestsWithUsage": 40,
+    "snapshotFailure": "candidate-snapshot-unavailable",
+    "candidateBytes": 2854,
+    "candidateSha256": "4f042663fd554b57860aab95e959b5a11ae1bd3b9dc47d3cd73d8cdc0978c2cc"
+  },
+  "relatedWindowsSamples": [
+    "first-run-win32-jetbrains",
+    "verify-12",
+    "verify-21",
+    "verify-30"
+  ],
+  "observation": "Five Windows JetBrains samples contained candidate files in the delivery artifact while their initial host snapshot reported unavailable. The Linux JetBrains first-run snapshot retained its candidate.",
+  "controlledReproduction": "The original verify-03 candidate was archived with its identical digest when the same snapshot reader ran on stable Windows files. The initial runner receipt lacked the failing filesystem operation.",
+  "fix": "Keep the original pre-restart snapshot; retry only unavailable files after confirmed host shutdown, with the same file and credential protections. Record the failed stage and error code. Retain the original generation and acceptance rules.",
+  "targetedHostedRetest": "pending"
+}

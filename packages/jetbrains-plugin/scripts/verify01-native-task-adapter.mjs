@@ -61,6 +61,7 @@ export function snapshotNativeCandidates(
   const files = [];
   for (const file of expectedFiles) {
     let fd;
+    let failureStage = "resolve";
     try {
       assert.ok(
         typeof file === "string" &&
@@ -71,6 +72,7 @@ export function snapshotNativeCandidates(
       );
       const absolute = path.resolve(root, file);
       assert.equal(fs.realpathSync(absolute), absolute);
+      failureStage = "inspect";
       const before = fs.lstatSync(absolute);
       assert.ok(
         before.isFile() &&
@@ -78,10 +80,12 @@ export function snapshotNativeCandidates(
           before.nlink === 1 &&
           before.size <= 4 * 1024 * 1024,
       );
+      failureStage = "open";
       fd = fs.openSync(
         absolute,
         fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0),
       );
+      failureStage = "identity";
       const opened = fs.fstatSync(fd);
       assert.ok(
         opened.dev === before.dev &&
@@ -89,11 +93,13 @@ export function snapshotNativeCandidates(
           opened.nlink === 1 &&
           opened.size === before.size,
       );
+      failureStage = "read";
       const buffer = Buffer.alloc(opened.size + 1);
       const bytes = buffer.subarray(
         0,
         fs.readSync(fd, buffer, 0, buffer.length, 0),
       );
+      failureStage = "stability";
       const after = fs.fstatSync(fd);
       assert.ok(
         after.size === opened.size &&
@@ -102,6 +108,7 @@ export function snapshotNativeCandidates(
           bytes.length === opened.size,
       );
       assert.equal(fs.realpathSync(absolute), absolute);
+      failureStage = "credentials";
       assert.ok(
         !secrets
           .filter(Boolean)
@@ -109,6 +116,7 @@ export function snapshotNativeCandidates(
       );
       const relative = path.posix.join("pre-restart-candidate", file);
       const destination = path.join(outputDir, relative);
+      failureStage = "save";
       fs.mkdirSync(path.dirname(destination), { recursive: true });
       fs.writeFileSync(destination, bytes, { flag: "wx", mode: 0o600 });
       files.push({
@@ -117,13 +125,57 @@ export function snapshotNativeCandidates(
         digest: digest(bytes),
         bytes: bytes.length,
       });
-    } catch {
-      files.push({ file, failureCode: "candidate-snapshot-unavailable" });
+    } catch (error) {
+      files.push({
+        file,
+        failureCode: "candidate-snapshot-unavailable",
+        failureStage,
+        errorCode: error?.code ?? null,
+      });
     } finally {
       if (fd !== undefined) fs.closeSync(fd);
     }
   }
   return { stage: "before-restart", files };
+}
+
+export function retryNativeCandidateCheckpoint(
+  checkpoint,
+  { workspace, outputDir, secrets },
+) {
+  const pending = checkpoint.files.filter((entry) => entry.failureCode);
+  if (pending.length === 0) return checkpoint;
+  let retry;
+  try {
+    retry = snapshotNativeCandidates(
+      workspace,
+      pending.map((entry) => entry.file),
+      outputDir,
+      secrets,
+    );
+  } catch (error) {
+    return {
+      ...checkpoint,
+      retryErrorCode: error?.code ?? null,
+    };
+  }
+  const retried = new Map(retry.files.map((entry) => [entry.file, entry]));
+  return {
+    ...checkpoint,
+    files: checkpoint.files.map((entry) => {
+      const replacement = retried.get(entry.file);
+      return replacement
+        ? {
+            ...replacement,
+            capturePhase: "after-host-stop",
+            firstFailure: {
+              stage: entry.failureStage,
+              errorCode: entry.errorCode,
+            },
+          }
+        : entry;
+    }),
+  };
 }
 async function robotReady() {
   try {
@@ -471,6 +523,14 @@ export async function runJetBrainsNativeTask({
     publicPluginDigest: pluginDigest,
     cliAdapterDigest: digest(fs.readFileSync(adapter)),
   };
+  const stopHost = async () => {
+    await stopOwned(active, {
+      requireRunningOwner: true,
+      gracefulStop: requestIdeExit,
+      gracefulDeadline: Math.min(deadline, Date.now() + 30000),
+    });
+    active = null;
+  };
   try {
     await assertPortFree({ port: 8082 });
     await requireSuccess(
@@ -520,23 +580,24 @@ export async function runJetBrainsNativeTask({
           );
         },
         async () => {
-          if (phase === "initial")
+          if (phase === "initial") {
+            const secrets = Object.entries(environment)
+              .filter(([name]) =>
+                /KEY|TOKEN|SECRET|PASSWORD|CAPABILITY/u.test(name),
+              )
+              .map(([, value]) => value);
             result.candidateCheckpoint = snapshotNativeCandidates(
               workspace,
               task.expectedFiles,
               outputDir,
-              Object.entries(environment)
-                .filter(([name]) =>
-                  /KEY|TOKEN|SECRET|PASSWORD|CAPABILITY/u.test(name),
-                )
-                .map(([, value]) => value),
+              secrets,
             );
-          await stopOwned(active, {
-            requireRunningOwner: true,
-            gracefulStop: requestIdeExit,
-            gracefulDeadline: Math.min(deadline, Date.now() + 30000),
-          });
-          active = null;
+            await stopHost();
+            result.candidateCheckpoint = retryNativeCandidateCheckpoint(
+              result.candidateCheckpoint,
+              { workspace, outputDir, secrets },
+            );
+          } else await stopHost();
         },
       );
       await waitForPortFree({

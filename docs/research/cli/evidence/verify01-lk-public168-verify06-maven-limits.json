@@ -1,0 +1,14 @@
+{
+  "schema": "chainlesschain.verify01-infrastructure-failure/v1",
+  "sampleId": "verify-06",
+  "entry": "linux-jetbrains",
+  "runId": 46766136917,
+  "jobId": 143093662671,
+  "artifactId": 15553658770,
+  "stage": "native UI preparation",
+  "dependency": "org.jetbrains.kotlin:kotlin-gradle-plugins-bom:1.9.24",
+  "registry": "repo.maven.apache.org",
+  "httpStatus": 429,
+  "physicalRequests": 0,
+  "reason": "Maven Central rate limited the Gradle dependency download before the model task started. The recovery handshake is required when the native host succeeds."
+}

@@ -1548,7 +1548,7 @@ export async function runNativeCampaign(options) {
         process.platform === "win32"
           ? "windows-case-insensitive; raw stream retained"
           : "native-case-sensitive";
-      if (recoveryEnabled)
+      if (recoveryEnabled && result.ok)
         assert.ok(
           row.model.recovery.some(
             (event) =>
