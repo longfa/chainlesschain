@@ -18,8 +18,19 @@ Windows 本地通过 1,482 项 CLI 和 VS Code Vitest 用例。JetBrains Gradle 
 
 三端候选包构建通过。原定 Windows VS Code `verify-02`、Windows JetBrains `verify-03` 及 macOS JetBrains `verify-18` 曾在前轮遇到过轮次耗尽，用这三个样本复测候选包。候选包与其任务项目使用同一修复提交 `704219f7aab198287c6430fbd41134a6e636566a`，沿用 40 轮和 48 次请求上限。候选运行按现有工作流配置使用 32,768 token 规划窗口。PR 另将 VS Code 版本递增到 `0.37.207` 以满足版本检查。[候选包身份](../verify01-package-sets/2026-12-02-lk-public170-fix-candidate.json) · [候选项目修订](../verify01-project-revisions/2026-12-02-lk-public170-fix-candidate.json)
 
+Windows VS Code `verify-02` 和 Windows JetBrains `verify-03` 均完成候选生成并通过独立验收。[VS Code 复测](https://github.com/longfa/chainlesschain/actions/runs/46906344492) · [JetBrains 复测](https://github.com/longfa/chainlesschain/actions/runs/46906345243)
+
 ## 本轮发现的问题
 
 公开版 Windows JetBrains `verify-21` 在第 22 次模型响应后触发 `CC_AGENT_REPEATED_FILE_READ`。运行期间先写出了 3,500 字节的 `verify-followup-21.test.js`，随后六批重复读取未取得进展。重启前快照与最终交付副本的 SHA-256 一致，均为 `914c70f0fafc7e692b3dccefb1d9063d342b294fe9edac761456d865f4bd51d8`。原生生成失败，候选内容留待独立验收。[失败任务](https://github.com/longfa/chainlesschain/actions/runs/46900235363/job/143538264292)
 
-CLI 在已确认预期文件被本轮改动、没有待处理写入的情况下，允许用当前预算内的一轮生成交付摘要。该轮隐藏所有工具。文件仍是占位内容，或模型继续请求工具、输出被截断、没有正文时，循环保留失败状态。`agent-core-read-file-range.test.js` 固定回复重放了已保存、未修改和模型尝试继续写入三个分支。
+Linux VS Code `verify-32` 在第 35 次模型响应后触发同一保护。运行已写出 2,922 字节的 `verify-followup-32.test.js`，文件 SHA-256 为 `c962eb02d0eefdc909ac516e2596f1cdb93dbea6d6e5b53ebddd7a9d67de294c`。两个入口都保留原始失败和候选供验收。[失败任务](https://github.com/longfa/chainlesschain/actions/runs/46900235363/job/143557073540)
+
+CLI 在已确认预期文件被本轮改动、没有待处理写入的情况下，允许用当前预算内的一轮生成交付摘要。该轮隐藏所有工具。文件仍是占位内容，或模型继续请求工具、输出被截断、没有正文时，循环保留失败状态。`agent-core-read-file-range.test.js` 固定回复重放了已保存、未修改和模型尝试继续写入三个分支。读取循环与交付恢复共 95 项通过、1 项跳过。[新候选包构建](https://github.com/longfa/chainlesschain/actions/runs/46910503949) · [候选包身份](../verify01-package-sets/2026-12-02-lk-public170-read-loop-candidate.json)
+
+## 宿主准备失败
+
+- Linux JetBrains `verify-15` 在 Gradle 配置阶段从 Maven Central 拉取 Kotlin BOM 等依赖时收到 HTTP 429，宿主自动重试仍受限。两个准备阶段都早于模型生成。[原始任务](https://github.com/longfa/chainlesschain/actions/runs/46900235363/job/143562233712)
+- Linux JetBrains `verify-24` 的 Gradle 日志显示无法解析 Kotlin BOM、JetBrains `structure-base` 等依赖。运行停在宿主准备，尚未开始模型生成。[原始任务](https://github.com/longfa/chainlesschain/actions/runs/46900235363/job/143563485468)
+
+两项均用同一公开包和原 Linux JetBrains 宿主配置重试。[宿主重试](https://github.com/longfa/chainlesschain/actions/runs/46912475421)

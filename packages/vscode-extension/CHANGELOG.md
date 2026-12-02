@@ -2,7 +2,7 @@
 
 ## [0.37.207] - Candidate
 
-- Keep the saved file list visible after reopening a conversation that stopped at its turn limit.
+- Keep the saved file list visible when switching back to a conversation that stopped at its turn limit.
 
 ## [0.37.206] - Candidate
 
