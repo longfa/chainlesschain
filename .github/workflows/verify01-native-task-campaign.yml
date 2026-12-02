@@ -31,6 +31,12 @@ on:
         required: true
         default: all
         options: [all, windows, linux, macos]
+      macos_runner:
+        description: "Alternate macOS image for an explicit LK sample retry after runner allocation fails"
+        type: choice
+        required: false
+        default: macos-15
+        options: [macos-15, macos-26]
       entries:
         description: "Run all entries or repeat a corrected native adapter"
         type: choice
@@ -152,6 +158,7 @@ jobs:
         shell: bash
         env:
           HOST_SELECTION: ${{ inputs.hosts || 'all' }}
+          MACOS_RUNNER: ${{ inputs.macos_runner || 'macos-15' }}
           ENTRY_SELECTION: ${{ inputs.entries || 'all' }}
           DELIVERY_RUN: ${{ inputs.accept_existing_run }}
           DELIVERY_COMMIT: ${{ inputs.accept_existing_commit }}
@@ -255,13 +262,15 @@ jobs:
               if (!run && !process.env.OPENAI_API_KEY?.trim()) throw new Error("Dedicated repository OPENAI_API_KEY is required; the Volcengine credential must not be reused");
               if (!run && Number(process.env.GITHUB_RUN_ATTEMPT || "1") !== 1) throw new Error("Reconcile the previous live attempt before a new OpenAI dispatch");
             }
-            const hosts = {windows: ["win32", "windows-latest"], linux: ["linux", "ubuntu-24.04"], macos: ["darwin", "macos-15"]};
             const selected = process.env.HOST_SELECTION;
+            const ids = parseNativeSampleIds(process.env.SAMPLE_SELECTION);
+            const macosRunner = process.env.MACOS_RUNNER;
+            if (macosRunner !== "macos-15" && (macosRunner !== "macos-26" || selected !== "macos" || provider !== "lk" || !ids || run)) throw new Error("Alternate macOS image requires explicit LK macOS generation samples");
+            const hosts = {windows: ["win32", "windows-latest"], linux: ["linux", "ubuntu-24.04"], macos: ["darwin", macosRunner]};
             if (selected !== "all" && !Object.hasOwn(hosts, selected)) throw new Error("unknown host");
             const entries = ["cli", "vscode", "jetbrains"].filter(entry => process.env.ENTRY_SELECTION === "all" || process.env.ENTRY_SELECTION === entry);
             if (!entries.length) throw new Error("unknown entry");
             let rows = Object.entries(hosts).filter(([name]) => selected === "all" || name === selected).flatMap(([, [platform, os]]) => entries.map(entry => ({group: `${platform}-${entry}`, os, entry})));
-            const ids = parseNativeSampleIds(process.env.SAMPLE_SELECTION);
             if (provider === "lk") assertNativePrereleaseProject(candidate, {...project, provider, sampleIds: ids});
             const sampleKey = ids ? [...ids].sort().join("-") : "all";
             if (sampleKey.length > 160 || !/^[a-z0-9-]+$/.test(sampleKey)) throw new Error("sample concurrency key exceeds canonical bounds");
