@@ -4,7 +4,7 @@ layout: home
 hero:
   name: ChainlessChain
   text: 去中心化个人 AI 管理平台
-  tagline: "CLI 0.166.168 与两个 IDE 插件已公开"
+  tagline: "CLI 0.166.170 与 Open VSX 0.37.206 已公开"
   image:
     src: /logo.png
     alt: ChainlessChain Logo
@@ -22,8 +22,8 @@ hero:
 features:
   - icon: ⚠️
     title: 会话恢复与可中断读取
-    details: "CLI 0.166.168 的终端在输入处理器就绪后才显示 Ready。升级后可用 cc doctor 检查 IDE 使用的 CLI。"
-    link: /chainlesschain/cli-ide-update-2026-11-30-168
+    details: "安装 CLI 0.166.170，使用 cc doctor 核对 IDE 的 CLI 路径与版本。"
+    link: /chainlesschain/cli-ide-update-2026-12-02-170
   - icon: 🔗
     title: CLI / IDE 与桌面目标草稿
     details: "CLI .140 修复损坏工具参数恢复与可信摘要；桌面目标草稿互通仍需匹配客户端构建、显式授权及原生确认，CLI 或插件发布不能替代产品验收。"
@@ -74,8 +74,8 @@ features:
     link: /chainlesschain/desktop-model-governance
   - icon: 🧑‍💻
     title: CLI 和 IDE 配套版本
-    details: "Open VSX 0.37.204 和 JetBrains 0.4.217 都推荐 CLI 0.166.168。使用 /model 切换下一轮模型。"
-    link: /chainlesschain/cli-ide-update-2026-11-30-168
+    details: "Open VSX 0.37.206 和 JetBrains 0.4.218 都推荐 CLI 0.166.170。使用 /model 切换下一轮模型。"
+    link: /chainlesschain/cli-ide-update-2026-12-02-170
   - icon: 🔐
     title: 安全优先
     details: 本地优先、权限控制、会话恢复、Process Broker、跨平台沙箱与加密配置清单共同保护 Agent 执行边界。
@@ -102,7 +102,7 @@ features:
 
 ## 当前公开版本（2026-11-29）
 
-CLI **0.166.168**、Open VSX **0.37.204** 和 JetBrains **0.4.217** 均已公开，两个插件都推荐 CLI **0.166.168**。运行 `npm i -g chainlesschain@0.166.168 --registry https://registry.npmjs.org` 安装，再用 `cc --version` 和 `cc doctor` 核对。 [升级指南与商店状态](/chainlesschain/cli-ide-update-2026-11-30-168)
+CLI **0.166.170**、Open VSX **0.37.206** 和 JetBrains **0.4.218** 已公开。运行 `npm i -g chainlesschain@0.166.170 --registry https://registry.npmjs.org` 安装，再用 `cc --version` 和 `cc doctor` 核对。 [升级指南与商店状态](/chainlesschain/cli-ide-update-2026-12-02-170)
 
 ## 历史发行与源码核对（2026-11-21）
 

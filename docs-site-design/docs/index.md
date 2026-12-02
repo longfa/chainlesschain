@@ -4,7 +4,7 @@ layout: home
 hero:
   name: ChainlessChain
   text: 系统设计文档
-  tagline: "CLI 0.166.168 与两个 IDE 插件已公开"
+  tagline: "CLI 0.166.170 与 Open VSX 0.37.206 已公开"
   image:
     src: /logo.png
     alt: ChainlessChain Logo
@@ -21,9 +21,9 @@ hero:
 
 features:
   - icon: 🛡️
-    title: CLI 与 IDE 运行时及 LK 模型目录
-    details: "核对交付文件和终态证据，记录验证会话在预算耗尽前的收尾及 IDE 重启检查点。"
-    link: /release-runtime-update-2026-11-30-168
+    title: CLI 与 IDE 的交付恢复
+    details: "核验预算检查点的保存文件，追踪请求阶段和 IDE 后台任务恢复。"
+    link: /release-runtime-update-2026-12-02-170
   - icon: 🏢
     title: 组织目标、授权记忆与站内通知（主线）
     details: 历史产品 .140 已包含显式巡检、多级审批、独立验收、共享记忆与授权通知；当前 .145 独立发行，记忆不自动注入模型。
@@ -94,9 +94,9 @@ features:
   </div>
 </div>
 
-## 当前运行时与发行（2026-11-29）
+## 当前运行时与发行（2026-12-02）
 
-CLI **0.166.168**、Open VSX **0.37.204** 和 JetBrains **0.4.217** 均已公开。此次更新核对实际交付文件和模型终态，在显式启用的验证会话内保留预算收尾与 JetBrains 重启前的检查点。CLI 在输入处理器就绪后才接收首轮交互。 [交付核对、终态诊断与 IDE 检查点](/release-runtime-update-2026-11-30-168) · [会话恢复和读取期限](/release-runtime-update-2026-11-29-167)
+CLI **0.166.170**、Open VSX **0.37.206** 和 JetBrains **0.4.218** 已公开。新版本在原预算内核验保存文件，记录请求阶段，并在两个 IDE 中显示后台恢复状态。 [交付检查点、请求诊断与 IDE 恢复](/release-runtime-update-2026-12-02-170) · [历史交付与终态设计](/release-runtime-update-2026-11-30-168)
 
 ## 历史发行与源码核对（2026-11-21）
 

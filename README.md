@@ -2,9 +2,9 @@
 
 ## 当前 CLI / IDE 公开版本
 
-CLI **0.166.170** 已在 npm 发布。运行 `npm i -g chainlesschain@0.166.170 --registry https://registry.npmjs.org` 安装，重启聊天宿主后执行 `cc --version` 和 `cc doctor`。配套 Open VSX **0.37.206** 和 JetBrains **0.4.218** 正在发布。 [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.170) · [升级说明](docs-site/docs/chainlesschain/cli-ide-update-2026-12-02-170.md) · [签名回读](https://github.com/longfa/chainlesschain/actions/runs/46879347910)
+CLI **0.166.170**、Open VSX **0.37.206** 和 JetBrains **0.4.218** 均已公开。两个插件都推荐此 CLI。运行 `npm i -g chainlesschain@0.166.170 --registry https://registry.npmjs.org` 安装，重启聊天宿主后执行 `cc --version` 和 `cc doctor`。 [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.170) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.206) · [JetBrains 下载](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1231274) · [升级说明](docs-site/docs/chainlesschain/cli-ide-update-2026-12-02-170.md)
 
-本轮完善回合预算用尽时的交付检查点、已保存文件核验和请求阶段诊断。发行限制为 `NOT_PAID_READY`、`NOT_ADMITTED` 和自动晋升 `HOLD`。
+本轮完善回合预算耗尽时的交付检查点、保存文件核验、请求阶段诊断和 IDE 后台任务恢复。发行限制为 `NOT_PAID_READY`、`NOT_ADMITTED` 和自动晋升 `HOLD`。 [运行时设计](docs/design/release-runtime-update-2026-12-02-170.md) · [VERIFY01 功能样本](docs/research/cli/verify01-lk-sol62-168-20261202/README.md) · [发布证据](docs/research/cli/evidence/release170-public/publication.json)
 
 ## 上一套已上架的 IDE 配对
 
