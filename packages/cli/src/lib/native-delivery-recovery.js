@@ -85,6 +85,7 @@ export async function createNativeDeliveryRecovery(options, env = process.env) {
   );
   let continued = false;
   return {
+    before,
     checkpoint: createDeliveryCheckpoint(cwd, before, options.signal),
     async continuation(remaining) {
       if (entry !== "cli" || continued || remaining < 1) return null;

@@ -20,6 +20,7 @@ import {
   createDeliveryCheckpoint,
   summarizeNativeModelResponse,
 } from "../lib/native-delivery-recovery.js";
+import { verifyDelivery } from "../lib/workspace-delivery-receipt.js";
 import { withProviderRequestAdmission } from "../lib/provider-request-admission.js";
 import {
   FORMAL_QUALITY_ALLOWED_FILES_ENV,
@@ -15535,6 +15536,8 @@ export async function* agentLoop(messages, options) {
   );
   const hermeticExecution = options.hermeticExecution === true;
   const nativeDeliveryRecovery = await createNativeDeliveryRecovery(options);
+  const deliveryBefore =
+    nativeDeliveryRecovery?.before ?? options.deliveryCheckpointSnapshot;
   const deliveryCheckpoint =
     nativeDeliveryRecovery?.checkpoint ||
     (options.deliveryCheckpointSnapshot
@@ -16166,7 +16169,27 @@ export async function* agentLoop(messages, options) {
       error.code = "CC_AGENT_REPEATED_REMOTE_READ";
       throw error;
     }
-    if (readFileLoopGuard.stalled && !readFileLoopGuard.hasEditRecoveryReads) {
+    const fileReadsStalled =
+      readFileLoopGuard.stalled && !readFileLoopGuard.hasEditRecoveryReads;
+    let deliverySynthesisRequired = false;
+    if (
+      fileReadsStalled &&
+      deliveryBefore &&
+      hasFileContentChanges &&
+      !prActionTask &&
+      !remoteReadLoopGuard.synthesisRequired &&
+      !options.reviewChanges &&
+      !toolContext.settingsHooks &&
+      backgroundSubAgents.size === 0 &&
+      pendingSubtreeMutations.size === 0
+    ) {
+      const receipt = await verifyDelivery(toolContext.cwd, deliveryBefore, {
+        signal,
+      }).catch(() => null);
+      throwIfAborted(signal);
+      deliverySynthesisRequired = receipt?.status === "verified";
+    }
+    if (fileReadsStalled && !deliverySynthesisRequired) {
       await _awaitBackgroundUsageSettlement(
         backgroundSubAgents,
         backgroundUsageFailureState,
@@ -16976,7 +16999,9 @@ export async function* agentLoop(messages, options) {
       ...(readToolRecoveryPaused ? ["read_file"] : []),
       ...(taskRecoveryTurn ? taskRecoveryTools : []),
       ...remoteRecoveryTools,
-      ...(prInvestigationExhausted || inspectionSynthesisRequired
+      ...(prInvestigationExhausted ||
+      inspectionSynthesisRequired ||
+      deliverySynthesisRequired
         ? getEffectiveToolDefinitions(effectiveToolOptions).map(
             (tool) => tool.function.name,
           )
@@ -17207,6 +17232,21 @@ export async function* agentLoop(messages, options) {
         },
       ];
       contextMemoryTrustedSystemIndexes.push(callMessages.length - 1);
+    }
+    if (deliverySynthesisRequired) {
+      callMessages = [
+        ...callMessages,
+        {
+          role: "system",
+          content:
+            "Repeated file reads made no progress. The expected files have verified changes. Give the final delivery summary now from the retained evidence. No tools may execute. Explicitly report unfinished work and any checks you did not run.",
+        },
+      ];
+      contextMemoryTrustedSystemIndexes.push(callMessages.length - 1);
+      yield {
+        type: "iteration-warning",
+        message: "Repeated reads stopped. Summarizing the saved deliverables.",
+      };
     }
 
     // Per-span unified ids (P2 observability): the run-level default attributes
@@ -17606,6 +17646,24 @@ export async function* agentLoop(messages, options) {
         );
       }
       compactionOptions = options;
+    }
+
+    if (deliverySynthesisRequired) {
+      if (
+        result?.finishReason === "length" ||
+        msg?.tool_calls?.length ||
+        typeof msg?.content !== "string" ||
+        !msg.content.trim()
+      ) {
+        const error = new Error(
+          "Repeated reads stopped after saving the expected files. The model did not provide a complete summary. Review the saved files to continue.",
+        );
+        error.code = "CC_AGENT_REPEATED_FILE_READ";
+        throw error;
+      }
+      yield { type: "response-complete", content: msg.content };
+      yield { type: "run-ended", runId, reason: "complete" };
+      return;
     }
 
     if (result?.finishReason === "length") {

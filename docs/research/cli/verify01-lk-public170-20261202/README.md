@@ -17,3 +17,9 @@ Windows 本地通过 1,482 项 CLI 和 VS Code Vitest 用例。JetBrains Gradle 
 ## 候选包复测
 
 三端候选包构建通过。原定 Windows VS Code `verify-02`、Windows JetBrains `verify-03` 及 macOS JetBrains `verify-18` 曾在前轮遇到过轮次耗尽，用这三个样本复测候选包。候选包与其任务项目使用同一修复提交 `704219f7aab198287c6430fbd41134a6e636566a`，沿用 40 轮和 48 次请求上限。候选运行按现有工作流配置使用 32,768 token 规划窗口。PR 另将 VS Code 版本递增到 `0.37.207` 以满足版本检查。[候选包身份](../verify01-package-sets/2026-12-02-lk-public170-fix-candidate.json) · [候选项目修订](../verify01-project-revisions/2026-12-02-lk-public170-fix-candidate.json)
+
+## 本轮发现的问题
+
+公开版 Windows JetBrains `verify-21` 在第 22 次模型响应后触发 `CC_AGENT_REPEATED_FILE_READ`。运行期间先写出了 3,500 字节的 `verify-followup-21.test.js`，随后六批重复读取未取得进展。重启前快照与最终交付副本的 SHA-256 一致，均为 `914c70f0fafc7e692b3dccefb1d9063d342b294fe9edac761456d865f4bd51d8`。原生生成失败，候选内容留待独立验收。[失败任务](https://github.com/longfa/chainlesschain/actions/runs/46900235363/job/143538264292)
+
+CLI 在已确认预期文件被本轮改动、没有待处理写入的情况下，允许用当前预算内的一轮生成交付摘要。该轮隐藏所有工具。文件仍是占位内容，或模型继续请求工具、输出被截断、没有正文时，循环保留失败状态。`agent-core-read-file-range.test.js` 固定回复重放了已保存、未修改和模型尝试继续写入三个分支。
