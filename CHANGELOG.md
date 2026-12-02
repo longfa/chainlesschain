@@ -11,6 +11,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed - cc CLI 0.166.169 and IDE pairing (candidate, 2026-12-02)
+
+- Request a bounded delivery checkpoint and report verified saved files when a task exhausts its turn budget.
+- Keep unknown custom-provider request outcomes visible and restrict automatic replay to confirmed connection failures before dispatch.
+- Document display-history and live cursors and surface background resume diagnostics in both IDEs.
+- Pair CLI 0.166.169 with Open VSX 0.37.206 and JetBrains 0.4.218. Both IDE candidates recommend CLI 0.166.169.
+- Refresh the root lockfile to the fixed cross-spawn versions 7.1.0 and 6.0.7.
+
 ### Fixed - cc CLI 0.166.168 and IDE pairing (candidate, 2026-11-30)
 
 - Keep unknown versioned Seed-family pricing unknown instead of applying an unrelated family fallback.
