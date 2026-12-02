@@ -137,8 +137,8 @@ export default defineConfig({
             link: "/modules/110-agent-platform-release-boundaries",
           },
           {
-            text: "CLI .170 交付检查点与请求诊断",
-            link: "/release-runtime-update-2026-12-02-170",
+            text: "CLI .171 交付收尾与停止诊断",
+            link: "/release-runtime-update-2026-12-03-171",
           },
           {
             text: "CLI .168 交付核对与终态诊断",

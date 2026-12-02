@@ -1,10 +1,10 @@
 # CLI Runtime 当前架构与实现
 
-## 2026-11-29 当前公开运行时
+## 2026-12-03 当前公开运行时
 
-CLI **0.166.170**、Open VSX **0.37.206** 和 JetBrains **0.4.218** 已公开。两个插件都推荐 CLI **0.166.170**。本轮完善预算耗尽时的交付检查点、文件收据、请求阶段诊断和 IDE 后台恢复。
+CLI **0.166.171**、Open VSX **0.37.207** 和 JetBrains **0.4.219** 已公开。两个插件都推荐此 CLI。连续读取停滞后，CLI 核对已保存的交付，并在现有轮次内生成摘要。VS Code 保留同一会话的文件提示，JetBrains 分别展示部分回复和预算诊断。
 
-发行限制为 NOT_PAID_READY / NOT_ADMITTED / HOLD。下文带日期的记录按各自版本查阅。 [交付检查点与请求诊断设计](./release-runtime-update-2026-12-02-170) · [用户升级指南](https://docs.chainlesschain.com/chainlesschain/cli-ide-update-2026-12-02-170.html)
+发行限制为 NOT_PAID_READY / NOT_ADMITTED / HOLD。下文带日期的记录按各自版本查阅。 [交付收尾与停止诊断设计](./release-runtime-update-2026-12-03-171) · [用户升级指南](https://docs.chainlesschain.com/chainlesschain/cli-ide-update-2026-12-03-171.html)
 
 历史 CLI **0.166.165** 已加入全屏输入、运行期间命令、下一轮模型切换和单独按 Esc 中断，当前公开版继续包含这些能力。 [全屏终端的运行时设计](https://design.chainlesschain.com/release-runtime-update-2026-11-26-164.html)
 

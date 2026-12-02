@@ -2,11 +2,15 @@
 
 ## 当前 CLI / IDE 公开版本
 
-CLI **0.166.170**、Open VSX **0.37.206** 和 JetBrains **0.4.218** 均已公开。两个插件都推荐此 CLI。运行 `npm i -g chainlesschain@0.166.170 --registry https://registry.npmjs.org` 安装，重启聊天宿主后执行 `cc --version` 和 `cc doctor`。 [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.170) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.206) · [JetBrains 下载](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1231274) · [升级说明](docs-site/docs/chainlesschain/cli-ide-update-2026-12-02-170.md)
+CLI **0.166.171**、Open VSX **0.37.207** 和 JetBrains **0.4.219** 已公开。两个插件都推荐此 CLI。运行 `npm i -g chainlesschain@0.166.171 --registry https://registry.npmjs.org` 安装，重启聊天宿主后执行 `cc --version` 和 `cc doctor`。 [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.171) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.207) · [JetBrains 下载](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1231387) · [升级说明](docs-site/docs/chainlesschain/cli-ide-update-2026-12-03-171.md)
 
-本轮完善回合预算耗尽时的交付检查点、保存文件核验、请求阶段诊断和 IDE 后台任务恢复。发行限制为 `NOT_PAID_READY`、`NOT_ADMITTED` 和自动晋升 `HOLD`。 [运行时设计](docs/design/release-runtime-update-2026-12-02-170.md) · [VERIFY01 功能样本](docs/research/cli/verify01-lk-sol62-168-20261202/README.md) · [发布证据](docs/research/cli/evidence/release170-public/publication.json)
+连续读取停滞后，CLI 核对已保存的交付，并在现有轮次内生成摘要。VS Code 保留同一会话的文件提示，JetBrains 分别展示部分回复和预算诊断。发行限制为 `NOT_PAID_READY`、`NOT_ADMITTED` 和自动晋升 `HOLD`。 [运行时设计](docs/design/release-runtime-update-2026-12-03-171.md) · [VERIFY01 逐项结果](docs/research/cli/verify01-lk-public170-20261202/README.md) · [发布证据](docs/research/cli/evidence/release171-public/publication.json)
 
-## 上一套已上架的 IDE 配对
+## CLI 0.166.170 的公开配对
+
+Open VSX 0.37.206 和 JetBrains 0.4.218 均推荐 CLI 0.166.170。 [上一版发布证据](docs/research/cli/evidence/release170-public/publication.json)
+
+## CLI 0.166.168 的历史配对
 
 CLI **0.166.168**、Open VSX **0.37.204** 和 JetBrains **0.4.217** 均已公开。两个插件都推荐该 CLI。运行 `npm i -g chainlesschain@0.166.168 --registry https://registry.npmjs.org` 安装，重启聊天宿主后执行 `cc --version` 和 `cc doctor`。 [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.168) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.204) · [JetBrains](https://plugins.jetbrains.com/plugin/32208-chainlesschain-ide/versions)
 

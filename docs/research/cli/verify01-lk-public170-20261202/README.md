@@ -40,6 +40,8 @@ CLI `0.166.171`、VS Code `0.37.207` 和 JetBrains `0.4.219` 候选包绑定同�
 
 Linux VS Code `verify-32` 用此候选包在 6 次模型响应后正常结束，候选测试与变异检查通过。固定输入回放验证最后轮次才保留摘要的分支。[新版候选复测](https://github.com/longfa/chainlesschain/actions/runs/46924948839)
 
+原生 Intel Mac 上的 JetBrains `verify-18` 用同一候选包在 5 次模型响应后完成交付，并通过独立验收。[macOS 候选复测](https://github.com/longfa/chainlesschain/actions/runs/46924951386)
+
 ## 候选验收问题
 
 Linux CLI `verify-04` 完成生成，候选的计价分组断言失败。它构造了两个各 272,001 token 的同档请求，却要求出现两个分组。用相同输入复查现有实现，结果是一个长上下文分组、两次调用、合计 544,002 token。边界对照的三次调用也归入一个标准分组。错误位于候选断言，本轮保留该样本失败。[独立验收](https://github.com/longfa/chainlesschain/actions/runs/46915837295/job/143587929219)
@@ -83,4 +85,4 @@ macOS 的 PDH 预检在独立安装 CLI 运行依赖时从 npm 收到 `ETARGET`�
 
 候选发布源码 `72fb6d210a3e42824ea283f97b46ed5f6b68181f` 包含上述预检修复，重新执行完整的 CLI CI 和 CLI Strict Sandbox 矩阵。[CLI CI](https://github.com/longfa/chainlesschain/actions/runs/46933693693) · [CLI Strict Sandbox](https://github.com/longfa/chainlesschain/actions/runs/46933693512)
 
-该提交的 Linux 集成分片发现一条进程恢复夹具会在子进程到达检查点前耗尽一秒租约。测试现在给实际子进程和恢复端注入同一初始时钟，保留真实进程终止与数据库恢复，并在恢复端从库内读取原租约截止时间后推进时钟。四条恢复和隔离旧进程的用例在本地通过。[失败分片](https://github.com/longfa/chainlesschain/actions/runs/46935141337/job/143657657211)
+该提交的 Linux 集成分片发现一条进程恢复夹具会在子进程到达检查点前耗尽一秒租约。测试现在给实际子进程和恢复端注入同一初始时钟，保留真实进程终止与数据库恢复，并在恢复端从库内读取原租约截止时间后推进时钟。四条恢复和隔离旧进程的用例在本地通过，修复后的发布提交通过同一 Linux 集成分片。[失败分片](https://github.com/longfa/chainlesschain/actions/runs/46935141337/job/143657657211) · [发布提交分片](https://github.com/longfa/chainlesschain/actions/runs/46937996826/job/143696884790)
