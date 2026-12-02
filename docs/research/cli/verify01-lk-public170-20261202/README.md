@@ -30,6 +30,16 @@ CLI 在已确认预期文件被本轮改动、没有待处理写入的情况下�
 
 `verify-32` 候选复测在第 23 轮已保存交付，最后 8 轮仍持续搜索或读取，最终用尽 40 轮。CLI 现在可在至少六轮连续读取并确认预期文件已有本轮改动后，把最后一个模型轮次用于无工具摘要。模型继续请求工具时，保持预算耗尽结果。两条用例先在旧代码上复现最后请求仍携带工具，修复后对应回归共 97 项通过、1 项跳过。[复测失败任务](https://github.com/longfa/chainlesschain/actions/runs/46914225046/job/143579031525)
 
+CLI `0.166.171`、VS Code `0.37.207` 和 JetBrains `0.4.219` 候选包绑定同一源码 `cffb5260f7b044ee115f71ac4d3b06b2d72d2f34`。该产物用于复测 `verify-32` 和 `verify-18`，以覆盖最后一个模型轮次的交付摘要与 macOS JetBrains 上的历史预算耗尽场景。[候选包构建](https://github.com/longfa/chainlesschain/actions/runs/46920111816) · [候选包身份](../verify01-package-sets/2026-12-02-lk-public170-release171-candidate.json)
+
+## 候选验收问题
+
+Linux CLI `verify-04` 完成生成，候选的计价分组断言失败。它构造了两个各 272,001 token 的同档请求，却要求出现两个分组。用相同输入复查现有实现，结果是一个长上下文分组、两次调用、合计 544,002 token。边界对照的三次调用也归入一个标准分组。错误位于候选断言，本轮保留该样本失败。[独立验收](https://github.com/longfa/chainlesschain/actions/runs/46915837295/job/143587929219)
+
+Linux VS Code `verify-14` 的候选对同一组合法 GIF 与损坏 PNG 提出了冲突的断言，一处要求 `resolveImages` 报告 `Image 2` 并拒绝该组，另一处要求调用成功返回 GIF。实际接口在派发前拒绝整个组合，并报告损坏项位置。[独立验收](https://github.com/longfa/chainlesschain/actions/runs/46915837295/job/143587929352)
+
+Windows VS Code `verify-11` 的原实现与候选检查通过。变异版把已完成的交互暴露为待处理状态，候选在到达断言前因交互已结算而抛出异常。验收要求候选通过断言识别变异，本样本按 `MUTANT_NOT_REJECTED_BY_ASSERTION` 记录失败。[独立验收](https://github.com/longfa/chainlesschain/actions/runs/46915839149/job/143588408386)
+
 ## 宿主准备失败
 
 - Linux JetBrains `verify-15` 在 Gradle 配置阶段从 Maven Central 拉取 Kotlin BOM 等依赖时收到 HTTP 429，宿主自动重试仍受限。两个准备阶段都早于模型生成。[原始任务](https://github.com/longfa/chainlesschain/actions/runs/46900235363/job/143562233712)
@@ -37,6 +47,6 @@ CLI 在已确认预期文件被本轮改动、没有待处理写入的情况下�
 
 两项均用同一公开包和原 Linux JetBrains 宿主配置重试。[宿主重试](https://github.com/longfa/chainlesschain/actions/runs/46912475421)
 
-`verify-15` 在重试中完成原生生成。`verify-24` 重试时 Gradle 准备成功，随后模型提供方返回 `HTTP 403 / DIAGNOSTIC_LK_PROVIDER_ERROR`，运行仍失败。两次 `verify-24` 的失败分别发生在宿主准备和提供方请求阶段。[重试失败任务](https://github.com/longfa/chainlesschain/actions/runs/46912475421/job/143572713327)
+`verify-15` 在重试中完成原生生成并通过独立验收。`verify-24` 重试时 Gradle 准备成功，随后模型提供方返回 `HTTP 403 / DIAGNOSTIC_LK_PROVIDER_ERROR`，运行仍失败。两次 `verify-24` 的失败分别发生在宿主准备和提供方请求阶段。[重试通过任务](https://github.com/longfa/chainlesschain/actions/runs/46912475421/job/143581098442) · [重试失败任务](https://github.com/longfa/chainlesschain/actions/runs/46912475421/job/143572713327)
 
-默认 macOS 执行器长时间未分配。同仓库 `macos-15-intel` 已完成 VS Code 宿主诊断，也已分配 JetBrains 诊断宿主。工作流为明确列出样本的 LK macOS 复测增加该执行器，按实际 `darwin/x64` 记录。默认配置仍分配 `macos-15`。[宿主诊断](https://github.com/longfa/chainlesschain/actions/runs/46903964191)
+默认 macOS 执行器长时间未分配。同仓库 `macos-15-intel` 已完成 VS Code 宿主诊断，也已分配 JetBrains 诊断宿主。将未启动的 15 个样本改用该原生执行器，按实际 `darwin/x64` 记录。[宿主诊断](https://github.com/longfa/chainlesschain/actions/runs/46903964191) · [CLI 样本](https://github.com/longfa/chainlesschain/actions/runs/46916597257) · [VS Code 样本](https://github.com/longfa/chainlesschain/actions/runs/46916598305) · [JetBrains 样本](https://github.com/longfa/chainlesschain/actions/runs/46916596395)
