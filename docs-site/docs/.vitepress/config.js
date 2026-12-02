@@ -444,7 +444,7 @@ export default defineConfig({
               collapsed: true,
               items: [
                 {
-                  text: "当前 CLI Runtime 实现 (推荐 / npm 0.166.24)",
+                  text: "CLI Runtime 当前实现与发行记录",
                   link: "/chainlesschain/cli-runtime-current",
                 },
                 {
@@ -1456,6 +1456,10 @@ export default defineConfig({
                   link: "/chainlesschain/cli-ide-update-2026-11-10-146",
                 },
                 {
+                  text: "12-02 .170 交付检查点与请求诊断",
+                  link: "/design/release-runtime-update-2026-12-02-170",
+                },
+                {
                   text: "11-30 .168 交付核对与终态诊断",
                   link: "/design/release-runtime-update-2026-11-30-168",
                 },
@@ -1685,6 +1689,10 @@ export default defineConfig({
               text: "当前运行时",
               collapsed: true,
               items: [
+                {
+                  text: "12-02 .170 交付检查点与请求诊断",
+                  link: "/design/release-runtime-update-2026-12-02-170",
+                },
                 {
                   text: "11-30 .168 交付核对与终态诊断",
                   link: "/design/release-runtime-update-2026-11-30-168",
