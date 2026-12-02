@@ -2,11 +2,15 @@
 
 ## Current CLI / IDE release
 
-CLI **0.166.170**, Open VSX **0.37.206**, and JetBrains **0.4.218** are publicly available. Both extensions recommend this CLI. Install with `npm i -g chainlesschain@0.166.170 --registry https://registry.npmjs.org`, restart the chat host, and run `cc --version` and `cc doctor`. [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.170) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.206) · [JetBrains download](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1231274) · [Upgrade notes](docs-site/docs/chainlesschain/cli-ide-update-2026-12-02-170.md)
+CLI **0.166.171**, Open VSX **0.37.207**, and JetBrains **0.4.219** are publicly available. Both extensions recommend this CLI. Install with `npm i -g chainlesschain@0.166.171 --registry https://registry.npmjs.org`, restart the chat host, and run `cc --version` and `cc doctor`. [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.171) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.207) · [JetBrains download](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1231387) · [Upgrade notes](docs-site/docs/chainlesschain/cli-ide-update-2026-12-03-171.md)
 
-This release improves delivery checkpoints when a turn runs out of budget, verification of saved files, request-stage diagnostics, and background recovery in both IDEs. Release limits are `NOT_PAID_READY`, `NOT_ADMITTED`, and automatic promotion `HOLD`. [Runtime design](docs/design/release-runtime-update-2026-12-02-170.md) · [VERIFY01 functional samples](docs/research/cli/verify01-lk-sol62-168-20261202/README.md) · [Publication evidence](docs/research/cli/evidence/release170-public/publication.json)
+The CLI verifies saved deliverables and can summarize them within the current turn budget after a read stall. VS Code retains saved-file notices, and JetBrains shows partial replies and budget diagnostics separately. Release limits are `NOT_PAID_READY`, `NOT_ADMITTED`, and automatic promotion `HOLD`. [Runtime design](docs/design/release-runtime-update-2026-12-03-171.md) · [VERIFY01 sample results](docs/research/cli/verify01-lk-public170-20261202/README.md) · [Publication evidence](docs/research/cli/evidence/release171-public/publication.json)
 
-## Previous public IDE pairing
+## CLI 0.166.170 public pairing
+
+Open VSX 0.37.206 and JetBrains 0.4.218 recommend CLI 0.166.170. [Previous publication evidence](docs/research/cli/evidence/release170-public/publication.json)
+
+## CLI 0.166.168 historical pairing
 
 CLI **0.166.168**, Open VSX **0.37.204**, and JetBrains **0.4.217** are publicly available. Both extensions recommend this CLI. Install with `npm i -g chainlesschain@0.166.168 --registry https://registry.npmjs.org`, restart the chat host, and run `cc --version` and `cc doctor`. [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.168) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.204) · [JetBrains](https://plugins.jetbrains.com/plugin/32208-chainlesschain-ide/versions)
 

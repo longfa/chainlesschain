@@ -45,8 +45,8 @@ const items = english
     )}
     <p class="mt-3 text-sm text-muted">
       {english
-        ? "Run cc agent for the fullscreen terminal and use /model to select the next turn’s model. The release adds a bounded delivery checkpoint with verified saved files, shows the request stage when a provider outcome is uncertain, and brings background recovery diagnostics into both IDEs."
-        : "运行 cc agent 打开全屏终端，用 /model 选择下一轮模型。本轮在原预算内请求交付检查点并核验保存文件，保留结果不明确时的请求阶段，并在两个 IDE 中显示后台恢复诊断。"}
+        ? "Run cc agent for the fullscreen terminal and use /model to select the next turn’s model. The CLI verifies saved deliverables and can summarize them within the current turn budget after a read stall. VS Code retains saved-file notices, and JetBrains shows partial replies and budget diagnostics separately."
+        : "运行 cc agent 打开全屏终端，用 /model 选择下一轮模型。连续读取停滞后，CLI 核对已保存的交付，并在现有轮次内生成摘要。VS Code 保留同一会话的文件提示，JetBrains 分别展示部分回复和预算诊断。"}
       <a class="text-ember hover:underline" href={releaseStatus.runtimeDesign}>{english ? " Runtime design and release evidence" : " 运行时设计与发行证据"}</a>
     </p>
     <p class="mt-3 text-sm text-muted">
@@ -103,14 +103,14 @@ const items = english
     </p>
     <p class="mt-3 text-sm text-muted">
       {english
-        ? "The public CLI 0.166.168 VERIFY01 functional campaign with LK GPT-6.2 Sol recorded 25/45 strict passes after rechecking the same artifacts. The sample set includes 12 equivalent cases run on alternate platforms."
-        : "公开 CLI 0.166.168 的 LK GPT-6.2 Sol VERIFY01 功能批次复验同批产物后，严格通过 25/45。样本含 12 项在替代平台执行的等价用例。"}
-      <a class="text-ember hover:underline" href="https://github.com/longfa/chainlesschain/blob/main/docs/research/cli/verify01-lk-sol62-168-20261202/README.md">{english ? "Sample results ↗" : "逐项结果 ↗"}</a>
+        ? "The public CLI 0.166.170 VERIFY01 campaign with LK GPT-6.2 Sol produced independent results for all 45 samples and recorded 31 strict passes. Ten macOS cases used Windows or Linux for functional testing."
+        : "公开 CLI 0.166.170 的 LK GPT-6.2 Sol VERIFY01 全部 45 项均有独立验收结果，严格通过 31 项。10 项原定 macOS 用例使用 Windows 或 Linux 功能补测。"}
+      <a class="text-ember hover:underline" href="https://github.com/longfa/chainlesschain/blob/main/docs/research/cli/verify01-lk-public170-20261202/README.md">{english ? "Sample results ↗" : "逐项结果 ↗"}</a>
     </p>
     <p class="mt-3 text-sm text-muted">
       {english
-        ? `CLI ${releaseStatus.recommendedCliVersion} adds no model-task acceptance. The corrected Volcengine .140 round passed generation for 39/45 and strict review for 24/45. Its historical count is 36/45 with 9 remaining, including verify-06 with candidate-only qualification. Sol recorded 41/45 on the original frozen project, 45/45 across revisions and 2/4 in the repaired cohort. Release limits are NOT_PAID_READY, NOT_ADMITTED and HOLD. Microsoft Marketplace is deferred.`
-        : `CLI ${releaseStatus.recommendedCliVersion} 本次未新增模型任务验收。火山 .140 修正轮生成 39/45、严格验收 24/45。历史累计 36/45、剩 9 项，保留 verify-06 仅候选通过的限定。Sol 原冻结项目 41/45、跨版本 45/45、独立修正批次 2/4。发行限制为 NOT_PAID_READY、NOT_ADMITTED 和 HOLD，Microsoft Marketplace 暂缓。`}
+        ? `CLI ${releaseStatus.recommendedCliVersion} passed targeted candidate replays. The corrected Volcengine .140 round passed generation for 39/45 and strict review for 24/45. Its historical count is 36/45 with 9 remaining, including verify-06 with candidate-only qualification. Sol recorded 41/45 on the original frozen project, 45/45 across revisions and 2/4 in the repaired cohort. Release limits are NOT_PAID_READY, NOT_ADMITTED and HOLD. Microsoft Marketplace is deferred.`
+        : `CLI ${releaseStatus.recommendedCliVersion} 已通过新版候选的针对性复测。火山 .140 修正轮生成 39/45、严格验收 24/45。历史累计 36/45、剩 9 项，保留 verify-06 仅候选通过的限定。Sol 原冻结项目 41/45、跨版本 45/45、独立修正批次 2/4。发行限制为 NOT_PAID_READY、NOT_ADMITTED 和 HOLD，Microsoft Marketplace 暂缓。`}
     </p>
     <div class="mt-6 flex flex-wrap gap-4">
       <a class="btn-ghost" href={`https://open-vsx.org/api/chainlesschain/chainlesschain-ide/${releaseStatus.openVsxVersion}/file/chainlesschain.chainlesschain-ide-${releaseStatus.openVsxVersion}.vsix`}>{english ? "Download VSIX" : "下载 VSIX"} {releaseStatus.openVsxVersion} ↗</a>

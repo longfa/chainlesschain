@@ -4,7 +4,7 @@ layout: home
 hero:
   name: ChainlessChain
   text: 系统设计文档
-  tagline: "CLI 0.166.170 与 Open VSX 0.37.206 已公开"
+  tagline: "CLI 0.166.171 与 Open VSX 0.37.207 已公开"
   image:
     src: /logo.png
     alt: ChainlessChain Logo
@@ -22,8 +22,8 @@ hero:
 features:
   - icon: 🛡️
     title: CLI 与 IDE 的交付恢复
-    details: "核验预算检查点的保存文件，追踪请求阶段和 IDE 后台任务恢复。"
-    link: /release-runtime-update-2026-12-02-170
+    details: "核验读取停滞前的交付，查看 IDE 保存的文件和预算诊断。"
+    link: /release-runtime-update-2026-12-03-171
   - icon: 🏢
     title: 组织目标、授权记忆与站内通知（主线）
     details: 历史产品 .140 已包含显式巡检、多级审批、独立验收、共享记忆与授权通知；当前 .145 独立发行，记忆不自动注入模型。
@@ -41,8 +41,8 @@ features:
     details: 覆盖知识库、社交、交易、AI引擎、安全、企业、去中心化基础设施、Web3、低代码平台、自进化AI、CLI分发系统、CLI高级功能、AI媒体创作、AI文档创作、Web管理界面、Personal Data Hub、iOS Phase 1-6、远程操控 Plan A/B/C、MTC v0.11 联邦等全部子系统的详细设计
 
   - icon: 🏗️
-    title: CLI .167 与验收边界
-    details: CLI .167 / Open VSX .203 与 JetBrains .216 已公开，后者配 CLI .166；本轮文档不新增模型任务验收，历史各轮成绩分开保留。NOT_PAID_READY、NOT_ADMITTED、HOLD 不变。
+    title: CLI .171 与验收边界
+    details: 公开版 0.166.170 的 36+9 有 31 项严格通过。0.166.171 候选通过针对性复测，付费和原生准入仍分别为 NOT_PAID_READY、NOT_ADMITTED，自动晋升为 HOLD。
     link: /cli-runtime-current
   - icon: 📝
     title: IDE 任务记录与新会话交接
@@ -94,9 +94,9 @@ features:
   </div>
 </div>
 
-## 当前运行时与发行（2026-12-02）
+## 当前运行时与发行（2026-12-03）
 
-CLI **0.166.170**、Open VSX **0.37.206** 和 JetBrains **0.4.218** 已公开。新版本在原预算内核验保存文件，记录请求阶段，并在两个 IDE 中显示后台恢复状态。 [交付检查点、请求诊断与 IDE 恢复](/release-runtime-update-2026-12-02-170) · [历史交付与终态设计](/release-runtime-update-2026-11-30-168)
+CLI **0.166.171**、Open VSX **0.37.207** 和 JetBrains **0.4.219** 已公开。两个插件都推荐此 CLI。连续读取停滞后，CLI 核对已保存的交付，并在现有轮次内生成摘要。VS Code 保留同一会话的文件提示，JetBrains 分别展示部分回复和预算诊断。 [交付收尾与 IDE 停止诊断](/release-runtime-update-2026-12-03-171) · [历史交付与终态设计](/release-runtime-update-2026-11-30-168)
 
 ## 历史发行与源码核对（2026-11-21）
 
