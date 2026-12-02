@@ -44,7 +44,7 @@ cc doctor
 
 ## 测试覆盖
 
-已完成的本地修复回归、候选验证及原生触发样本记录在 [改进与验收清单](https://github.com/longfa/chainlesschain/blob/main/VERIFY01-cli-and-ide-plugin-improvements.md)。指定五项行为变异各有独立通过尝试，首装自检通过，JetBrains 的检查点与重启通过。同次模型生成的预览断言仍记为失败。两个 IDE 的正式发布工作流均通过，含 macOS 宿主检查。CLI 的测试范围及三个公开制品的回读结果见发布凭证。 [发布凭证](https://github.com/longfa/chainlesschain/blob/main/docs/research/cli/evidence/release168-public/publication.json)
+已完成的本地修复回归、候选验证及原生触发样本记录在 [改进与验收清单](https://github.com/longfa/chainlesschain/blob/main/docs/research/cli/verify01-cli-and-ide-plugin-improvements.md)。指定五项行为变异各有独立通过尝试，首装自检通过，JetBrains 的检查点与重启通过。同次模型生成的预览断言仍记为失败。两个 IDE 的正式发布工作流均通过，含 macOS 宿主检查。CLI 的测试范围及三个公开制品的回读结果见发布凭证。 [发布凭证](https://github.com/longfa/chainlesschain/blob/main/docs/research/cli/evidence/release168-public/publication.json)
 
 恢复源码的 92 项 Node 检查及 251 项 Vitest 检查通过；修复修订清单路径校验后，完整本地原生预检 181 项通过。已安装 Actions 候选包的受控接口测试覆盖首装自检、一次续跑后交付及持续未交付仍失败。当前 v3 CLI168 的实际 Windows 安装包另通过四项受控集成回归：一次续跑后交付、持续未交付仍失败、原三轮预算内收尾成功，以及忽略收尾仍严格耗尽失败。安装后的 18 项源码摘要及零模型请求的版本/帮助自检均通过。这些本地结果不能替代最终发行提交的 Actions 矩阵或真实模型样本。
 
@@ -78,5 +78,5 @@ cc doctor
 
 - [安装指南](./installation) · [IDE 插件](./ide-plugin)
 - [上一轮公开发行说明](./cli-ide-update-2026-11-29-167)
-- [改进与验收清单](https://github.com/longfa/chainlesschain/blob/main/VERIFY01-cli-and-ide-plugin-improvements.md)
+- [改进与验收清单](https://github.com/longfa/chainlesschain/blob/main/docs/research/cli/verify01-cli-and-ide-plugin-improvements.md)
 - [发行准备 PR](https://github.com/longfa/chainlesschain/pull/55)

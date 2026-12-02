@@ -1,8 +1,8 @@
 # VERIFY01 CLI / IDE 修复实施与下一轮验收
 
-更新：2026-11-30。依据 [46228995428 失败分析](VERIFY01-36-plus-9-failure-analysis.md)。目标是提高下一次完整 36+9 单轮通过率；验收仍要求生成、候选、baseline、所有行为变异及证据绑定全部满足，不以调整分母或合并历史轮次达到 45/45。
+更新：2026-11-30。依据 [46228995428 失败分析](./verify01-36-plus-9-failure-analysis.md)。目标是提高下一次完整 36+9 单轮通过率；验收仍要求生成、候选、baseline、所有行为变异及证据绑定全部满足，不以调整分母或合并历史轮次达到 45/45。
 
-本地检查及代码摘要记录在 [修复验证收据](docs/research/cli/evidence/verify01-recovery-local-validation.json)。
+本地检查及代码摘要记录在 [修复验证收据](./evidence/verify01-recovery-local-validation.json)。
 
 ## 1. 已实现的改动
 
@@ -17,7 +17,7 @@
 | LK 无自动汇总                              | verify01-native-acceptance-report.mjs；.github/workflows/verify01-native-task-campaign.yml                                                                    | 完整 LK/OpenAI 运行即使样本失败也汇总；校验 source、project、plan、package、逐样本结果和收据 SHA-256；缺失报告 INSUFFICIENT_EVIDENCE |
 | 扩容后单作业超时风险                       | 同一 workflow 的 validate matrix                                                                                                                              | 新 LK 档全部逐样本拆分为 45 个 job，保留 9 并发上限；旧运行矩阵不变                                                                  |
 
-执行档：[2026-11-30-lk-public167-recovery.json](docs/research/cli/verify01-package-sets/2026-11-30-lk-public167-recovery.json)。保留已核实的公开软件包版本，不把本次代码修复写成已发布 CLI。执行策略与 manifest 是新身份，旧任务目录、原轮结果均不改写。
+执行档：[2026-11-30-lk-public167-recovery.json](./verify01-package-sets/2026-11-30-lk-public167-recovery.json)。保留已核实的公开软件包版本，不把本次代码修复写成已发布 CLI。执行策略与 manifest 是新身份，旧任务目录、原轮结果均不改写。
 
 ## 2. 每类失败如何复测
 
@@ -57,13 +57,13 @@ node packages/cli/scripts/verify01-native-acceptance-report.mjs --input-dir .tmp
 
 计价触发样本的本地回放只调整了导入路径，两个用例通过。其余 19 份原始错误输出重放只验证诊断和失败守卫，没有冒充模型重跑。
 
-补充 [macOS CLI 首装分页重放](docs/research/cli/evidence/verify01-darwin-pagination-cycle.json) 已确认超时原因：原冻结源码正常遍历两页后结束，原变异让 `limit=1` 的游标重复停在 `before=1`，候选的无界循环不会退出。加入重复游标断言的分页控制允许正常实现、立即以 AssertionError 拒绝该变异，证明下一轮“循环有界”指导对应真实触发条件。重放未调用模型，不改原轮成绩，也不宣称通过该候选的其他变异要求。
+补充 [macOS CLI 首装分页重放](./evidence/verify01-darwin-pagination-cycle.json) 已确认超时原因：原冻结源码正常遍历两页后结束，原变异让 `limit=1` 的游标重复停在 `before=1`，候选的无界循环不会退出。加入重复游标断言的分页控制允许正常实现、立即以 AssertionError 拒绝该变异，证明下一轮“循环有界”指导对应真实触发条件。重放未调用模型，不改原轮成绩，也不宣称通过该候选的其他变异要求。
 
 ## 4. 下一轮冻结与执行
 
 修复产品源码必须纳入新的 projectCommit。只换预算 manifest 而不传源码 revision，会继续测试旧 b2aa3aba 项目，Seed 问题仍在。新 revision 使用精确 40 位提交哈希，改用独立交付路径，并从源码归档排除 docs/research、评测脚本、旧候选、失败分析与回放夹具。
 
-已将隔离验证的修复提交 `f70f1fa483ec030e4aedae0644613defbfc99bad` 冻结到 [下轮源码身份](docs/research/cli/verify01-project-revisions/2026-11-30-lk-recovery.json)。派生计划指纹为 `sha256:13291c10036383726cdcb40828b2193bdcd252927074d317859b8d400d2f0c25`，已通过 36 任务、45 样本的契约校验。
+已将隔离验证的修复提交 `f70f1fa483ec030e4aedae0644613defbfc99bad` 冻结到 [下轮源码身份](./verify01-project-revisions/2026-11-30-lk-recovery.json)。派生计划指纹为 `sha256:13291c10036383726cdcb40828b2193bdcd252927074d317859b8d400d2f0c25`，已通过 36 任务、45 样本的契约校验。
 
 身份文件使用以下命令生成；它采用独占创建，已有文件不能覆盖。后续源码再次变化时须另建文件名和身份：
 
@@ -75,11 +75,11 @@ node packages/cli/scripts/verify01-lk-followup.mjs --project-commit f70f1fa483ec
 
 这条组合入口已补回归：修改前会因旧规则要求 `revisionBinding=null` 而拒绝有效的新轮；修复后，同提交组合允许执行，旧源码/旧包错配、未知或重复样本、缺失恢复模块摘要均被拒绝。相关 provider、projection、预发布包及预算测试共 29 项通过。候选构建使用 `.github/workflows/verify01-prerelease-packages.yml`，只生成带原始字节摘要的 CLI/IDE 产物，不发布 npm 或插件商店；产物构建成功并校验后才能填写新的 runId、artifactId 和文件摘要，不能沿用旧公开包的身份。
 
-Windows 隔离 npm 安装已通过，实际安装包的 lock integrity、18 个源码摘要、恢复模块加载、`--version` 和 `--help` 均已核实；原 Seed 候选的两个用例只修改导入到该安装包后再次通过。[候选验证收据](docs/research/cli/evidence/verify01-runtime-bbed-candidate-validation.json) 记录了产物来源、源码身份、安装命令与输出摘要。安装使用 `--ignore-scripts`，不代表原生模块构建或完整首装通过。
+Windows 隔离 npm 安装已通过，实际安装包的 lock integrity、18 个源码摘要、恢复模块加载、`--version` 和 `--help` 均已核实；原 Seed 候选的两个用例只修改导入到该安装包后再次通过。[候选验证收据](./evidence/verify01-runtime-bbed-candidate-validation.json) 记录了产物来源、源码身份、安装命令与输出摘要。安装使用 `--ignore-scripts`，不代表原生模块构建或完整首装通过。
 
 正式派发前应核对该修复提交的 GitHub 三平台 CLI CI / Strict Sandbox 结果。所选模型和平台的完整 45 项实跑才是最终验证，本地通过不能替代平台结果。若需要发布软件包，继续使用 GitHub Actions OIDC，并遵循子包 → CLI → IDE → 移动/PC 的既有发布顺序。
 
-已构建的组合候选绑定到 `bbed2dd6dbea711b763a87654d35fef174a96175`：[预发布 manifest](docs/research/cli/verify01-package-sets/2026-11-30-lk-runtime-candidate.json) 与 [对应源码身份](docs/research/cli/verify01-project-revisions/2026-11-30-lk-runtime-recovery.json)。[Actions 46414791109](https://github.com/longfa/chainlesschain/actions/runs/46414791109) 的三个构建作业成功，实际产物为 CLI `0.166.167`、VS Code `0.37.203`、JetBrains `0.4.217`，均未发布。已下载并验证三个文件的 SHA-256、SHA-512、大小和构建来源，18 个 CLI 源文件摘要与该提交逐一一致，包含恢复模块；36 任务、45 样本的派生契约及 42 个变异锚点均校验通过。派生计划指纹为 `sha256:ff0711481754b650d22208886aab4d2a57ae4f465368782a41cd50e65216f47e`。这批冻结产物不包含后续 `4acfaf0f1a` 的逐响应尺寸与物理配额诊断；验证后续改动时必须使用另一批同提交产物，不能复用本批身份。
+已构建的组合候选绑定到 `bbed2dd6dbea711b763a87654d35fef174a96175`：[预发布 manifest](./verify01-package-sets/2026-11-30-lk-runtime-candidate.json) 与 [对应源码身份](./verify01-project-revisions/2026-11-30-lk-runtime-recovery.json)。[Actions 46414791109](https://github.com/longfa/chainlesschain/actions/runs/46414791109) 的三个构建作业成功，实际产物为 CLI `0.166.167`、VS Code `0.37.203`、JetBrains `0.4.217`，均未发布。已下载并验证三个文件的 SHA-256、SHA-512、大小和构建来源，18 个 CLI 源文件摘要与该提交逐一一致，包含恢复模块；36 任务、45 样本的派生契约及 42 个变异锚点均校验通过。派生计划指纹为 `sha256:ff0711481754b650d22208886aab4d2a57ae4f465368782a41cd50e65216f47e`。这批冻结产物不包含后续 `4acfaf0f1a` 的逐响应尺寸与物理配额诊断；验证后续改动时必须使用另一批同提交产物，不能复用本批身份。
 
 两个方案的 workflow_dispatch 参数如下；组合候选用于同时验证源码修复和恢复运行时：
 

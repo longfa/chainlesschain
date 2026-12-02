@@ -54,7 +54,7 @@ CLI 发布提交为 `53c6bf14167284cf51ebbdd8cf69ae9701bfb914`。仓库核对了
 
 ## 已验证证据与限制
 
-逐样本结果及原始失败记录在 [原生证据](https://github.com/longfa/chainlesschain/blob/main/docs/research/cli/evidence/verify01-cli-ide-runtime-v2-native-validation.json) 和 [实施验收清单](https://github.com/longfa/chainlesschain/blob/main/VERIFY01-cli-and-ide-plugin-improvements.md)。首装、verify-07/10、Stats 修复后的 verify-13 及 verify-30 已有独立验收通过的分项证据。verify-33 的宿主、收尾与重启通过，生成的预览测试仍记为失败。新运行时 verify19 的生成及独立验收均已通过。 [v3 原生证据](https://github.com/longfa/chainlesschain/blob/main/docs/research/cli/evidence/verify01-cli-ide-runtime-v3-native-validation.json)
+逐样本结果及原始失败记录在 [原生证据](https://github.com/longfa/chainlesschain/blob/main/docs/research/cli/evidence/verify01-cli-ide-runtime-v2-native-validation.json) 和 [实施验收清单](https://github.com/longfa/chainlesschain/blob/main/docs/research/cli/verify01-cli-and-ide-plugin-improvements.md)。首装、verify-07/10、Stats 修复后的 verify-13 及 verify-30 已有独立验收通过的分项证据。verify-33 的宿主、收尾与重启通过，生成的预览测试仍记为失败。新运行时 verify19 的生成及独立验收均已通过。 [v3 独立复测](https://github.com/longfa/chainlesschain/actions/runs/46445024351)
 
 单项复验、不同执行提交以及历史轮次分别保留，不拼接为新的完整 45/45，也不把受控接口测试算成真实模型成绩。模型测试写错 DOM 预览形态可以导致候选失败，即使同一次 IDE 的预算收尾、快照与重启已经通过。
 

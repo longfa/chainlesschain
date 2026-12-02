@@ -7,7 +7,7 @@
 - 运行：[46228995428](https://github.com/longfa/chainlesschain/actions/runs/46228995428)，执行源 `f23fe0c07e06866d93b1f9f89c92987c0f27040f`，项目快照 `b2aa3aba082873570e85dce39b00754e5504ff37`。
 - 模型 `gpt-6.2-sol`，LK 端点；CLI 0.166.167、Open VSX 0.37.203、JetBrains 0.4.216；宿主 VS Code 1.132.0、IntelliJ IDEA 2025.2。JetBrains 的 Marketplace 推荐 CLI 仍为 0.166.166，本轮实际测试 CLI 为 0.166.167。
 - 本地原始产物根目录：`.tmp/v1acc-46228995428/`，含 21 个独立验收产物目录、45 份 `result.json` 及其摘要和收据。
-- [逐样本审计证据](docs/research/cli/evidence/verify01-46228995428-analysis.json)保存原始结果、收据的 SHA-256、相对路径、失败阶段、用例名和错误摘要；[19 份原始失败输出](packages/cli/test-node/fixtures/verify01-46228995428-runner-failures.json)用于离线重放解析器。重放解析器不等于重新运行模型或 Docker 中的测试。
+- [逐样本审计证据](./evidence/verify01-46228995428-analysis.json)保存原始结果、收据的 SHA-256、相对路径、失败阶段、用例名和错误摘要；[19 份原始失败输出](../../../packages/cli/test-node/fixtures/verify01-46228995428-runner-failures.json)用于离线重放解析器。重放解析器不等于重新运行模型或 Docker 中的测试。
 - GitHub 作业为 44 项：22 成功、21 失败、1 跳过。作业数与样本数不同，不用作成功率分母。
 
 ## 2. 统计复核
@@ -126,7 +126,7 @@
 
 ### 4.4 两项被误称为验收基础设施故障
 
-- `first-run-darwin-cli`：baseline 39/39、候选 2/2 通过，执行 repeat-before-cursor-boundary 变异时 stdout 为空、exitCode=124。补充离线重放已确认无限分页循环：原候选的 `do…while(cursor)` 没有次数或重复游标守卫；在原冻结源码和 Kernel 上，`limit=1` 的正常遍历两页后结束，注入与原收据摘要完全一致的变异后，两页连续返回 `before=1`，游标不再前进。带重复游标断言的控制保留正常遍历，并立即以 AssertionError 拒绝该变异。原轮超时仍保持失败；该控制不等于完整候选验收。夹具、原循环、源码/候选/收据摘要和逐页轨迹见 [分页循环重放证据](docs/research/cli/evidence/verify01-darwin-pagination-cycle.json)。
+- `first-run-darwin-cli`：baseline 39/39、候选 2/2 通过，执行 repeat-before-cursor-boundary 变异时 stdout 为空、exitCode=124。补充离线重放已确认无限分页循环：原候选的 `do…while(cursor)` 没有次数或重复游标守卫；在原冻结源码和 Kernel 上，`limit=1` 的正常遍历两页后结束，注入与原收据摘要完全一致的变异后，两页连续返回 `before=1`，游标不再前进。带重复游标断言的控制保留正常遍历，并立即以 AssertionError 拒绝该变异。原轮超时仍保持失败；该控制不等于完整候选验收。夹具、原循环、源码/候选/收据摘要和逐页轨迹见 [分页循环重放证据](./evidence/verify01-darwin-pagination-cycle.json)。
 - `verify-15`：候选导入 `../../src/lib/scoped-permission-store.js` 失败，0 个用例。实际是候选模块加载错误，不是空用例或 runner 漏收集。
 
 两项均保持失败。验收器已增加 `TEST_RUNNER_INTERRUPTED`、`TEST_LOAD_FAILED` 等结构化诊断，保留 stage、退出码、失败用例、加载错误和 stderr 尾部。
@@ -146,11 +146,11 @@
 
 本地相关 Node 回归为 79 项通过，四个 Vitest 文件共 56 项通过；旧计划校验通过，原指纹 `sha256:04b90d1a93cfd6556f91688a39508c69e4423671a7b6bcb85fac4dc7e82c0e13` 保持不变。本次隔离修复源码中的 42 个变异锚点均能唯一匹配。这些证据分别证明修复与执行准备情况，不能替代完整三平台模型实跑。
 
-修复源码提交为 `f70f1fa483ec030e4aedae0644613defbfc99bad`，[下轮身份文件](docs/research/cli/verify01-project-revisions/2026-11-30-lk-recovery.json)已通过 36 任务、45 样本的派生契约校验。对该提交实际执行 git archive 并读取 24028 个条目，确认历史证据被排除且未预装新候选。完整本地检查摘要见 [修复验证收据](docs/research/cli/evidence/verify01-recovery-local-validation.json)。
+修复源码提交为 `f70f1fa483ec030e4aedae0644613defbfc99bad`，[下轮身份文件](./verify01-project-revisions/2026-11-30-lk-recovery.json)已通过 36 任务、45 样本的派生契约校验。对该提交实际执行 git archive 并读取 24028 个条目，确认历史证据被排除且未预装新候选。完整本地检查摘要见 [修复验证收据](./evidence/verify01-recovery-local-validation.json)。
 
-后续运行时提交 `d1c0a3e3aa` 增加同会话有界交付恢复、首装自检和 JetBrains 收尾/快照，详见 [CLI 与 IDE 实施审计](VERIFY01-cli-and-ide-plugin-improvements.md)。公开 167 包尚不包含该运行时。为同时验证产品源码修复和新运行时，已补齐 LK v2 修复源码与同提交预发布包的组合入口，并要求恢复模块摘要证明；原冻结项目上的旧 LK 子集入口保持原限制。该新增入口的 29 项本地相关检查通过，包构建、三平台门禁及实际模型效果仍单独取证。
+后续运行时提交 `d1c0a3e3aa` 增加同会话有界交付恢复、首装自检和 JetBrains 收尾/快照，详见 [CLI 与 IDE 实施审计](./verify01-cli-and-ide-plugin-improvements.md)。公开 167 包尚不包含该运行时。为同时验证产品源码修复和新运行时，已补齐 LK v2 修复源码与同提交预发布包的组合入口，并要求恢复模块摘要证明；原冻结项目上的旧 LK 子集入口保持原限制。该新增入口的 29 项本地相关检查通过，包构建、三平台门禁及实际模型效果仍单独取证。
 
-组合候选已有实际构建和安装证据：[Actions 46414791109](https://github.com/longfa/chainlesschain/actions/runs/46414791109) 从 `bbed2dd6dbea711b763a87654d35fef174a96175` 构建 CLI `0.166.167`、VS Code `0.37.203`、JetBrains `0.4.217`，均未发布。[候选 manifest](docs/research/cli/verify01-package-sets/2026-11-30-lk-runtime-candidate.json) 与 [源码 revision](docs/research/cli/verify01-project-revisions/2026-11-30-lk-runtime-recovery.json) 绑定同一提交；三份安装包摘要及 18 个 CLI 源文件摘要一致，派生契约覆盖 36 任务、45 样本，42 个变异锚点可精确应用。Windows 隔离 npm 安装、`--version`、`--help`、恢复模块加载通过；原 Seed 候选的两个用例仅调整导入到安装包后再次通过。见 [候选验证收据](docs/research/cli/evidence/verify01-runtime-bbed-candidate-validation.json)。这次安装使用 `--ignore-scripts`，没有验证原生模块构建或完整首装；固定提交的三平台门禁仍单独跟踪，未开始新一轮模型请求。后续 `4acfaf0f1a` 的遥测及配额诊断不在本批冻结包内，不能混用源码或验证结果。
+组合候选已有实际构建和安装证据：[Actions 46414791109](https://github.com/longfa/chainlesschain/actions/runs/46414791109) 从 `bbed2dd6dbea711b763a87654d35fef174a96175` 构建 CLI `0.166.167`、VS Code `0.37.203`、JetBrains `0.4.217`，均未发布。[候选 manifest](./verify01-package-sets/2026-11-30-lk-runtime-candidate.json) 与 [源码 revision](./verify01-project-revisions/2026-11-30-lk-runtime-recovery.json) 绑定同一提交；三份安装包摘要及 18 个 CLI 源文件摘要一致，派生契约覆盖 36 任务、45 样本，42 个变异锚点可精确应用。Windows 隔离 npm 安装、`--version`、`--help`、恢复模块加载通过；原 Seed 候选的两个用例仅调整导入到安装包后再次通过。见 [候选验证收据](./evidence/verify01-runtime-bbed-candidate-validation.json)。这次安装使用 `--ignore-scripts`，没有验证原生模块构建或完整首装；固定提交的三平台门禁仍单独跟踪，未开始新一轮模型请求。后续 `4acfaf0f1a` 的遥测及配额诊断不在本批冻结包内，不能混用源码或验证结果。
 
 ## 6. 结论限制
 
@@ -160,4 +160,4 @@
 - 原 collect_fresh_volcengine 仅在 fresh_volcengine_round=true 时执行，本次显式为 false，跳过符合原条件。已新增独立通用汇总，保留旧收集器。
 - 未证明可比配置曾有 SOL 45/45；历史跨版本累计与本轮不可合并。下一轮目标是一次完整 45/45，当前尚无该结果。
 
-实施文件、复测命令及下轮运行参数见 [修复实施与下一轮验收](VERIFY01-cli-ide-recommendations.md)。
+实施文件、复测命令及下轮运行参数见 [修复实施与下一轮验收](./verify01-cli-ide-recommendations.md)。
