@@ -97,3 +97,79 @@ export async function verifyDelivery(
     checks: "not_verified",
   };
 }
+
+/** A stopped turn can report changed files without claiming completed delivery. */
+export async function captureBudgetRecovery(
+  cwd,
+  before,
+  { sessionId, signal },
+) {
+  const receipt = before
+    ? await verifyDelivery(cwd, before, { sessionId, signal }).catch(() => null)
+    : null;
+  return {
+    reason: "turn_budget_exhausted",
+    can_resume: Boolean(sessionId),
+    saved_files: (receipt?.files || [])
+      .filter((file) => file.status === "changed")
+      .map(({ path, digest }) => ({ path, digest })),
+  };
+}
+
+const WORKSPACE_WRITE_TOOLS = new Set([
+  "write_file",
+  "edit_file",
+  "edit_file_hashed",
+]);
+
+/** Observe a bounded set of workspace-relative built-in writes. */
+export function trackWorkspaceWrites(cwd, signal) {
+  const candidates = new Map();
+  const pending = new Map();
+  return {
+    async observe(event) {
+      if (!WORKSPACE_WRITE_TOOLS.has(event.tool) || !event.tool_use_id) return;
+      const key = `${event.turn_id || ""}:${event.tool_use_id}`;
+      if (event.type === "tool-result") {
+        const candidate = pending.get(key);
+        if (
+          candidate &&
+          !event.error &&
+          !event.result?.error &&
+          event.result?.success === true
+        )
+          candidate.saved = true;
+        pending.delete(key);
+        return;
+      }
+      if (event.type !== "tool-executing") return;
+      try {
+        const requested = event.args?.path;
+        if (typeof requested !== "string") return;
+        const [file] = deliveryPaths([
+          path
+            .relative(cwd, path.resolve(cwd, requested))
+            .split(path.sep)
+            .join("/"),
+        ]);
+        if (!candidates.has(file)) {
+          if (candidates.size >= 16) return;
+          const [before] = await snapshotDelivery(cwd, [file], signal);
+          candidates.set(file, { before, saved: false });
+        }
+        pending.set(key, candidates.get(file));
+      } catch {
+        // A recovery probe cannot prevent a tool call from proceeding.
+      }
+    },
+    before(expected) {
+      const files = new Map((expected || []).map((file) => [file.path, file]));
+      for (const [file, candidate] of candidates) {
+        if (files.size === 16) break;
+        if (candidate.saved && !files.has(file))
+          files.set(file, candidate.before);
+      }
+      return files.size ? [...files.values()] : null;
+    },
+  };
+}

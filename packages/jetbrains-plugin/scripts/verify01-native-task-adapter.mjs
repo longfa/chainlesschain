@@ -17,6 +17,7 @@ import {
   waitForPortFree,
 } from "../../../scripts/lib/verify01-diagnostic-port.mjs";
 import { verifyDiagnosticCapture } from "../../../scripts/lib/verify01-diagnostic-evidence.mjs";
+import { isGradlePreparationRateLimit } from "../../../scripts/lib/verify01-gradle-bootstrap.mjs";
 import {
   parseAgentStream,
   verifyAgentTerminal,
@@ -498,17 +499,38 @@ export async function runJetBrainsNativeTask({
     });
     active = null;
   };
+  let stage = "host_preparation";
   try {
     await assertPortFree({ port: 8082 });
-    await requireSuccess(
-      launch(
-        ["buildPlugin", "compileUiTestJava", ...base],
-        "prepare",
-        buildEnv,
-      ),
-      deadline,
-      "native UI preparation",
-    );
+    const prepareArgs = ["buildPlugin", "compileUiTestJava", ...base];
+    const preparation = launch(prepareArgs, "prepare", buildEnv);
+    try {
+      await requireSuccess(preparation, deadline, "native UI preparation");
+    } catch (error) {
+      const code = preparation.child.exitCode;
+      const log = path.join(outputDir, "prepare.log");
+      const delayMs = 2000;
+      if (
+        error.cleanupUnconfirmed ||
+        !preparation.closed ||
+        !Number.isInteger(code) ||
+        code === 0 ||
+        error.message !== `native UI preparation exited ${code}/null` ||
+        Date.now() + delayMs >= deadline ||
+        (fs.statSync(log, { throwIfNoEntry: false })?.size ?? Infinity) >
+          512 * 1024 ||
+        !isGradlePreparationRateLimit(fs.readFileSync(log, "utf8"))
+      )
+        throw error;
+      await delay(delayMs);
+      if (Date.now() >= deadline) throw error;
+      result.preparationRetry = true;
+      await requireSuccess(
+        launch(prepareArgs, "prepare-retry", buildEnv),
+        deadline,
+        "native UI preparation retry",
+      );
+    }
     await requireSuccess(
       launch(
         [
@@ -523,6 +545,7 @@ export async function runJetBrainsNativeTask({
       deadline,
       "offline native driver contracts",
     );
+    stage = "task_execution";
     for (const phase of ["initial", "restart"]) {
       active = launch(["runIdeForUiTests", ...params], `ide-${phase}`);
       await preserveFailureDuringCleanup(
@@ -579,6 +602,7 @@ export async function runJetBrainsNativeTask({
     result.ok = true;
   } catch (error) {
     result.failure = error.message;
+    result.failureStage = stage;
     if (error.cleanupUnconfirmed) {
       result.cleanupUnconfirmed = true;
       result.cleanupFailure = error.cleanupFailure || error.message;

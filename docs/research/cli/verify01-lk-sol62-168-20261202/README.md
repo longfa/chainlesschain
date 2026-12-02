@@ -54,6 +54,14 @@
 
 优先验证前两项，因为它们直接关系到任务中断后能否保留交付及安全地恢复。逐项原始判定、实际宿主和复验产物可在同一份结果表中核对。[逐项结果](results.json)
 
+### 优化后的回归入口
+
+- `verify-03` 和 `verify-18` 用 `native-delivery-recovery.test.js` 重放连续三个只读轮次、已有文件变更及最后一轮写入。预算耗尽的结果包含已验证的文件摘要。VS Code 和 JetBrains 的继续按钮只预填草稿。
+- `verify-29` 用 `custom-provider-compatibility.test.js` 区分连接拒绝、请求状态未知及响应中断。用 `verify01-gradle-bootstrap.test.mjs` 重放 `verify-06` 的 Maven 429，实际准备阶段最多再尝试一次。
+- `verify-07` 和 `verify-08` 使用 `cc session show --help` 中的示例检查分支显示历史、向前翻页和追读。两种 IDE 都只将有效且属于当前会话的游标过期响应作为重新加载最新页的依据。
+- `verify-36` 的权限从 `acceptEdits` 收紧到 `manual` 时，`background-launch-profile.test.js` 验证实际原因码为 `permission-mode-changed`。两个 IDE 的后台恢复界面从同一 CLI JSON 错误读取原因码。
+- `verify-26` 和 `verify-33` 涉及受保护表单回退及附件超限。表单提示说明草稿保留范围，附件与草稿错误沿用 IDE 的无障碍状态区。
+
 ## macOS 队列与功能替代
 
 原批次 macOS 留下三份交付。CLI `verify-16` 与 JetBrains `verify-09` 完成原生生成。JetBrains 首次运行在收到预算保存提醒后继续调用模型，40 次请求后用尽轮次，已保存 1615 字节的候选快照，状态仍为生成失败。其余 12 个用例分配给 Windows 或 Linux，原生队列在两项在跑作业结束后停止。已排队的 macOS 26 补跑取消。最初的补跑曾因新增预检缺少默认值失败，修正后成功排入队列，预检失败期间模型请求为零。[首次运行队列记录](https://github.com/longfa/chainlesschain/actions/runs/46766136917/job/143094297192) · [JetBrains 首次运行记录](https://github.com/longfa/chainlesschain/actions/runs/46766136917/job/143111502092) · [macOS 26 首次预检](https://github.com/longfa/chainlesschain/actions/runs/46779882152)

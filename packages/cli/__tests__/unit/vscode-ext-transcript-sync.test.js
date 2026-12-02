@@ -32,9 +32,8 @@ vi.mock("../../src/lib/paths.js", () => ({
   getMachineSecurityAnchorDir: () => join(root, "security"),
 }));
 const store = await import("../../src/harness/jsonl-session-store.js");
-const { readSessionTranscriptHistory } = await import(
-  "../../src/lib/session-transcript-history.js"
-);
+const { readSessionTranscriptHistory } =
+  await import("../../src/lib/session-transcript-history.js");
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 let sequence = 0;
 const start = () => {
@@ -137,6 +136,24 @@ function liveTurn(h, id, { tool = false, error = false } = {}) {
 }
 
 describe("verified IDE transcript synchronization", () => {
+  it("uses the CLI resume reason codes and shows how to inspect the saved profile", () => {
+    const {
+      backgroundResumeFailure,
+    } = require("../../../vscode-extension/src/background-agents.js");
+    const response = JSON.stringify({
+      error: {
+        code: "BACKGROUND_LAUNCH_PROFILE_INCOMPATIBLE",
+        reasons: [
+          "permission-mode-changed",
+          "invalid-profile-override: private configuration",
+        ],
+      },
+    });
+    expect(backgroundResumeFailure(["daemon", "resume"], response)).toBe(
+      "Saved launch profile is incompatible (permission-mode-changed). Review the saved profile with cc daemon view before continuing.",
+    );
+    expect(backgroundResumeFailure(["daemon", "view"], response)).toBeNull();
+  });
   it("reconciles persisted tool rounds by call, event and item identity without replaying live text", async () => {
     const h = harness();
     await h.provider._restoreTranscript(h.conv);
@@ -275,6 +292,66 @@ describe("verified IDE transcript synchronization", () => {
       details[0].dispatchEvent(new window.Event("toggle"));
       expect(details[0].querySelector("pre")).toBeNull();
       expect(log.textContent).not.toContain("toolTelemetryRecord");
+    } finally {
+      await window.happyDOM.abort();
+    }
+  });
+
+  it("prepares a continuation without sending or replacing an existing draft", async () => {
+    const window = new Window({
+      settings: { enableJavaScriptEvaluation: true },
+    });
+    const postMessage = vi.fn();
+    window.acquireVsCodeApi = () => ({
+      postMessage,
+      getState: () => ({}),
+      setState: vi.fn(),
+    });
+    try {
+      window.document.write(
+        buildChatHtml({ nonce: "n", cspSource: "vscode-resource:" }),
+      );
+      const receive = (data) =>
+        window.dispatchEvent(new window.MessageEvent("message", { data }));
+      receive({ kind: "tabs", tabs: [{ id: "a", title: "A" }], activeId: "a" });
+      const {
+        mapAgentEvent,
+      } = require("../../../vscode-extension/src/chat/chat-events.js");
+      const stopped = mapAgentEvent(
+        {
+          type: "result",
+          subtype: "error_max_turns",
+          is_error: true,
+          budget_recovery: {
+            reason: "turn_budget_exhausted",
+            can_resume: true,
+            saved_files: [
+              { path: "tests/saved.test.js" },
+              { path: "../outside" },
+            ],
+          },
+        },
+        {},
+      );
+      receive({ ...stopped, convId: "a" });
+      const log = window.document.getElementById("log");
+      expect(log.textContent).toContain(
+        "Saved deliverables: tests/saved.test.js",
+      );
+      expect(log.textContent).not.toContain("../outside");
+      const button = [...log.querySelectorAll("button")].find(
+        (node) => node.textContent === "Prepare continuation",
+      );
+      const input = window.document.getElementById("input");
+      postMessage.mockClear();
+      input.value = "Existing user draft";
+      button.click();
+      expect(input.value).toBe("Existing user draft");
+      input.value = "";
+      button.click();
+      expect(input.value).toContain("continue the unfinished task");
+      expect(button.disabled).toBe(true);
+      expect(postMessage).not.toHaveBeenCalled();
     } finally {
       await window.happyDOM.abort();
     }
@@ -699,6 +776,7 @@ describe("verified IDE transcript synchronization", () => {
     for (const code of [
       "SESSION_TRANSCRIPT_CURSOR_STALE",
       "SESSION_TRANSCRIPT_UNAVAILABLE",
+      "SESSION_TRANSCRIPT_HISTORY_LIMIT",
       "CORRUPT_CHAIN",
     ]) {
       const execFile = vi.fn((_command, args, options, cb) => {
@@ -720,9 +798,12 @@ describe("verified IDE transcript synchronization", () => {
         deps: { execFile },
       }).catch((error) => error);
       expect(failure).toBeInstanceOf(Error);
-      expect(failure.code).toBe(
-        code === "SESSION_TRANSCRIPT_CURSOR_STALE" ? code : undefined,
-      );
+      expect(failure.code).toBe(code === "CORRUPT_CHAIN" ? undefined : code);
+      if (
+        code === "SESSION_TRANSCRIPT_UNAVAILABLE" ||
+        code === "SESSION_TRANSCRIPT_HISTORY_LIMIT"
+      )
+        expect(failure.message).toContain(`cc session verify ${sessionId}`);
     }
     expect(decodeSyncCursor(changes.nextCursor, sessionId).offset).toBe(2);
     mergeTranscript(conv, baseline, { baseline: true });

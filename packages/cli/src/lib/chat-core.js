@@ -35,6 +35,10 @@ import {
   resolveStreamRetryDelay,
   waitForStreamRetry,
 } from "./stream-retry.js";
+import {
+  markProviderConnectFailure,
+  providerRequestWasNotSent,
+} from "./transport-error-details.js";
 import { throwIfAborted } from "./abort-utils.js";
 import { isFormalBudgetError } from "./formal-budget-errors.js";
 
@@ -270,6 +274,7 @@ export async function streamOpenAI(
       `${normalizeProviderBaseUrl(baseUrl)}/chat/completions`,
       {
         method: "POST",
+        ...(options.requirePreDispatch ? { redirect: "error" } : {}),
         headers: {
           "Content-Type": "application/json",
           ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
@@ -293,7 +298,9 @@ export async function streamOpenAI(
       ? new Error(
           `API request stalled (no response in ${STREAM_STALL_MS / 1000}s)`,
         )
-      : e;
+      : options.requirePreDispatch
+        ? markProviderConnectFailure(e)
+        : e;
   }
 
   if (!response.ok) {
@@ -801,7 +808,7 @@ export async function* chatStream(messages, options) {
         onToken,
         onUsage,
         options.onStall,
-        options,
+        { ...options, requirePreDispatch: provider === "custom" },
       );
   }
 
@@ -827,6 +834,7 @@ export async function* chatStream(messages, options) {
           if (
             attempt >= maxRetries ||
             tokensEmitted > 0 ||
+            (provider === "custom" && !providerRequestWasNotSent(err)) ||
             !isRetryableStreamError(err, options.signal)
           ) {
             throw err;

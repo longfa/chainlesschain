@@ -6,11 +6,32 @@ import test from "node:test";
 import { launchLogged } from "../lib/verify01-diagnostic-process.mjs";
 import {
   isDistributionNetworkFailure,
+  isGradlePreparationRateLimit,
   prepareGradle,
 } from "../lib/verify01-gradle-bootstrap.mjs";
 
 const url = "https://services.gradle.org/distributions/gradle-8.7-bin.zip";
 const network = `Downloading ${url}\nException in thread "main" java.net.SocketException: An established connection was aborted by the software in your host machine\n`;
+
+test("Maven 429 retries only during root classpath preparation", () => {
+  const rateLimit =
+    "   > Could not HEAD 'https://repo.maven.apache.org/maven2/example.pom'. Received status code 429 from server: Too Many Requests";
+  const log = [
+    "A problem occurred configuring root project 'plugin'.",
+    "> Could not resolve all artifacts for configuration ':classpath'.",
+    rateLimit,
+  ].join("\n");
+  assert.equal(isGradlePreparationRateLimit(log), true);
+  for (const invalid of [
+    log + "\n> Task :compileJava",
+    log.replace(":classpath", ":compileClasspath"),
+    log.replace("repo.maven.apache.org/maven2", "untrusted.example/maven2"),
+    log + "\n" + rateLimit.replace("429", "403"),
+    log +
+      "\n   > Could not GET 'https://repo.maven.apache.org/maven2/other.pom': PKIX path building failed",
+  ])
+    assert.equal(isGradlePreparationRateLimit(invalid), false);
+});
 
 function fixture(t, outcomes) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "cc-gradle-bootstrap-"));

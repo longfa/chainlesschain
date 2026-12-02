@@ -4,7 +4,7 @@
 
 JetBrains **0.4.216** is approved, listed and publicly downloadable (updateId 1229477). It recommends CLI **0.166.166**. All 634 package entries match the official build; the Marketplace ZIP container bytes differ. [Publication workflow](https://github.com/longfa/chainlesschain/actions/runs/46054329426)
 
-Plugin **0.4.217** pairs with CLI **0.166.168**. Verify public availability in the release channels before installing the new pairing. Install the public pairing with `npm i -g chainlesschain@0.166.166 --registry https://registry.npmjs.org`, restart the IDE and run Doctor. [Download 0.4.216](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1229477).
+Source candidate **0.4.218** recommends CLI **0.166.168**. Budget recovery file lists and request-stage notices require a CLI that emits those result fields. The public pairing uses `npm i -g chainlesschain@0.166.166 --registry https://registry.npmjs.org`. Restart the IDE and run Doctor after installing. [Download 0.4.216](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1229477).
 
 ## Previous public release 0.4.215
 
@@ -330,7 +330,7 @@ See the [verified publication evidence](https://github.com/longfa/chainlesschain
 
 ## Release compatibility
 
-Plugin **0.4.217** recommends `chainlesschain@0.166.168` and automatically approves routine tool use in new chats. Use `/normal` to require regular approval prompts.
+Source candidate **0.4.218** recommends `chainlesschain@0.166.168` and automatically approves routine tool use in new chats. Use `/normal` to require regular approval prompts.
 
 ## Previous candidates and development notes
 

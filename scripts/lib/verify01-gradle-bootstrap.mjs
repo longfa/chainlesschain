@@ -51,7 +51,33 @@ export function isDistributionNetworkFailure(log, distributionUrl) {
   );
 }
 
-/** Only bootstrap the unchanged project wrapper. Never retry build or IDE tasks. */
+export function isGradlePreparationRateLimit(log) {
+  if (
+    !log.includes("A problem occurred configuring root project") ||
+    !log.includes(
+      "Could not resolve all artifacts for configuration ':classpath'",
+    ) ||
+    /^> Task\b|Could not find |PKIX|certificate|checksum|verification failed|compilation failed/imu.test(
+      log,
+    )
+  )
+    return false;
+  const errors = log
+    .split(/\r?\n/u)
+    .filter((line) =>
+      /Could not (?:GET|HEAD)|Received status code/u.test(line),
+    );
+  return (
+    errors.length > 0 &&
+    errors.every((line) =>
+      /^\s*> Could not (?:GET|HEAD) 'https:\/\/(?:repo\.maven\.apache\.org\/maven2|plugins\.gradle\.org\/m2)\/[^'\s]+'\. Received status code 429 from server: Too Many Requests\s*$/u.test(
+        line,
+      ),
+    )
+  );
+}
+
+/** Bootstrap the unchanged project wrapper using its pinned version. */
 export async function prepareGradle({
   projectDir,
   artifactDir,

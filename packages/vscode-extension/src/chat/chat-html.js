@@ -1507,8 +1507,16 @@ function buildChatHtml({ cspSource, nonce, l10n, hostDomToken = null }) {
         if (m.kind === "draftSaved") {
           if (m.imagesChanged && m.revision >= (draft.imageRevision || 0)) { draft.imagesVerified = true; if (active) renderAttach(); }
           if (m.revision === draft.revision && (draft.imagesVerified || !draft.images.length)) { draft.dirty = false; draft.saveError = ""; }
-        } else if (m.kind === "draftLoadError") { if (!draft.imagesLoaded) draft.loadError = String(m.text || "storage error"); }
-        else if (m.kind === "draftSaveError") { draft.saveError = String(m.text || "storage error"); if (m.imagesChanged) draft.imagesChanged = true; }
+        } else if (m.kind === "draftLoadError") {
+          if (!draft.imagesLoaded) {
+            draft.loadError = String(m.text || "storage error");
+            if (active) announceTranscript("error", "Saved draft could not be loaded.");
+          }
+        } else if (m.kind === "draftSaveError") {
+          draft.saveError = String(m.text || "storage error");
+          if (m.imagesChanged) draft.imagesChanged = true;
+          if (active) announceTranscript("error", "Draft could not be saved.");
+        }
         else if (m.kind === "draftSnapshot" || m.kind === "draftCopy") {
           if (m.composer) draft.loadError = "";
           if (Array.isArray(m.pending)) draft.pending = m.pending;
@@ -1881,11 +1889,41 @@ function buildChatHtml({ cspSource, nonce, l10n, hostDomToken = null }) {
             "turn-end:" + currentTurnState().number,
           );
         }
+        if (m.budgetRecovery) {
+          const recovery = m.budgetRecovery;
+          const notice = add("info", recovery.files.length
+            ? "Saved deliverables: " + recovery.files.join(", ")
+            : "Review the workspace for work saved before the stop.");
+          if (recovery.canResume) {
+            const owner = activeTabId;
+            const draftKey = composerDraft().key;
+            const turn = currentTurnState().number;
+            const resume = document.createElement("button");
+            resume.textContent = "Prepare continuation";
+            resume.addEventListener("click", () => {
+              const draft = composerDraft();
+              if (owner !== activeTabId || draft.key !== draftKey || turn !== currentTurnState().number) return;
+              if (input.value || pendingImages.length || input.disabled || draft.pendingSend ||
+                  draft.reads || draft.missingImages || draft.backupUnconfirmed ||
+                  (draft.storage && !draft.imagesLoaded)) {
+                add("info", "Finish or clear the current draft before preparing a continuation.");
+                return;
+              }
+              input.value = "Review the current workspace and continue the unfinished task.";
+              saveComposer();
+              input.focus();
+              resume.disabled = true;
+            });
+            notice.appendChild(document.createTextNode(" "));
+            notice.appendChild(resume);
+          }
+        }
+        const outcome = m.budgetRecovery ? "turn budget exhausted" : "ready";
         updateStatus(m.usage
-          ? "ready · " + tokfmt(m.usage.input_tokens||0) + "→" + tokfmt(m.usage.output_tokens||0) + " tokens" +
+          ? outcome + " · " + tokfmt(m.usage.input_tokens||0) + "→" + tokfmt(m.usage.output_tokens||0) + " tokens" +
             " (cache read " + tokfmt(m.usage.cache_read_input_tokens||0) +
             ", cache write " + tokfmt(m.usage.cache_creation_input_tokens||0) + ")"
-          : "ready");
+          : outcome);
         if (turnTokens?.priceUnconfirmed || m.usage?.pricingContextInvalid === true)
           status.textContent += " · price unconfirmed";
         turnTokens = null;
