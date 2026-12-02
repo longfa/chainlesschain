@@ -11,6 +11,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed - cc CLI 0.166.171 and IDE pairing (candidate, 2026-12-02)
+
+- Check for unsaved deliverables again when two model rounds remain after an earlier reminder.
+- Use one request within the remaining budget to summarize verified saved files when repeated reads stall. After prolonged exploration, the final model round can also produce a tool-free delivery summary.
+- Keep saved file names visible in VS Code when switching back to a conversation. Preserve stop reasons and delivery diagnostics alongside saved replies in JetBrains.
+- Pair CLI 0.166.171 with Open VSX 0.37.207 and JetBrains 0.4.219. Both IDE candidates recommend CLI 0.166.171.
+
 ### Fixed - cc CLI 0.166.170 and IDE pairing (candidate, 2026-12-02)
 
 - Request a bounded delivery checkpoint and report verified saved files when a task exhausts its turn budget.

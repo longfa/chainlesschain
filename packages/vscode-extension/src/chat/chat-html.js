@@ -1889,34 +1889,27 @@ function buildChatHtml({ cspSource, nonce, l10n, hostDomToken = null }) {
             "turn-end:" + currentTurnState().number,
           );
         }
-        if (m.budgetRecovery) {
-          const recovery = m.budgetRecovery;
-          const notice = add("info", recovery.files.length
-            ? "Saved deliverables: " + recovery.files.join(", ")
-            : "Review the workspace for work saved before the stop.");
-          if (recovery.canResume) {
-            const owner = activeTabId;
-            const draftKey = composerDraft().key;
-            const turn = currentTurnState().number;
-            const resume = document.createElement("button");
-            resume.textContent = "Prepare continuation";
-            resume.addEventListener("click", () => {
-              const draft = composerDraft();
-              if (owner !== activeTabId || draft.key !== draftKey || turn !== currentTurnState().number) return;
-              if (input.value || pendingImages.length || input.disabled || draft.pendingSend ||
-                  draft.reads || draft.missingImages || draft.backupUnconfirmed ||
-                  (draft.storage && !draft.imagesLoaded)) {
-                add("info", "Finish or clear the current draft before preparing a continuation.");
-                return;
-              }
-              input.value = "Review the current workspace and continue the unfinished task.";
-              saveComposer();
-              input.focus();
-              resume.disabled = true;
-            });
-            notice.appendChild(document.createTextNode(" "));
-            notice.appendChild(resume);
-          }
+        if (m.budgetRecovery?.canResume) {
+          const owner = activeTabId;
+          const draftKey = composerDraft().key;
+          const turn = currentTurnState().number;
+          const resume = document.createElement("button");
+          resume.textContent = "Prepare continuation";
+          resume.addEventListener("click", () => {
+            const draft = composerDraft();
+            if (owner !== activeTabId || draft.key !== draftKey || turn !== currentTurnState().number) return;
+            if (input.value || pendingImages.length || input.disabled || draft.pendingSend ||
+                draft.reads || draft.missingImages || draft.backupUnconfirmed ||
+                (draft.storage && !draft.imagesLoaded)) {
+              add("info", "Finish or clear the current draft before preparing a continuation.");
+              return;
+            }
+            input.value = "Review the current workspace and continue the unfinished task.";
+            saveComposer();
+            input.focus();
+            resume.disabled = true;
+          });
+          add("info", "").appendChild(resume);
         }
         const outcome = m.budgetRecovery ? "turn budget exhausted" : "ready";
         updateStatus(m.usage

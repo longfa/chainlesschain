@@ -108,6 +108,30 @@ function final(conv, clientMessageId, text = "same") {
     },
   };
 }
+
+it("retains saved deliverable names when a stopped conversation is redisplayed", async () => {
+  const h = harness();
+  const onEvent = h.provider._makeOnEvent(h.conv.id, h.conv._sessionToken);
+  onEvent({
+    type: "result",
+    subtype: "error_max_turns",
+    is_error: true,
+    session_id: h.conv.sessionId,
+    result: "",
+    budget_recovery: {
+      reason: "turn_budget_exhausted",
+      can_resume: true,
+      saved_files: [{ path: "tests/saved.test.js" }],
+    },
+  });
+  await h.provider._restoreTranscript(h.conv);
+  const transcript = h.posted.find(
+    (message) => message.kind === "transcript" && message.live,
+  );
+  expect(transcript?.messages.map(({ text }) => text).join("\n")).toContain(
+    "Saved deliverables: tests/saved.test.js",
+  );
+});
 function liveTurn(h, id, { tool = false, error = false } = {}) {
   appendTranscript(
     h.conv,

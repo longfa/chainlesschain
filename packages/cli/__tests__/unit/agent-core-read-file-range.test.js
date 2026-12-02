@@ -15,6 +15,7 @@ import { join } from "node:path";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import { ReadFileLoopGuard } from "../../src/lib/read-file-loop-guard.js";
+import { snapshotDelivery } from "../../src/lib/workspace-delivery-receipt.js";
 
 function retainedContext(messages, prefix) {
   for (const message of messages) {
@@ -512,6 +513,88 @@ describe("read_file offset/limit line ranges", () => {
     ).rejects.toMatchObject({ code: "CC_AGENT_REPEATED_FILE_READ" });
     expect(calls).toBe(13);
   });
+
+  it.each(["saved", "unchanged", "unexpected tool"])(
+    "settles a stalled delivery from verified files (%s)",
+    async (scenario) => {
+      const candidate = join(dir, "candidate.js");
+      writeFileSync(candidate, "// placeholder\n");
+      const before = await snapshotDelivery(dir, ["candidate.js"]);
+      let calls = 0;
+      let summaries = 0;
+      const completed = [];
+      const write = (content) => ({ path: "candidate.js", content });
+      const tool = (name, args) => ({
+        message: {
+          role: "assistant",
+          tool_calls: [
+            {
+              id: `delivery-${calls}`,
+              type: "function",
+              function: { name, arguments: JSON.stringify(args) },
+            },
+          ],
+        },
+      });
+      const run = async () => {
+        for await (const event of agentLoop(
+          [{ role: "user", content: "Write the candidate test." }],
+          {
+            cwd: dir,
+            autoCompact: false,
+            contextMemorySkipPlanning: true,
+            deliveryCheckpointSnapshot: before,
+            chatFn: async (messages, options) => {
+              expect(++calls).toBeLessThan(18);
+              if (
+                messages.some((message) =>
+                  message.content?.includes("final delivery summary"),
+                )
+              ) {
+                summaries++;
+                expect(options.disabledTools).toEqual(
+                  expect.arrayContaining([
+                    "read_file",
+                    "write_file",
+                    "search_files",
+                  ]),
+                );
+                if (scenario === "unexpected tool")
+                  return tool("write_file", write("overwritten"));
+                return {
+                  message: {
+                    role: "assistant",
+                    content: "Saved the candidate. Tests remain unverified.",
+                  },
+                };
+              }
+              if (calls === 1 && scenario !== "unchanged") {
+                return tool("write_file", write("// candidate\n"));
+              }
+              return tool("read_file", { path: "f.txt" });
+            },
+          },
+        )) {
+          if (event.type === "response-complete") completed.push(event.content);
+        }
+      };
+      if (scenario === "saved") {
+        await run();
+        expect(completed).toEqual([
+          "Saved the candidate. Tests remain unverified.",
+        ]);
+      } else {
+        await expect(run()).rejects.toMatchObject({
+          code: "CC_AGENT_REPEATED_FILE_READ",
+        });
+        expect(completed).toEqual([]);
+      }
+      expect(summaries).toBe(scenario === "unchanged" ? 0 : 1);
+      expect(fs.readFileSync(candidate, "utf8")).toBe(
+        scenario === "unchanged" ? "// placeholder\n" : "// candidate\n",
+      );
+    },
+  );
 
   it("stops repeated full-file code dumps across compaction without skipping executions", async () => {
     const original = _agentToolProcessDeps.runCode;

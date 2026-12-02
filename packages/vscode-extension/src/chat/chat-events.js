@@ -282,15 +282,16 @@ function mapAgentEvent(evt, state) {
             ? "⏹ stopped: turn budget exhausted"
             : "⏹ stopped: cost budget exhausted";
         const recovery = budgetRecovery(evt);
+        const stopText =
+          sawDelta || !evt.result ? reason : `${evt.result}\n${reason}`;
+        const deliveryNotice = recovery?.files.length
+          ? `Saved deliverables: ${recovery.files.join(", ")}`
+          : "Review the workspace for work saved before the stop.";
         return {
           kind: "turn_end",
           isError: true,
           ...(recovery ? { budgetRecovery: recovery } : {}),
-          text: sawDelta
-            ? reason
-            : evt.result
-              ? `${evt.result}\n${reason}`
-              : reason,
+          text: recovery ? `${stopText}\n${deliveryNotice}` : stopText,
           usage: evt.usage || null,
         };
       }

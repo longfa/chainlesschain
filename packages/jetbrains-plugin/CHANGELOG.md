@@ -1,5 +1,10 @@
 # Changelog — ChainlessChain IDE Bridge (JetBrains)
 
+## [0.4.219] - Candidate
+
+- Show turn and cost budget stops separately from assistant text and preserve existing delivery diagnostics alongside saved replies.
+- Recommend CLI `0.166.171` for delivery recovery after repeated reads.
+
 ## [0.4.218] - Candidate
 
 - Show saved workspace files after a turn exhausts its budget and prepare a continuation for review in the composer.

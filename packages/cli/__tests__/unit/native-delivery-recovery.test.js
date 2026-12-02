@@ -135,6 +135,94 @@ it.each([false, true])(
   },
 );
 
+it.each([false, true])(
+  "checks again at the final reminder window (saved after the early checkpoint=%s)",
+  async (saved) => {
+    const reads = Array.from({ length: 7 }, (_, index) => ({
+      role: "assistant",
+      content: "",
+      tool_calls: [
+        {
+          id: `explore-${index}`,
+          type: "function",
+          function: {
+            name: "read_file",
+            arguments: JSON.stringify({ path: `notes-${index}.md` }),
+          },
+        },
+      ],
+    }));
+    replies = [...reads];
+    replies.splice(saved ? 3 : 7, 0, write());
+    replies.push({ role: "assistant", content: "Saved the candidate." });
+    const { events } = await drive(9);
+    const reminders = events.filter(
+      (event) => event.kind === "budget-checkpoint-requested",
+    );
+    expect(reminders.map((event) => event.remainingModelTurns)).toEqual(
+      saved ? [6] : [6, 2],
+    );
+    expect(requests).toHaveLength(9);
+    expect(fs.readFileSync(path.join(workspace, "test.js"), "utf8")).toContain(
+      "independent candidate",
+    );
+  },
+);
+
+it.each([false, true])(
+  "uses the last turn to summarize an existing deliverable after prolonged reading (tool returned=%s)",
+  async (requestedTool) => {
+    replies = [write()];
+    for (let index = 0; index < 7; index++) {
+      replies.push({
+        role: "assistant",
+        tool_calls: [
+          {
+            id: `continued-read-${index}`,
+            type: "function",
+            function: {
+              name: "read_file",
+              arguments: JSON.stringify({ path: `notes-${index}.md` }),
+            },
+          },
+        ],
+      });
+    }
+    replies.push((body) => {
+      expect(body.tools ?? []).toEqual([]);
+      expect(
+        body.messages.some((message) =>
+          message.content?.includes("final delivery summary"),
+        ),
+      ).toBe(true);
+      return requestedTool
+        ? write()
+        : {
+            role: "assistant",
+            content: "Saved the candidate. Checks remain unverified.",
+          };
+    });
+    const { events } = await drive(9);
+    expect(requests).toHaveLength(9);
+    expect(
+      events.filter(
+        (event) =>
+          event.type === "tool-executing" && event.tool === "write_file",
+      ),
+    ).toHaveLength(1);
+    expect(
+      events.some((event) => event.type === "iteration-budget-exhausted"),
+    ).toBe(requestedTool);
+    const final = events.find((event) => event.type === "response-complete");
+    if (requestedTool)
+      expect(final?.content).toContain("Iteration budget exhausted");
+    else
+      expect(final?.content).toBe(
+        "Saved the candidate. Checks remain unverified.",
+      );
+  },
+);
+
 it("reports an ordinary built-in write at the budget boundary without declaring delivery complete", async () => {
   vi.stubEnv("CC_VERIFY01_RECOVERY_POLICY", "");
   replies = [write()];

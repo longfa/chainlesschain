@@ -1,5 +1,10 @@
 # Changelog — ChainlessChain IDE Bridge (VS Code)
 
+## [0.37.207] - Candidate
+
+- Keep the saved file list visible when switching back to a conversation that stopped at its turn limit.
+- Recommend CLI `0.166.171` for delivery recovery after repeated reads.
+
 ## [0.37.206] - Candidate
 
 - Show saved workspace files after a turn exhausts its budget and prepare a continuation for review in the composer.
