@@ -59,5 +59,17 @@
     }
   },
   "fix": "Keep the original pre-restart snapshot and use the shared trusted-parent path/handle identity check. Verify handle stability with full-precision file metadata and retain stage-specific diagnostics and the original generation and acceptance rules.",
-  "targetedHostedRetest": "pending"
+  "targetedHostedRetest": {
+    "runId": 46779041784,
+    "executionCommit": "c6d4fd478fe586fca59dc118d8ce444d7e172b3d",
+    "deliveryArtifactId": 15557747615,
+    "generationPassed": true,
+    "physicalRequests": 38,
+    "checkpointBytes": 1844,
+    "checkpointSha256": "83292003bfaef7cc0584f86a18c8cbd59c0af860457ac3abf4c47a9340fbf6df",
+    "checkpointMatchesFinalCandidate": true,
+    "independentAcceptance": true,
+    "acceptanceArtifactId": 15558528412,
+    "acceptanceCheckDigest": "sha256:fa2c5851bd306bc9d6bed01fef44f1fd1b4cc401701b31393e9edf769015cdb5"
+  }
 }

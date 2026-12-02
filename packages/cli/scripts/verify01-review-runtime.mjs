@@ -183,7 +183,7 @@ function parseReviewTestsRaw(
   requireCondition(
     cases.every((test) =>
       (baseline
-        ? ["passed", "failed", "pending"]
+        ? ["passed", "failed", "pending", "skipped"]
         : ["passed", "failed"]
       ).includes(test.status),
     ) &&

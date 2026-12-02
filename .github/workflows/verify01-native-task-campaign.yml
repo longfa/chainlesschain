@@ -84,6 +84,11 @@ on:
         description: "Exact delivery execution commit, required together with the existing run ID"
         type: string
         default: ""
+      accept_existing_full_delivery:
+        description: "Use the full campaign artifact name when accepting explicit samples from an existing run"
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -168,6 +173,7 @@ jobs:
           ENTRY_SELECTION: ${{ inputs.entries || 'all' }}
           DELIVERY_RUN: ${{ inputs.accept_existing_run }}
           DELIVERY_COMMIT: ${{ inputs.accept_existing_commit }}
+          EXISTING_FULL_DELIVERY: ${{ inputs.accept_existing_full_delivery && 'true' || 'false' }}
           SAMPLE_SELECTION: ${{ inputs.sample_ids }}
           PACKAGE_SET_SELECTION: ${{ inputs.package_set || 'latest' }}
           FETCH_DIAGNOSTICS: ${{ inputs.fetch_diagnostics && 'true' || 'false' }}
@@ -270,6 +276,7 @@ jobs:
             }
             const selected = process.env.HOST_SELECTION;
             const ids = parseNativeSampleIds(process.env.SAMPLE_SELECTION);
+            if (process.env.EXISTING_FULL_DELIVERY === "true" && (!run || !ids)) throw new Error("Reading selected full campaign artifacts requires an existing run and explicit sample IDs");
             const macosRunner = process.env.MACOS_RUNNER || "macos-15";
             const substituteMacos = process.env.SUBSTITUTE_MACOS === "true";
             if (substituteMacos && (!["windows", "linux"].includes(selected) || packageSet !== "latest")) throw new Error("macOS substitution requires one Windows or Linux host and public packages");
@@ -558,7 +565,7 @@ jobs:
           --legacy-peer-deps --no-audit --no-fund
       - uses: actions/download-artifact@v7
         with:
-          name: verify01-native-${{ inputs.sample_ids != '' && 'subset-delivery' || 'delivery' }}-${{ matrix.cell_id || matrix.group }}-${{ inputs.accept_existing_commit || github.sha }}
+          name: verify01-native-${{ inputs.sample_ids != '' && !inputs.accept_existing_full_delivery && 'subset-delivery' || 'delivery' }}-${{ matrix.cell_id || matrix.group }}-${{ inputs.accept_existing_commit || github.sha }}
           path: ${{ runner.temp }}/native-delivery
           github-token: ${{ secrets.GITHUB_TOKEN }}
           run-id: ${{ inputs.accept_existing_run || github.run_id }}
