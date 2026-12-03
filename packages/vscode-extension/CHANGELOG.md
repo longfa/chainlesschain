@@ -4,6 +4,7 @@
 
 - Show when a turn reaches its turn limit or spend limit, including after reopening a conversation.
 - Preserve partial replies alongside the stop message and saved file list.
+- Recommend CLI `0.166.172`.
 
 ## [0.37.207] - Candidate
 

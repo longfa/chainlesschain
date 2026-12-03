@@ -4,7 +4,7 @@ ChainlessChain agent workspace for VS Code-compatible editors with streaming cha
 
 ## Next release candidate
 
-Source candidate **0.37.208** recommends CLI **0.166.171**. The extension has not been published. This candidate shows turn and spend limits in the chat status and preserves partial replies when reopening the conversation.
+Source candidate **0.37.208** recommends CLI **0.166.172**. The extension has not been published. This candidate shows turn and spend limits in the chat status and preserves partial replies when reopening the conversation.
 
 ## Installation pairing
 

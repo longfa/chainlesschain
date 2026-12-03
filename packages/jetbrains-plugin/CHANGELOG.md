@@ -1,5 +1,10 @@
 # Changelog — ChainlessChain IDE Bridge (JetBrains)
 
+## [0.4.220] - Candidate
+
+- Display repeated-read stop diagnostics alongside partial assistant text.
+- Recommend CLI `0.166.172`.
+
 ## [0.4.219] - Candidate
 
 - Show turn and cost budget stops separately from assistant text and preserve existing delivery diagnostics alongside saved replies.
