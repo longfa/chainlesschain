@@ -1348,6 +1348,82 @@ test("canonical live compaction owns selection and commits through its compatibi
   }
 });
 
+test("canonical live compaction keeps a recent multi-read round that fits the input budget", async () => {
+  const directory = mkdtempSync(join(TEMPORARY_ROOT, "cc-context-tool-round-"));
+  const task = { role: "user", content: "Use the newly read source." };
+  const readRound = (prefix, pages) => {
+    const toolCalls = pages.map((_, index) => ({
+      id: `${prefix}-${index}`,
+      type: "function",
+      function: { name: "read_file", arguments: '{"path":"source.js"}' },
+    }));
+    return [
+      { role: "assistant", content: "", tool_calls: toolCalls },
+      ...pages.map((content, index) => ({
+        role: "tool",
+        tool_call_id: toolCalls[index].id,
+        content,
+      })),
+    ];
+  };
+  const olderRead = readRound("old", ["older source"]);
+  const oversizedRead = readRound("oversized", ["old content ".repeat(1000)]);
+  const latestRead = readRound("latest", [
+    "latest first page ".repeat(90),
+    "latest second page ".repeat(90),
+  ]);
+  let committedMessages;
+  try {
+    const result = await compactLiveMessagesCanonical(
+      [task, ...olderRead, ...oversizedRead, ...latestRead],
+      {
+        compressor: {
+          maxTokens: 2048,
+          async compress() {
+            return {
+              messages: [
+                { role: "assistant", content: "Older source summary" },
+              ],
+              stats: { saved: 100 },
+            };
+          },
+        },
+        provider: "provider.local",
+        env: { CHAINLESSCHAIN_CONTEXT_MEMORY_CLI_STAGE: "canonical_default" },
+        memoryFilePath: join(directory, "memory.json"),
+        clock: CLOCK,
+        persist: false,
+        requiredUserBindings: [{ original: task, message: { ...task } }],
+        commit: async (_, output) => {
+          committedMessages = output;
+          return { ok: true };
+        },
+      },
+    );
+    assert.equal(result.receipt.status, "committed");
+    for (const output of [committedMessages, result.messages]) {
+      const roundIndex = output.findIndex(
+        (message) => message.tool_calls?.[0]?.id === "latest-0",
+      );
+      assert.ok(roundIndex >= 0, "the newest multi-read round was omitted");
+      assert.deepEqual(
+        output.slice(roundIndex, roundIndex + latestRead.length),
+        latestRead,
+      );
+    }
+    assert.ok(
+      result.messages.some((message) => message.content === task.content),
+    );
+    assert.ok(
+      !result.messages.some(
+        (message) => message.tool_call_id === "oversized-0",
+      ),
+    );
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test("canonical live compaction bounds an oversized local handoff", async () => {
   const directory = mkdtempSync(
     join(TEMPORARY_ROOT, "cc-context-local-handoff-"),

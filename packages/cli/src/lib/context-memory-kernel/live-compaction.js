@@ -193,10 +193,12 @@ function kernelBudget(compressor, ephemeralTokens = 0, messages = []) {
     // Live host policy/retry text still consumes the provider window even
     // though it is deliberately absent from the durable authority partition.
     safetyMarginTokens: ephemeralTokens,
-    // Like provider planning, let conversation use the available input budget.
-    // The kernel still applies the global limit and reserves recovery capacity.
+    // Match provider planning for conversation and complete tool rounds. A
+    // smaller tool-evidence ceiling can evict a new batch while retaining old
+    // results, even when the new batch fits the global budget.
     partitionCeilings: {
       conversation: Math.max(0, inputBudget - ephemeralTokens),
+      "tool-evidence": Math.max(0, inputBudget - ephemeralTokens),
     },
     recoveryReserveTokens: Math.min(
       256,
