@@ -1,5 +1,10 @@
 # Changelog — ChainlessChain IDE Bridge (VS Code)
 
+## [0.37.208] - Candidate
+
+- Show when a turn reaches its turn limit or spend limit, including after reopening a conversation.
+- Preserve partial replies alongside the stop message and saved file list.
+
 ## [0.37.207] - Candidate
 
 - Keep the saved file list visible when switching back to a conversation that stopped at its turn limit.
