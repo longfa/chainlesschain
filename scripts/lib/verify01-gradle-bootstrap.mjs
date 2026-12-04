@@ -85,10 +85,14 @@ export async function prepareGradle({
   attemptTimeoutMs = 90000,
   retryDelayMs = 3000,
   configureProject = false,
-  configurationRetryDelayMs = 15000,
+  configurationTimeoutMs = 240000,
+  configurationRetryDelayMs = 30000,
 }) {
   assert(Number.isSafeInteger(attemptTimeoutMs) && attemptTimeoutMs > 0);
   assert(Number.isSafeInteger(retryDelayMs) && retryDelayMs >= 0);
+  assert(
+    Number.isSafeInteger(configurationTimeoutMs) && configurationTimeoutMs > 0,
+  );
   assert(
     Number.isSafeInteger(configurationRetryDelayMs) &&
       configurationRetryDelayMs >= 0,
@@ -123,6 +127,7 @@ export async function prepareGradle({
     logPrefix,
     canRetry,
     backoffMs,
+    timeoutMs = attemptTimeoutMs,
   }) {
     for (let attempt = 1; attempt <= 3; attempt++) {
       const logFile = path.join(artifactDir, `${logPrefix}-${attempt}.log`);
@@ -139,7 +144,7 @@ export async function prepareGradle({
           args,
           { cwd: projectDir, env: process.env, logFile },
         );
-        await requireSuccess(handle, Date.now() + attemptTimeoutMs, label);
+        await requireSuccess(handle, Date.now() + timeoutMs, label);
       } catch (error) {
         failure = error;
         record.error = error.message;
@@ -192,6 +197,7 @@ export async function prepareGradle({
         logPrefix: "configuration-attempt",
         canRetry: isGradlePreparationRateLimit,
         backoffMs: configurationRetryDelayMs,
+        timeoutMs: configurationTimeoutMs,
       });
     }
     result.passed = true;
