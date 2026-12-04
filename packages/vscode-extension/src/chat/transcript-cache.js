@@ -176,11 +176,12 @@ function appendTranscript(conv, message, source = null) {
         }
       }
     }
-    if ((message.isError || message.terminalNotice) && message.text) {
+    const diagnosticText = message.diagnosticText ?? message.text;
+    if ((message.isError || message.terminalNotice) && diagnosticText) {
       const finalRow = added;
       append({
         role: message.isError ? "error" : "info",
-        text: bound(message.text),
+        text: bound(diagnosticText),
       });
       added = finalRow;
     }

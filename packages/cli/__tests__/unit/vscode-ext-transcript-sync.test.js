@@ -164,6 +164,7 @@ it.each([
     onEvent(resultEvent);
     const result = h.posted.find((message) => message.kind === "turn_end");
     expect(result?.transcriptRow?.text).toBe(response);
+    expect(result?.text).toBe(`${response}\n⏹ stopped: ${status}`);
     expect(h.conv.transcript.at(-1)).toMatchObject({
       role: "error",
       text: `⏹ stopped: ${status}`,

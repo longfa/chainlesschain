@@ -287,13 +287,21 @@ function mapAgentEvent(evt, state) {
         const deliveryNotice = recovery?.files.length
           ? `Saved deliverables: ${recovery.files.join(", ")}`
           : "Review the workspace for work saved before the stop.";
+        const diagnosticText = recovery
+          ? `${stopText}\n${deliveryNotice}`
+          : stopText;
+        const finalText = typeof evt.result === "string" ? evt.result : null;
         return {
           kind: "turn_end",
           isError: true,
           budgetStatus,
-          ...(typeof evt.result === "string" ? { finalText: evt.result } : {}),
+          ...(finalText !== null ? { finalText } : {}),
           ...(recovery ? { budgetRecovery: recovery } : {}),
-          text: recovery ? `${stopText}\n${deliveryNotice}` : stopText,
+          text:
+            !sawDelta && finalText
+              ? `${finalText}\n${diagnosticText}`
+              : diagnosticText,
+          diagnosticText,
           usage: evt.usage || null,
         };
       }

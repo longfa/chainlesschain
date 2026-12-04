@@ -1,6 +1,6 @@
 {
   "name": "@chainlesschain/agent-sdk",
-  "version": "0.2.19",
+  "version": "0.2.18",
   "description": "TypeScript Agent SDK for the ChainlessChain cc CLI — typed stream-json protocol contract (stream events, approval callbacks, checkpoints, session resume) plus Node spawn/pipe transports and a browser-safe protocol entry.",
   "license": "MIT",
   "type": "module",
@@ -42,7 +42,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/longfa/chainlesschain.git",
+    "url": "git+https://github.com/chainlesschain/chainlesschain.git",
     "directory": "packages/agent-sdk"
   },
   "keywords": [
