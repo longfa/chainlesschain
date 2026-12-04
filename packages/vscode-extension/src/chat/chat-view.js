@@ -519,17 +519,20 @@ class ChatViewProvider {
     let dispatched = false;
     try {
       if (
-        conv.session?.running &&
-        ((conv.inputInitError && conv.inputInitErrorReported) ||
-          (!conv.turnActive &&
-            !this._convs.pendingInteractions(conv.id).length &&
-            (conv.modelOverride || "") !== (conv.appliedModelOverride || "")))
+        (conv.stoppingSession?.status === "failed" &&
+          conv.stoppingSession.session.stopAndWait) ||
+        (conv.session?.running &&
+          ((conv.inputInitError && conv.inputInitErrorReported) ||
+            (!conv.turnActive &&
+              !this._convs.pendingInteractions(conv.id).length &&
+              (conv.modelOverride || "") !==
+                (conv.appliedModelOverride || ""))))
       ) {
-        // Retire a failed initializer or an idle child with an older model
-        // before preparing the draft. A later Stop still cancels this input.
         this._stopSession(conv, { requireConfirmation: true });
         this._lastCallUsage.delete(conv.id);
         inputCancelRevision = conv.inputCancelRevision || 0;
+      }
+      if (conv.stoppingSession) {
         await conv.stoppingSession?.completion;
         assertInputNotCancelled();
         if (conv.stoppingSession)
@@ -1288,6 +1291,8 @@ class ChatViewProvider {
   _stopSession(conv, { requireConfirmation = false } = {}) {
     if (!conv) return false;
     this._cancelPendingInput(conv);
+    if (!conv.session && conv.stoppingSession?.status === "pending")
+      return true;
     appendTranscript(conv, { kind: "exited" });
     this._questions.archiveConversation(conv);
     for (const waiter of conv.inputInitWaiters || [])
@@ -1317,29 +1322,29 @@ class ChatViewProvider {
       const stopping = { session, status: "pending" };
       conv.stoppingSession = stopping;
       conv.modeStatus = "pending";
+      conv.modeError = "";
+      const onStopped = () => {
+        if (conv.stoppingSession !== stopping) return;
+        conv.stoppingSession = null;
+        conv.effectiveMode = null;
+        conv.policyRevision = null;
+        conv.modeStatus = "pending";
+        conv.modeError = "";
+        this._updateModeStatus();
+      };
       // Reserve the barrier before invoking stop: a child can close synchronously.
       try {
-        stopping.completion = Promise.resolve(session.stopAndWait()).then(
-          () => {
-            if (conv.stoppingSession !== stopping) return;
-            conv.stoppingSession = null;
-            conv.effectiveMode = null;
-            conv.policyRevision = null;
-            conv.modeStatus = "pending";
-            this._updateModeStatus();
-          },
-          (error) => {
-            if (conv.stoppingSession !== stopping) return;
-            stopping.status = "failed";
-            conv.modeStatus = "failed";
-            conv.modeError = String(error.message || error);
-            this._updateModeStatus();
-            this._postFrom(conv.id, {
-              kind: "error",
-              text: `Approval mode change is blocked: ${conv.modeError}`,
-            });
-          },
-        );
+        const wait = session.stopAndWait();
+        // A wait deadline does not invalidate confirmation from the old child.
+        session.stopConfirmation?.then(onStopped, () => {});
+        stopping.completion = Promise.resolve(wait).then(onStopped, (error) => {
+          if (conv.stoppingSession !== stopping) return;
+          stopping.status = "failed";
+          conv.modeStatus = "failed";
+          conv.modeError = String(error.message || error);
+          this._updateModeStatus();
+          this._postFrom(conv.id, { kind: "error", text: conv.modeError });
+        });
       } catch (error) {
         stopping.status = "failed";
         conv.modeStatus = "failed";

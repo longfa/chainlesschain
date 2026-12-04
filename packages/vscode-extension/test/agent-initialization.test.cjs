@@ -159,6 +159,78 @@ function makeModelConversations(saved = new Map()) {
   return { provider, records, posts, saved, contextCalls };
 }
 
+test("a timed-out retirement unblocks the requested mode when termination is confirmed", async () => {
+  const { provider, records } = makeModelConversations();
+  const conv = provider._activeConv();
+  const old = provider._ensureSession(conv);
+  await Promise.resolve();
+  const deadline = Promise.withResolvers();
+  const confirmation = Promise.withResolvers();
+  old.stopConfirmation = confirmation.promise;
+  old.stopAndWait = () => {
+    old.running = false;
+    return deadline.promise;
+  };
+
+  provider._setMode("acceptEdits");
+  const stopping = conv.stoppingSession;
+  deadline.reject(
+    new Error("Agent termination was not confirmed before the deadline"),
+  );
+  await stopping.completion;
+  assert.equal(conv.modeStatus, "failed");
+  assert.equal(conv.stoppingSession, stopping);
+  confirmation.resolve();
+  await Promise.resolve();
+  assert.equal(conv.stoppingSession, null);
+  assert.equal(conv.modeStatus, "pending");
+  assert.equal(records.length, 1);
+
+  assert.equal(
+    await provider._sendDurableMessage(
+      { text: "next", clientMessageId: "next-mode" },
+      conv,
+    ),
+    true,
+  );
+  assert.equal(records[1].options.env.CC_IDE_REQUESTED_MODE, "acceptEdits");
+  assert.equal(
+    records[1].options.args[records[1].options.args.indexOf("--resume") + 1],
+    conv.sessionId,
+  );
+  assert.equal(records[0].sent.length, 0);
+  assert.equal(
+    records[1].sent.filter((event) => event.type === "user").length,
+    1,
+  );
+});
+
+test("an explicit send waits for the pending approval mode change", async () => {
+  const { provider, records } = makeModelConversations();
+  const conv = provider._activeConv();
+  const old = provider._ensureSession(conv);
+  await Promise.resolve();
+  const confirmation = Promise.withResolvers();
+  old.stopAndWait = () => confirmation.promise;
+  provider._setMode("acceptEdits");
+  const send = provider._sendDurableMessage(
+    { text: "next", clientMessageId: "waiting-mode" },
+    conv,
+  );
+  await Promise.resolve();
+  assert.equal(records.length, 1);
+  assert.equal(records[0].sent.length, 0);
+
+  confirmation.resolve();
+  assert.equal(await send, true);
+  assert.equal(records.length, 2);
+  assert.equal(records[1].options.env.CC_IDE_REQUESTED_MODE, "acceptEdits");
+  assert.equal(
+    records[1].sent.filter((event) => event.type === "user").length,
+    1,
+  );
+});
+
 test("a conversation model switch preserves running work and restarts only its idle child", async () => {
   const { provider, records } = makeModelConversations();
   const a = provider._activeConv();
