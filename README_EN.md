@@ -2,11 +2,9 @@
 
 ## Current CLI / IDE release
 
-CLI **0.166.174** and Open VSX **0.37.210** are publicly available. The Open VSX extension recommends this CLI. Install with `npm i -g chainlesschain@0.166.174 --registry https://registry.npmjs.org`, restart the chat host, and run `cc --version` and `cc doctor`. [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.174) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.210) · [Independent npm readback](https://github.com/longfa/chainlesschain/actions/runs/47388437284)
+CLI **0.166.174**, Open VSX **0.37.210**, and JetBrains **0.4.222** are publicly available. Both extensions recommend this CLI. Install with `npm i -g chainlesschain@0.166.174 --registry https://registry.npmjs.org`, restart the chat host, and run `cc --version` and `cc doctor`. [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.174) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.210) · [JetBrains download](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1232330) · [Upgrade notes](docs-site/docs/chainlesschain/cli-ide-update-2026-12-05-174.md)
 
-The CLI reads the selected model credential during startup. VS Code recovers approval-mode changes and distinguishes queued, accepted, and unconfirmed input. Release limits are `NOT_PAID_READY`, `NOT_ADMITTED`, and automatic promotion `HOLD`. [VERIFY01 sample results and retrospective](docs/research/cli/verify01-lk-public171-20261203/README.md)
-
-JetBrains **0.4.222** recommends CLI **0.166.174**. Marketplace accepted the upload and public listing is pending. The public JetBrains **0.4.219** release recommends CLI **0.166.171**. [JetBrains publication workflow](https://github.com/longfa/chainlesschain/actions/runs/47389255253) · [Current public JetBrains download](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1231387)
+The CLI reads the selected model credential during startup. VS Code recovers approval-mode changes and distinguishes queued, accepted, and unconfirmed input. Release limits are `NOT_PAID_READY`, `NOT_ADMITTED`, and automatic promotion `HOLD`. [Runtime design](docs/design/release-runtime-update-2026-12-05-174.md) · [VERIFY01 sample results](docs/research/cli/verify01-lk-public171-20261203/README.md) · [Publication evidence](docs/research/cli/evidence/release174-public/publication.json)
 
 ## CLI 0.166.170 public pairing
 

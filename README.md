@@ -2,11 +2,9 @@
 
 ## 当前 CLI / IDE 公开版本
 
-CLI **0.166.174** 和 Open VSX **0.37.210** 已公开，Open VSX 插件推荐此 CLI。运行 `npm i -g chainlesschain@0.166.174 --registry https://registry.npmjs.org` 安装，重启聊天宿主后执行 `cc --version` 和 `cc doctor`。 [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.174) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.210) · [npm 独立验收](https://github.com/longfa/chainlesschain/actions/runs/47388437284)
+CLI **0.166.174**、Open VSX **0.37.210** 和 JetBrains **0.4.222** 已公开。两个插件都推荐此 CLI。运行 `npm i -g chainlesschain@0.166.174 --registry https://registry.npmjs.org` 安装，重启聊天宿主后执行 `cc --version` 和 `cc doctor`。 [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.174) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.210) · [JetBrains 下载](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1232330) · [升级说明](docs-site/docs/chainlesschain/cli-ide-update-2026-12-05-174.md)
 
-CLI 启动时只读取当前模型所需的凭据。VS Code 可以恢复审批模式切换，并区分输入排队、已接收和待确认。发行限制为 `NOT_PAID_READY`、`NOT_ADMITTED` 和自动晋升 `HOLD`。 [VERIFY01 逐项结果与复盘](docs/research/cli/verify01-lk-public171-20261203/README.md)
-
-JetBrains **0.4.222** 已上传到 Marketplace，等待公开列表更新，推荐 CLI **0.166.174**。当前公开的 JetBrains **0.4.219** 推荐 CLI **0.166.171**。 [JetBrains 发布作业](https://github.com/longfa/chainlesschain/actions/runs/47389255253) · [当前公开版下载](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1231387)
+CLI 启动时只读取当前模型的密钥。VS Code 能恢复审批模式切换，并区分输入排队、已接收和待确认。发行限制为 `NOT_PAID_READY`、`NOT_ADMITTED` 和自动晋升 `HOLD`。 [运行时设计](docs/design/release-runtime-update-2026-12-05-174.md) · [VERIFY01 逐项结果](docs/research/cli/verify01-lk-public171-20261203/README.md) · [发布证据](docs/research/cli/evidence/release174-public/publication.json)
 
 ## CLI 0.166.170 的公开配对
 

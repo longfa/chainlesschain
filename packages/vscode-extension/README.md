@@ -2,15 +2,13 @@
 
 ChainlessChain agent workspace for VS Code-compatible editors with streaming chat, inline assistance, governed review, sessions, automation, and a localhost MCP bridge.
 
-## Next release candidate
-
-Source candidate **0.37.210** recommends CLI **0.166.174**. The extension has not been published. This candidate keeps partial replies visible and shows which expected files are missing, unchanged, or unavailable for verification.
-
-## Installation pairing
-
-Install the paired CLI with `npm i -g chainlesschain@0.166.171 --registry https://registry.npmjs.org`. The release tag is `ide-vscode-v0.37.207`.
-
 ## Current release
+
+Open VSX **0.37.210** recommends CLI **0.166.174**. It keeps partial replies visible, recovers approval-mode changes, and distinguishes queued inputs from confirmed receipts.
+
+Install the paired CLI with `npm i -g chainlesschain@0.166.174 --registry https://registry.npmjs.org`. Restart the host and run `cc doctor`. The release tag is `ide-vscode-v0.37.210`. [Open VSX listing](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.210) · [Publication workflow](https://github.com/longfa/chainlesschain/actions/runs/47389000658)
+
+## Previous verified release (0.37.207)
 
 <!-- release171-status -->
 

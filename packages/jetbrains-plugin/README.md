@@ -1,12 +1,14 @@
 # ChainlessChain IDE Bridge (JetBrains)
 
+## Current Marketplace release
+
+JetBrains **0.4.222** is approved, listed, and publicly downloadable. It recommends CLI **0.166.174** and shows file-verification status alongside the partial assistant reply. Restart the IDE and run Doctor after installing. [Public download](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1232330) · [Publication workflow](https://github.com/longfa/chainlesschain/actions/runs/47389255253)
+
 ## Previously verified Marketplace release
 
 JetBrains **0.4.216** is approved, listed and publicly downloadable (updateId 1229477). It recommends CLI **0.166.166**. All 634 package entries match the official build; the Marketplace ZIP container bytes differ. [Publication workflow](https://github.com/longfa/chainlesschain/actions/runs/46054329426)
 
 JetBrains Marketplace **0.4.219** recommends CLI **0.166.171** for delivery recovery after repeated reads and clearer budget-stop diagnostics. Restart the IDE and run Doctor after installing.
-
-Source candidate **0.4.222** recommends CLI **0.166.174** and shows unverified expected files alongside the partial assistant reply.
 
 ## Previous public release 0.4.215
 
@@ -332,7 +334,7 @@ See the [verified publication evidence](https://github.com/longfa/chainlesschain
 
 ## Release compatibility
 
-Plugin **0.4.222** is the current release candidate. It recommends `chainlesschain@0.166.174` and automatically approves routine tool use in new chats. Use `/normal` to require regular approval prompts.
+Plugin **0.4.222** is the current Marketplace release. It recommends `chainlesschain@0.166.174` and automatically approves routine tool use in new chats. Use `/normal` to require regular approval prompts.
 
 ## Previous candidates and development notes
 
