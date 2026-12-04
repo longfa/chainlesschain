@@ -45,8 +45,8 @@ const items = english
     )}
     <p class="mt-3 text-sm text-muted">
       {english
-        ? "Run cc agent for the fullscreen terminal and use /model to select the next turn’s model. The CLI verifies saved deliverables and can summarize them within the current turn budget after a read stall. VS Code retains saved-file notices, and JetBrains shows partial replies and budget diagnostics separately."
-        : "运行 cc agent 打开全屏终端，用 /model 选择下一轮模型。连续读取停滞后，CLI 核对已保存的交付，并在现有轮次内生成摘要。VS Code 保留同一会话的文件提示，JetBrains 分别展示部分回复和预算诊断。"}
+        ? "Run cc agent for the fullscreen terminal and use /model to select the next turn’s model. The CLI reads the selected model credential during startup. VS Code recovers approval-mode changes and distinguishes queued, accepted, and unconfirmed input."
+        : "运行 cc agent 打开全屏终端，用 /model 选择下一轮模型。CLI 启动时只读取当前模型的密钥。VS Code 能恢复审批模式切换，并区分输入排队、已接收和待确认。"}
       <a class="text-ember hover:underline" href={releaseStatus.runtimeDesign}>{english ? " Runtime design and release evidence" : " 运行时设计与发行证据"}</a>
     </p>
     <p class="mt-3 text-sm text-muted">
@@ -103,9 +103,9 @@ const items = english
     </p>
     <p class="mt-3 text-sm text-muted">
       {english
-        ? "The public CLI 0.166.170 VERIFY01 campaign with LK GPT-6.2 Sol produced independent results for all 45 samples and recorded 31 strict passes. Ten macOS cases used Windows or Linux for functional testing."
-        : "公开 CLI 0.166.170 的 LK GPT-6.2 Sol VERIFY01 全部 45 项均有独立验收结果，严格通过 31 项。10 项原定 macOS 用例使用 Windows 或 Linux 功能补测。"}
-      <a class="text-ember hover:underline" href="https://github.com/longfa/chainlesschain/blob/main/docs/research/cli/verify01-lk-public170-20261202/README.md">{english ? "Sample results ↗" : "逐项结果 ↗"}</a>
+        ? "The public CLI 0.166.171 VERIFY01 campaign with LK GPT-6.2 Sol recorded receipts for all 45 samples. There were 24 strict passes on the first attempt and 26 after targeted reruns. Ten macOS cases used Windows or Linux for functional testing."
+        : "公开 CLI 0.166.171 的 LK GPT-6.2 Sol VERIFY01 全部 45 项均有回执，首次严格通过 24 项，定向重跑后共通过 26 项。10 项原定 macOS 用例使用 Windows 或 Linux 功能补测。"}
+      <a class="text-ember hover:underline" href="https://github.com/longfa/chainlesschain/blob/main/docs/research/cli/verify01-lk-public171-20261203/README.md">{english ? "Sample results ↗" : "逐项结果 ↗"}</a>
     </p>
     <p class="mt-3 text-sm text-muted">
       {english

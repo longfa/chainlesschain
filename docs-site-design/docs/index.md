@@ -4,7 +4,7 @@ layout: home
 hero:
   name: ChainlessChain
   text: 系统设计文档
-  tagline: "CLI 0.166.171 与 Open VSX 0.37.207 已公开"
+  tagline: "CLI 0.166.174 与 Open VSX 0.37.210 已公开"
   image:
     src: /logo.png
     alt: ChainlessChain Logo
@@ -23,7 +23,7 @@ features:
   - icon: 🛡️
     title: CLI 与 IDE 的交付恢复
     details: "核验读取停滞前的交付，查看 IDE 保存的文件和预算诊断。"
-    link: /release-runtime-update-2026-12-03-171
+    link: /release-runtime-update-2026-12-05-174
   - icon: 🏢
     title: 组织目标、授权记忆与站内通知（主线）
     details: 历史产品 .140 已包含显式巡检、多级审批、独立验收、共享记忆与授权通知；当前 .145 独立发行，记忆不自动注入模型。
@@ -42,7 +42,7 @@ features:
 
   - icon: 🏗️
     title: CLI .171 与验收边界
-    details: 公开版 0.166.170 的 36+9 有 31 项严格通过。0.166.171 候选通过针对性复测，付费和原生准入仍分别为 NOT_PAID_READY、NOT_ADMITTED，自动晋升为 HOLD。
+    details: 公开版 0.166.171 的 36+9 有 26 项严格通过。0.166.174 通过定向工程复测，付费和原生准入分别为 NOT_PAID_READY、NOT_ADMITTED，自动晋升为 HOLD。
     link: /cli-runtime-current
   - icon: 📝
     title: IDE 任务记录与新会话交接
@@ -94,9 +94,9 @@ features:
   </div>
 </div>
 
-## 当前运行时与发行（2026-12-03）
+## 当前运行时与发行（2026-12-05）
 
-CLI **0.166.171**、Open VSX **0.37.207** 和 JetBrains **0.4.219** 已公开。两个插件都推荐此 CLI。连续读取停滞后，CLI 核对已保存的交付，并在现有轮次内生成摘要。VS Code 保留同一会话的文件提示，JetBrains 分别展示部分回复和预算诊断。 [交付收尾与 IDE 停止诊断](/release-runtime-update-2026-12-03-171) · [历史交付与终态设计](/release-runtime-update-2026-11-30-168)
+CLI **0.166.174**、Open VSX **0.37.210** 和 JetBrains **0.4.222** 已公开。两个插件都推荐此 CLI。CLI 启动时只读取当前模型的密钥。VS Code 能恢复审批模式切换，并区分输入排队、已接收和待确认。 [冷启动与 IDE 输入回执](/release-runtime-update-2026-12-05-174) · [历史交付与终态设计](/release-runtime-update-2026-11-30-168)
 
 ## 历史发行与源码核对（2026-11-21）
 
