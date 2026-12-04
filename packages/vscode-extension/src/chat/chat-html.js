@@ -1903,6 +1903,7 @@ function buildChatHtml({ cspSource, nonce, l10n, hostDomToken = null }) {
       case "turn_end": {
         ensureAssistantHeading();
         const assistantAnnouncement = m.text || streamRaw;
+        const diagnosticText = m.diagnosticText ?? m.text;
         if (m.transcriptRow) {
           let el = streamEl?.dataset.transcriptViewId === m.transcriptRow.viewId ? streamEl : null;
           if (!el) { flushStream(); streamEl = null; el = add("assistant", ""); }
@@ -1913,22 +1914,22 @@ function buildChatHtml({ cspSource, nonce, l10n, hostDomToken = null }) {
           el.setAttribute("aria-busy", "false");
           streamEl = null;
         }
-        if (m.text && (m.isError || m.terminalNotice || !m.transcriptRow)) {
-          if (m.isError || m.terminalNotice) {
+        if (m.isError || m.terminalNotice) {
+          if (diagnosticText) {
             const role = m.isError ? "error" : "info";
-            const el = add(role, m.text); // terminal diagnostics stay plain text
-            rememberTranscriptRow(el, { ...m.diagnosticRow, role, text: m.text });
-          } else {
-            const el = add("assistant", "");
-            const bounded = appendBoundedTranscriptText(
-              null,
-              m.text,
-              MAX_ENTRY_CHARS,
-            );
-            el.innerHTML = mdLite(bounded.text);
-            if (bounded.truncated) el.dataset.truncated = "true";
-            decorateCodeBlocks(el);
+            const el = add(role, diagnosticText); // terminal diagnostics stay plain text
+            rememberTranscriptRow(el, { ...m.diagnosticRow, role, text: diagnosticText });
           }
+        } else if (m.text && !m.transcriptRow) {
+          const el = add("assistant", "");
+          const bounded = appendBoundedTranscriptText(
+            null,
+            m.text,
+            MAX_ENTRY_CHARS,
+          );
+          el.innerHTML = mdLite(bounded.text);
+          if (bounded.truncated) el.dataset.truncated = "true";
+          decorateCodeBlocks(el);
         }
         flushStream(); // ensure the last streamed tokens are rendered before close
         if (streamEl) streamEl.setAttribute("aria-busy", "false");

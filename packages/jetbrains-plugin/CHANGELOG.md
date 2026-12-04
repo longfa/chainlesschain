@@ -1,10 +1,10 @@
 # Changelog — ChainlessChain IDE Bridge (JetBrains)
 
-## [0.4.221] - Candidate
+## [0.4.222] - Candidate
 
 - Show which expected delivery files still need verification alongside the partial reply.
 - Speed up agent startup with scoped credential reads in the recommended CLI.
-- Recommend CLI `0.166.173`.
+- Recommend CLI `0.166.174`.
 
 ## [0.4.220] - Candidate
 

@@ -6,7 +6,7 @@ JetBrains **0.4.216** is approved, listed and publicly downloadable (updateId 12
 
 JetBrains Marketplace **0.4.219** recommends CLI **0.166.171** for delivery recovery after repeated reads and clearer budget-stop diagnostics. Restart the IDE and run Doctor after installing.
 
-Source candidate **0.4.221** recommends CLI **0.166.173** and shows unverified expected files alongside the partial assistant reply.
+Source candidate **0.4.222** recommends CLI **0.166.174** and shows unverified expected files alongside the partial assistant reply.
 
 ## Previous public release 0.4.215
 
@@ -332,7 +332,7 @@ See the [verified publication evidence](https://github.com/longfa/chainlesschain
 
 ## Release compatibility
 
-Plugin **0.4.221** is the current release candidate. It recommends `chainlesschain@0.166.173` and automatically approves routine tool use in new chats. Use `/normal` to require regular approval prompts.
+Plugin **0.4.222** is the current release candidate. It recommends `chainlesschain@0.166.174` and automatically approves routine tool use in new chats. Use `/normal` to require regular approval prompts.
 
 ## Previous candidates and development notes
 
