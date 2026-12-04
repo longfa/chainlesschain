@@ -269,8 +269,7 @@ function mapAgentEvent(evt, state) {
           usage: null,
         };
       }
-      // The host stores evt.result as assistant text, with a separate stop
-      // diagnostic for the transcript and the status line.
+      // Keep the partial assistant reply separate from the stop diagnostic.
       if (
         evt.subtype === "error_max_turns" ||
         evt.subtype === "error_max_budget"
@@ -288,6 +287,7 @@ function mapAgentEvent(evt, state) {
           kind: "turn_end",
           isError: true,
           budgetStatus,
+          ...(typeof evt.result === "string" ? { finalText: evt.result } : {}),
           ...(recovery ? { budgetRecovery: recovery } : {}),
           text: recovery ? `${stopText}\n${deliveryNotice}` : stopText,
           usage: evt.usage || null,
