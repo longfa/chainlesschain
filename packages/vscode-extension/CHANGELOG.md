@@ -1,5 +1,13 @@
 # Changelog — ChainlessChain IDE Bridge (VS Code)
 
+## [0.37.209] - Candidate
+
+- Recover approval mode changes when an agent confirms shutdown after a wait deadline. Wait for shutdown before dispatching a newly submitted message.
+- Speed up agent startup with scoped credential reads in the recommended CLI.
+- Show queued, accepted, and unconfirmed inputs. Check for a missing durable receipt after 30 seconds without resending the input.
+- Show which expected delivery files are missing, unchanged, or unavailable and retain the partial reply.
+- Recommend CLI `0.166.173`.
+
 ## [0.37.208] - Candidate
 
 - Show when a turn reaches its turn limit or spend limit, including after reopening a conversation.

@@ -158,6 +158,31 @@ public final class ChatEvents {
         return "Session persistence failed" + identifier + " (phase: " + phase + "). Inspect the saved session before continuing.";
     }
 
+    private static boolean isWorkspaceFile(String name) {
+        return name.length() <= 1024 && name.indexOf(':') < 0
+                && name.indexOf('\\') < 0 && name.chars().noneMatch(Character::isISOControl)
+                && java.util.Arrays.stream(name.split("/", -1)).noneMatch(
+                    part -> part.isEmpty() || ".".equals(part) || "..".equals(part));
+    }
+
+    private static String unverifiedDelivery(Map<String, Object> event) {
+        if (!"CC_DELIVERABLE_UNVERIFIED".equals(event.get("code"))
+                || !(event.get("delivery") instanceof Map<?, ?> delivery)
+                || !"unverified".equals(delivery.get("status"))) return null;
+        List<String> details = new ArrayList<>();
+        if (delivery.get("files") instanceof List<?> files) {
+            for (Object file : files.subList(0, Math.min(16, files.size()))) {
+                if (file instanceof Map<?, ?> entry && entry.get("path") instanceof String name
+                        && isWorkspaceFile(name) && entry.get("status") instanceof String status
+                        && List.of("missing", "unchanged", "unavailable").contains(status)) {
+                    details.add(name + " (" + status + ")");
+                }
+            }
+        }
+        return "Expected deliverables still need verification."
+                + (details.isEmpty() ? "" : "\nExpected files: " + String.join(", ", details));
+    }
+
     private static Map<String, Object> ui(String kind) {
         Map<String, Object> m = MiniJson.obj();
         m.put("kind", kind);
@@ -374,10 +399,7 @@ public final class ChatEvents {
                     if (recovery.get("saved_files") instanceof List<?> files) {
                         for (Object file : files.subList(0, Math.min(16, files.size()))) {
                             if (file instanceof Map<?, ?> entry && entry.get("path") instanceof String name
-                                    && name.length() <= 1024 && name.indexOf(':') < 0
-                                    && name.indexOf('\\') < 0 && name.chars().noneMatch(Character::isISOControl)
-                                    && java.util.Arrays.stream(name.split("/", -1)).noneMatch(
-                                        part -> part.isEmpty() || ".".equals(part) || "..".equals(part))) {
+                                    && isWorkspaceFile(name)) {
                                 paths.add(name);
                             }
                         }
@@ -395,7 +417,13 @@ public final class ChatEvents {
                 text = persistence != null ? persistence : first(evt, "error", "result");
                 if (text == null) text = "turn failed";
                 String code = str(evt, "code", "");
-                if (persistence == null && "CC_AGENT_REPEATED_FILE_READ".equals(code)) {
+                String deliveryDiagnostic = unverifiedDelivery(evt);
+                if (persistence == null && deliveryDiagnostic != null) {
+                    m.put("terminalDiagnostic", deliveryDiagnostic);
+                    m.put("deliveryStatus", "delivery unverified");
+                    text = !sawDelta && evt.get("result") instanceof String reply && !reply.isEmpty()
+                            ? reply : null;
+                } else if (persistence == null && "CC_AGENT_REPEATED_FILE_READ".equals(code)) {
                     m.put("terminalDiagnostic", "⚠ " + text + " [" + code + "]");
                     text = null;
                 } else if (persistence == null && evt.get("failure") instanceof Map<?, ?> failure) {

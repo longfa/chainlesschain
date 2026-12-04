@@ -1541,6 +1541,13 @@ export function registerAgentCommand(program, dependencies = {}) {
       // resolve the main model before checking whether it can handle images,
       // and BEFORE every dispatch (headless/stream/REPL) since
       // they all read options.provider/model/baseUrl/apiKey.
+      const fullConfig = loadConfig({
+        secretPath: "llm.apiKey",
+        resolveSecrets: !(
+          options.apiKey?.trim() || process.env.CC_API_KEY?.trim()
+        ),
+      });
+      let configuredLlm = fullConfig.llm || {};
       {
         const { applyAgentModelDefaults, reconcileConfigLlmProvider } =
           await import("../lib/llm-config-defaults.js");
@@ -1552,9 +1559,9 @@ export function registerAgentCommand(program, dependencies = {}) {
         // without this the on-disk config stays wrong and runnable-provider
         // relabels on EVERY run, re-emitting "provider 配置与 baseUrl 不一致".
         // Persisting also fixes what `cc config` and the editor plugin read next.
-        const fullConfig = loadConfig();
         const { llm: repairedLlm, changed: cfgRepaired } =
-          await reconcileConfigLlmProvider(fullConfig.llm || {});
+          await reconcileConfigLlmProvider(configuredLlm);
+        configuredLlm = repairedLlm;
         if (cfgRepaired) {
           try {
             const { saveConfig } = await import("../lib/config-manager.js");
@@ -1597,7 +1604,6 @@ export function registerAgentCommand(program, dependencies = {}) {
         }
       }
 
-      const configuredLlm = loadConfig().llm || {};
       const visionConnection = resolveLlmConnection(options, [configuredLlm]);
       const visionLlm = resolveVisionLlm({
         hasImage: images.length > 0,
@@ -1653,7 +1659,7 @@ export function registerAgentCommand(program, dependencies = {}) {
       // changes are needed. Notice goes to stderr to keep stdout clean.
       const fallbackModels = resolveFallbackModels(
         options.fallbackModel,
-        loadConfig().llm || {},
+        configuredLlm,
       );
       const fallbackChatFn = fallbackModels.length
         ? makeFallbackChatFn({
@@ -1754,7 +1760,7 @@ export function registerAgentCommand(program, dependencies = {}) {
       }
       if (maxCostUsd || sessionBudgetRoot.limits.maxUsd != null) {
         const { mergePricing } = await import("../lib/llm-pricing.js");
-        priceTable = mergePricing(loadConfig().llm?.pricing);
+        priceTable = mergePricing(configuredLlm.pricing);
       }
       sessionBudgetRoot = Object.freeze({
         ...sessionBudgetRoot,

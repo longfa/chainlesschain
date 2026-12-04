@@ -922,7 +922,7 @@ function buildChatHtml({ cspSource, nonce, l10n, hostDomToken = null }) {
       row.textContent = status + ": " + String(item.text || "(images)").slice(0, 80) + " ";
       if (item.status === "unknown") {
         const check = document.createElement("button"); check.textContent = "Check acceptance";
-        check.addEventListener("click", () => vscode.postMessage({ type: "draftReconcile", webviewInstance: draftWebviewInstance, convId: activeTabId, draftKey: draft.key })); row.appendChild(check);
+        check.addEventListener("click", () => vscode.postMessage({ type: "draftReconcile", webviewInstance: draftWebviewInstance, convId: activeTabId, draftKey: draft.key, clientMessageId: item.id })); row.appendChild(check);
       }
       if (item.status === "rejected" || item.status === "unknown") {
         const restore = document.createElement("button"); restore.textContent = "Copy to composer";
@@ -1182,6 +1182,54 @@ function buildChatHtml({ cspSource, nonce, l10n, hostDomToken = null }) {
   }
   // Reset the send timer on any incoming event that proves the agent is alive.
   function acceptAgentSignal() { clearSendTimer(); }
+
+  const unconfirmedReceiptStatus = "Input acceptance unconfirmed · see saved input";
+  function updateDurableReceiptStatus(draft, active) {
+    const wait = draft.receiptWait;
+    if (!wait) return false;
+    const saved = draft.pending?.find((item) => item.id === wait.id);
+    if (saved?.status !== "accepted" && saved?.status !== "rejected")
+      return false;
+    clearTimeout(wait.timer);
+    draft.receiptWait = null;
+    if (active && (status.textContent === wait.label || status.textContent === unconfirmedReceiptStatus))
+      updateStatus(saved.status === "accepted"
+        ? "Input accepted · waiting for agent response"
+        : "Input not dispatched · see saved input");
+    return true;
+  }
+
+  function waitForDurableReceipt(message, draft, active) {
+    clearTimeout(draft.receiptWait?.timer);
+    draft.receiptWait = null;
+    if (!message.receiptSupported) {
+      if (active) updateStatus("sent; this CLI does not confirm durable acceptance");
+      return;
+    }
+    const wait = {
+      id: message.clientMessageId,
+      label: message.queuedBehindTurn
+        ? "Input queued behind an earlier turn"
+        : "waiting for durable acceptance…",
+      timer: null,
+    };
+    draft.receiptWait = wait;
+    if (active) updateStatus(wait.label);
+    if (updateDurableReceiptStatus(draft, active)) return;
+    wait.timer = setTimeout(() => {
+      if (composerDrafts[message.convId] !== draft || draft.receiptWait !== wait)
+        return;
+      if (activeTabId === message.convId && status.textContent === wait.label)
+        updateStatus(unconfirmedReceiptStatus);
+      vscode.postMessage({
+        type: "draftReconcile",
+        webviewInstance: draftWebviewInstance,
+        convId: message.convId,
+        draftKey: draft.key,
+        clientMessageId: wait.id,
+      });
+    }, 30000);
+  }
 
   // Ctrl/Cmd+O — expand/collapse all reasoning blocks (Claude-Code parity).
   // Only swallow the key when there is something to toggle, so the IDE's own
@@ -1520,6 +1568,7 @@ function buildChatHtml({ cspSource, nonce, l10n, hostDomToken = null }) {
         else if (m.kind === "draftSnapshot" || m.kind === "draftCopy") {
           if (m.composer) draft.loadError = "";
           if (Array.isArray(m.pending)) draft.pending = m.pending;
+          updateDurableReceiptStatus(draft, active);
           if (Array.isArray(m.questions)) draft.questions = m.questions;
           if (draftBackup && draftBackup.key === draft.key && draftBackup.pendingId) { draft.backupResolved = draft.backupResolved || draft.pending.some((item) => item.id === draftBackup.pendingId); draft.backupUnconfirmed = !draft.backupResolved; }
           if (m.composer && !draft.imagesLoaded && !draft.imagesChanged) {
@@ -1548,9 +1597,13 @@ function buildChatHtml({ cspSource, nonce, l10n, hostDomToken = null }) {
         } else if (m.kind === "submissionFailed") {
           if (draft.pendingSend?.id === m.clientMessageId) draft.pendingSend = null;
           rememberComposer(m.convId, draft);
-          if (active) add("error", String(m.text || "Input could not be sent"));
-        } else if (m.kind === "submissionDispatched" && active) {
-          updateStatus(m.receiptSupported ? "waiting for durable acceptance…" : "sent; this CLI does not confirm durable acceptance");
+          if (active) {
+            if (status.textContent === "waiting for acceptance…")
+              updateStatus(m.acceptanceUnknown ? unconfirmedReceiptStatus : "Input not dispatched · see saved input");
+            add("error", String(m.text || "Input could not be sent"));
+          }
+        } else if (m.kind === "submissionDispatched") {
+          waitForDurableReceipt(m, draft, active);
         }
         if (active) renderDraftPanel();
         break;
@@ -1911,7 +1964,7 @@ function buildChatHtml({ cspSource, nonce, l10n, hostDomToken = null }) {
           });
           add("info", "").appendChild(resume);
         }
-        const outcome = m.budgetStatus || "ready";
+        const outcome = m.budgetStatus || m.deliveryStatus || "ready";
         updateStatus(m.usage
           ? outcome + " · " + tokfmt(m.usage.input_tokens||0) + "→" + tokfmt(m.usage.output_tokens||0) + " tokens" +
             " (cache read " + tokfmt(m.usage.cache_read_input_tokens||0) +
@@ -2149,7 +2202,7 @@ function buildChatHtml({ cspSource, nonce, l10n, hostDomToken = null }) {
       case "tabs": {
         for (const tab of m.tabs || []) {
           let draft = composerDraft(tab.id);
-          if (draft.key && draft.key !== tab.draftKey) { clearTimeout(draft.timer); delete composerDrafts[tab.id]; draft = composerDraft(tab.id); if (tab.id === activeTabId) { input.value = ""; pendingImages = []; renderAttach(); } }
+          if (draft.key && draft.key !== tab.draftKey) { clearTimeout(draft.timer); clearTimeout(draft.receiptWait?.timer); delete composerDrafts[tab.id]; draft = composerDraft(tab.id); if (tab.id === activeTabId) { input.value = ""; pendingImages = []; renderAttach(); } }
           draft.key = tab.draftKey; draft.storage = tab.draftStorage === true;
           if (!draft.backupApplied && draftBackup && draftBackup.key === draft.key) {
             draft.backupApplied = true;
@@ -2209,7 +2262,7 @@ function buildChatHtml({ cspSource, nonce, l10n, hostDomToken = null }) {
           if (k !== "_" && !live.has(k)) delete turnStateByTab[k];
         }
         for (const k of Object.keys(composerDrafts)) {
-          if (k !== "_" && !live.has(k)) { clearTimeout(composerDrafts[k].timer); delete composerDrafts[k]; }
+          if (k !== "_" && !live.has(k)) { clearTimeout(composerDrafts[k].timer); clearTimeout(composerDrafts[k].receiptWait?.timer); delete composerDrafts[k]; }
         }
         renderDraftPanel();
         break;

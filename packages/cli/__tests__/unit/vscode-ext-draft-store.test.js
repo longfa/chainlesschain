@@ -1034,6 +1034,59 @@ describe("host durable input lifecycle", () => {
         .pending[0].status,
     ).toBe("accepted");
   });
+  it("checks only the selected input and preserves an unconfirmed record", async () => {
+    const lookup = vi.fn(async () => ({ accepted: false }));
+    const h = host(await storage(), new Map(), { readInputReceipt: lookup });
+    const conv = h.provider._activeConv();
+    conv.sessionId = "receipt-session";
+    h.provider._draftKey(conv);
+    for (const id of ["earlier-input", "selected-input"]) {
+      await h.provider._draftStore.prepare(conv.draftKey, conv.sessionId, id, {
+        text: "saved text",
+        images: [],
+      });
+      await h.provider._draftStore.settle(conv.draftKey, id, "unknown");
+    }
+    await h.provider._restoreDraft(conv, {
+      composer: false,
+      reconcile: true,
+      clientMessageId: "selected-input",
+    });
+    expect(lookup.mock.calls).toEqual([[conv.sessionId, "selected-input"]]);
+    expect(h.sessions).toHaveLength(0);
+    expect(
+      (await h.provider._draftStore.view(conv.draftKey)).pending.map(
+        (item) => item.status,
+      ),
+    ).toEqual(["unknown", "unknown"]);
+  });
+
+  it("records a matching CLI rejection without replaying the input", async () => {
+    const h = host(await storage());
+    const conv = h.provider._activeConv();
+    const sending = h.provider._handleMessage({
+      type: "send",
+      text: "saved text",
+      clientMessageId: "rejected-input",
+    });
+    await until(() => h.sessions.length);
+    init(h);
+    await sending;
+    h.sessions[0].cfg.onEvent({
+      type: "result",
+      subtype: "error_input_receipt",
+      is_error: true,
+      acceptance: "rejected",
+      session_id: conv.sessionId,
+      client_message_id: "rejected-input",
+      error: "Input queue is full",
+    });
+    expect(
+      (await h.provider._draftStore.view(conv.draftKey)).pending[0].status,
+    ).toBe("rejected");
+    expect(h.sessions[0].sendEvent).toHaveBeenCalledTimes(1);
+  });
+
   it("keeps legacy CLI and failed pipe writes unknown and recoverable", async () => {
     const h = host(await storage());
     const conv = h.provider._activeConv();
@@ -1297,10 +1350,71 @@ describe("composer recovery in the generated Webview", () => {
           webviewInstance: ui.page.webviewInstance,
           convId: "a",
           draftKey: ui.keys.a,
+          clientMessageId: "input-1",
         });
         ui.emit({ ...request, kind: "draftSaveError", text: type + " failed" });
         expect(ui.window.document.body.textContent).toContain(type + " failed");
       }
+    } finally {
+      await ui.window.happyDOM.abort();
+    }
+  });
+  it("ends the receipt wait, checks the exact input once, and displays a recovered acceptance", async () => {
+    const ui = webview();
+    const setTimeout = ui.window.setTimeout.bind(ui.window);
+    const deadlines = [];
+    ui.window.setTimeout = (callback, milliseconds, ...args) => {
+      if (milliseconds === 30000) {
+        deadlines.push(callback);
+        return 170001;
+      }
+      return setTimeout(callback, milliseconds, ...args);
+    };
+    try {
+      ui.tabs("a");
+      const message = {
+        convId: "a",
+        draftKey: ui.keys.a,
+        clientMessageId: "queued-input",
+      };
+      const status = ui.window.document.getElementById("status");
+      ui.emit({
+        ...message,
+        kind: "submissionDispatched",
+        receiptSupported: true,
+        queuedBehindTurn: true,
+      });
+      expect(status.textContent).toBe("Input queued behind an earlier turn");
+      expect(deadlines).toHaveLength(1);
+      deadlines[0]();
+      expect(status.textContent).toBe(
+        "Input acceptance unconfirmed · see saved input",
+      );
+      expect(
+        ui.posted.filter((event) => event.type === "draftReconcile"),
+      ).toEqual([
+        expect.objectContaining({
+          ...message,
+          webviewInstance: ui.page.webviewInstance,
+        }),
+      ]);
+      expect(ui.posted.filter((event) => event.type === "send")).toHaveLength(
+        0,
+      );
+      ui.emit({
+        ...message,
+        kind: "draftSnapshot",
+        pending: [
+          {
+            id: message.clientMessageId,
+            status: "accepted",
+            text: "saved text",
+          },
+        ],
+      });
+      expect(status.textContent).toBe(
+        "Input accepted · waiting for agent response",
+      );
     } finally {
       await ui.window.happyDOM.abort();
     }

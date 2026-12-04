@@ -150,7 +150,7 @@ function appendTranscript(conv, message, source = null) {
       added = last;
     } else if (
       (message.finalText != null && message.refs) ||
-      (message.budgetStatus && message.finalText) ||
+      ((message.budgetStatus || message.deliveryStatus) && message.finalText) ||
       (!message.isError &&
         !message.terminalNotice &&
         (message.finalText || message.text))

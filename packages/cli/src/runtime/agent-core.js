@@ -15551,7 +15551,7 @@ export async function* agentLoop(messages, options) {
     yield {
       type: "native-delivery-recovery",
       kind: "policy-configured",
-      policy: "native-delivery-recovery-v1",
+      policy: nativeDeliveryRecovery.policy,
     };
   if (options.reviewChanges === true && hermeticExecution) {
     if (changeReviewState.independentReviewPending === true) {

@@ -2496,7 +2496,7 @@ final class ConversationView {
             transcript.collapseCompletedReasoning();
             transcript.announce("Assistant response", transcript.lastAssistantText(),
                     "turn-end:" + transcript.currentTurnNumber());
-            String status = (String) ui.getOrDefault("budgetStatus", "ready");
+            String status = (String) ui.getOrDefault("budgetStatus", ui.getOrDefault("deliveryStatus", "ready"));
             transcript.announce("Status", status, "status:" + status + ":" + transcript.currentTurnNumber());
             append("\n");
             if (ui.get("terminalDiagnostic") instanceof String diagnostic) append(diagnostic + "\n");
@@ -2514,6 +2514,8 @@ final class ConversationView {
                 String detail = ChatEvents.readyLine(usage).replaceFirst("^ready", status);
                 contextLabel.setText(" " + detail);
                 contextLabel.setForeground(com.intellij.ui.JBColor.GRAY);
+            } else if (ui.containsKey("deliveryStatus")) {
+                contextLabel.setText(" " + status);
             }
             deleteOldestSentImageBatch(); // THIS turn's images — CLI consumed them at its start
             refreshContextIndicator(); // §6: after each turn

@@ -1,6 +1,6 @@
 # chainlesschain CLI
 
-Source candidate **0.166.172** retains complete tool rounds during live compaction and preserves repeated-read stop diagnostics. The paired source candidates are Open VSX **0.37.208** and JetBrains **0.4.220**.
+Source candidate **0.166.173** limits secure-storage reads during agent startup and adds one budgeted continuation for unchanged expected files in opted-in verification sessions. The paired source candidates are Open VSX **0.37.209** and JetBrains **0.4.221**.
 
 ## CLI 0.166.171 and IDE compatibility
 

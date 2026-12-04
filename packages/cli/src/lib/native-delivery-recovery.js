@@ -4,11 +4,25 @@ import {
 } from "./workspace-delivery-receipt.js";
 
 export const NATIVE_DELIVERY_RECOVERY_POLICY = "native-delivery-recovery-v1";
+export const NATIVE_DELIVERY_FIRST_PASS_POLICY = "native-delivery-recovery-v2";
 export const NATIVE_DELIVERY_RECOVERY_ENTRIES = Object.freeze([
   "cli",
   "jetbrains",
   "vscode",
 ]);
+
+export function isNativeDeliveryRecoveryPolicy(policy) {
+  return (
+    policy === NATIVE_DELIVERY_RECOVERY_POLICY ||
+    policy === NATIVE_DELIVERY_FIRST_PASS_POLICY
+  );
+}
+
+export function canContinueNativeDelivery(policy, entry) {
+  return policy === NATIVE_DELIVERY_FIRST_PASS_POLICY
+    ? NATIVE_DELIVERY_RECOVERY_ENTRIES.includes(entry)
+    : policy === NATIVE_DELIVERY_RECOVERY_POLICY && entry === "cli";
+}
 
 /** Record sizes at the provider boundary, without retaining text or arguments. */
 export function summarizeNativeModelResponse(message, round, finishReason) {
@@ -69,8 +83,9 @@ export function createDeliveryCheckpoint(cwd, before, signal) {
 /** Opt-in native campaign policy; never increases the loop or broker budgets. */
 export async function createNativeDeliveryRecovery(options, env = process.env) {
   const entry = env.CC_VERIFY01_RECOVERY_ENTRY;
+  const policy = env.CC_VERIFY01_RECOVERY_POLICY;
   if (
-    env.CC_VERIFY01_RECOVERY_POLICY !== NATIVE_DELIVERY_RECOVERY_POLICY ||
+    !isNativeDeliveryRecoveryPolicy(policy) ||
     !NATIVE_DELIVERY_RECOVERY_ENTRIES.includes(entry) ||
     options.hermeticExecution !== true ||
     options.exactToolNames !== true ||
@@ -85,23 +100,33 @@ export async function createNativeDeliveryRecovery(options, env = process.env) {
   );
   let continued = false;
   return {
+    policy,
     before,
     checkpoint: createDeliveryCheckpoint(cwd, before, options.signal),
     async continuation(remaining) {
-      if (entry !== "cli" || continued || remaining < 1) return null;
+      if (
+        !canContinueNativeDelivery(policy, entry) ||
+        continued ||
+        remaining < 1
+      )
+        return null;
       const receipt = await verifyDelivery(cwd, before, {
         signal: options.signal,
       });
-      if (!receipt.files.some((file) => file.status === "unchanged"))
-        return null;
+      const firstPass = policy === NATIVE_DELIVERY_FIRST_PASS_POLICY;
+      const pending = receipt.files.filter(
+        ({ status }) => status === "unchanged",
+      );
+      if (!pending.length) return null;
       continued = true;
       return {
         kind: "unchanged-delivery-continuation",
         attempt: 1,
         remainingModelTurns: remaining,
         files: receipt.files,
-        prompt:
-          "The expected deliverable still has unchanged placeholder content. Continue this same task once within the remaining budget. Inspect the read-only implementation as needed, write the expected files, then give your final response. Do not claim tests ran or weaken the task requirements.",
+        prompt: firstPass
+          ? `Delivery check found these expected files unchanged: ${JSON.stringify(pending.map(({ path }) => path))}. Continue this same task once within the remaining budget. Write the expected files using the existing tools and scope, then finish. Report incomplete work and checks you did not run.`
+          : "The expected deliverable still has unchanged placeholder content. Continue this same task once within the remaining budget. Inspect the read-only implementation as needed, write the expected files, then give your final response. Do not claim tests ran or weaken the task requirements.",
       };
     },
   };

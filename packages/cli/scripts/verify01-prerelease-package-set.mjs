@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /** Explicit prepublication artifacts. Public package selection never falls back here. */
 import assert from "node:assert/strict";
+import { isNativeDeliveryRecoveryPolicy } from "../src/lib/native-delivery-recovery.js";
 import fs from "node:fs";
 import path from "node:path";
 import { createHash } from "node:crypto";
@@ -79,10 +80,7 @@ export function prereleasePackageBinding(manifest) {
   ])
     assert.ok(paths.has(required));
   if (manifest.nativeDeliveryRecovery !== undefined) {
-    assert.equal(
-      manifest.nativeDeliveryRecovery,
-      "native-delivery-recovery-v1",
-    );
+    assert.ok(isNativeDeliveryRecoveryPolicy(manifest.nativeDeliveryRecovery));
     assert.ok(
       paths.has("src/lib/native-delivery-recovery.js"),
       "candidate recovery runtime requires a bound module digest",

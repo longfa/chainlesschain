@@ -9,7 +9,10 @@ import {
 } from "../helpers/test-model-egress.js";
 import { runAgentHeadlessStream } from "../../src/runtime/headless-stream.js";
 import { verifyAgentTerminal } from "../../src/lib/eval/stream-terminal.js";
-import { NATIVE_DELIVERY_RECOVERY_POLICY } from "../../src/lib/native-delivery-recovery.js";
+import {
+  NATIVE_DELIVERY_FIRST_PASS_POLICY,
+  NATIVE_DELIVERY_RECOVERY_POLICY,
+} from "../../src/lib/native-delivery-recovery.js";
 import { IterationBudget } from "../../src/lib/iteration-budget.js";
 import exitCodes from "../../src/lib/exit-codes.cjs";
 
@@ -320,6 +323,52 @@ it("never loops on repeated refusal or extends a spent turn budget", async () =>
   expect(fs.readFileSync(path.join(workspace, "test.js"), "utf8")).toBe(
     "// placeholder\n",
   );
+});
+
+it.each(["cli", "vscode", "jetbrains"])(
+  "%s can finish an unchanged delivery in the same budgeted attempt",
+  async (entry) => {
+    vi.stubEnv(
+      "CC_VERIFY01_RECOVERY_POLICY",
+      NATIVE_DELIVERY_FIRST_PASS_POLICY,
+    );
+    vi.stubEnv("CC_VERIFY01_RECOVERY_ENTRY", entry);
+    replies = [
+      { role: "assistant", content: "I have not written the test yet." },
+      write(),
+      { role: "assistant", content: "Written." },
+    ];
+    const { events } = await drive(3);
+    expect(requests).toHaveLength(3);
+    expect(
+      events.find((event) => event.kind === "policy-configured")?.policy,
+    ).toBe(NATIVE_DELIVERY_FIRST_PASS_POLICY);
+    expect(
+      events.filter(
+        (event) => event.kind === "unchanged-delivery-continuation",
+      ),
+    ).toEqual([
+      expect.objectContaining({
+        attempt: 1,
+        remainingModelTurns: 2,
+        files: [
+          expect.objectContaining({ path: "test.js", status: "unchanged" }),
+        ],
+      }),
+    ]);
+    expect(fs.readFileSync(path.join(workspace, "test.js"), "utf8")).toBe(
+      "// independent candidate\n",
+    );
+  },
+);
+
+it("keeps the original file scope when a first-pass target is missing", async () => {
+  vi.stubEnv("CC_VERIFY01_RECOVERY_POLICY", NATIVE_DELIVERY_FIRST_PASS_POLICY);
+  fs.unlinkSync(path.join(workspace, "test.js"));
+  await expect(drive()).rejects.toThrow(
+    "mutation scope target must already exist",
+  );
+  expect(requests).toHaveLength(0);
 });
 
 it("retains exact write scope during continuation", async () => {

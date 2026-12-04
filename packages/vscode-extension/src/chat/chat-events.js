@@ -19,7 +19,11 @@
 const {
   CC_AGENT_STREAM_EVENT_TYPES,
 } = require("../vendor/agent-sdk/generated/app-protocol.js");
-const { budgetRecovery, errorDiagnostic } = require("./agent-diagnostics");
+const {
+  budgetRecovery,
+  errorDiagnostic,
+  unverifiedDelivery,
+} = require("./agent-diagnostics");
 
 const KNOWN_AGENT_STREAM_EVENT_TYPES = new Set(CC_AGENT_STREAM_EVENT_TYPES);
 const GOAL_STATUS = {
@@ -298,7 +302,7 @@ function mapAgentEvent(evt, state) {
         isError: evt.is_error === true,
         // If text streamed via deltas, the final result repeats it — drop it.
         ...(evt.is_error === true
-          ? errorDiagnostic(evt)
+          ? (unverifiedDelivery(evt) ?? errorDiagnostic(evt))
           : { text: sawDelta ? null : evt.result || null }),
         usage: evt.usage || null,
       };

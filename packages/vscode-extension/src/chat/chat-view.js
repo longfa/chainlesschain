@@ -300,7 +300,10 @@ class ChatViewProvider {
     return conv.draftKey;
   }
 
-  async _restoreDraft(conv, { composer = true, reconcile = false } = {}) {
+  async _restoreDraft(
+    conv,
+    { composer = true, reconcile = false, clientMessageId } = {},
+  ) {
     if (!this._draftStore || !conv) return;
     const key = this._draftKey(conv);
     const token = this._asyncToken(conv);
@@ -314,6 +317,8 @@ class ChatViewProvider {
           includeComposer: false,
         });
         for (const p of current.pending) {
+          if (clientMessageId !== undefined && p.id !== clientMessageId)
+            continue;
           if (
             this._convs.get(conv.id) !== conv ||
             conv.draftKey !== key ||
@@ -325,6 +330,12 @@ class ChatViewProvider {
           if (p.status !== "unknown") continue;
           try {
             const receipt = await this._readInputReceipt(p.sessionId, p.id);
+            if (
+              this._convs.get(conv.id) !== conv ||
+              conv.draftKey !== key ||
+              conv._asyncToken !== token
+            )
+              return;
             if (receipt.accepted)
               await this._draftStore.settle(
                 key,
@@ -519,17 +530,20 @@ class ChatViewProvider {
     let dispatched = false;
     try {
       if (
-        conv.session?.running &&
-        ((conv.inputInitError && conv.inputInitErrorReported) ||
-          (!conv.turnActive &&
-            !this._convs.pendingInteractions(conv.id).length &&
-            (conv.modelOverride || "") !== (conv.appliedModelOverride || "")))
+        (conv.stoppingSession?.status === "failed" &&
+          conv.stoppingSession.session.stopAndWait) ||
+        (conv.session?.running &&
+          ((conv.inputInitError && conv.inputInitErrorReported) ||
+            (!conv.turnActive &&
+              !this._convs.pendingInteractions(conv.id).length &&
+              (conv.modelOverride || "") !==
+                (conv.appliedModelOverride || ""))))
       ) {
-        // Retire a failed initializer or an idle child with an older model
-        // before preparing the draft. A later Stop still cancels this input.
         this._stopSession(conv, { requireConfirmation: true });
         this._lastCallUsage.delete(conv.id);
         inputCancelRevision = conv.inputCancelRevision || 0;
+      }
+      if (conv.stoppingSession) {
         await conv.stoppingSession?.completion;
         assertInputNotCancelled();
         if (conv.stoppingSession)
@@ -598,6 +612,7 @@ class ChatViewProvider {
         draftKey: key,
         clientMessageId: id,
         stored: prepared,
+        acceptanceUnknown: dispatched,
         text: error.message,
       });
       if (conv.draftKey === key)
@@ -1288,6 +1303,8 @@ class ChatViewProvider {
   _stopSession(conv, { requireConfirmation = false } = {}) {
     if (!conv) return false;
     this._cancelPendingInput(conv);
+    if (!conv.session && conv.stoppingSession?.status === "pending")
+      return true;
     appendTranscript(conv, { kind: "exited" });
     this._questions.archiveConversation(conv);
     for (const waiter of conv.inputInitWaiters || [])
@@ -1317,29 +1334,29 @@ class ChatViewProvider {
       const stopping = { session, status: "pending" };
       conv.stoppingSession = stopping;
       conv.modeStatus = "pending";
+      conv.modeError = "";
+      const onStopped = () => {
+        if (conv.stoppingSession !== stopping) return;
+        conv.stoppingSession = null;
+        conv.effectiveMode = null;
+        conv.policyRevision = null;
+        conv.modeStatus = "pending";
+        conv.modeError = "";
+        this._updateModeStatus();
+      };
       // Reserve the barrier before invoking stop: a child can close synchronously.
       try {
-        stopping.completion = Promise.resolve(session.stopAndWait()).then(
-          () => {
-            if (conv.stoppingSession !== stopping) return;
-            conv.stoppingSession = null;
-            conv.effectiveMode = null;
-            conv.policyRevision = null;
-            conv.modeStatus = "pending";
-            this._updateModeStatus();
-          },
-          (error) => {
-            if (conv.stoppingSession !== stopping) return;
-            stopping.status = "failed";
-            conv.modeStatus = "failed";
-            conv.modeError = String(error.message || error);
-            this._updateModeStatus();
-            this._postFrom(conv.id, {
-              kind: "error",
-              text: `Approval mode change is blocked: ${conv.modeError}`,
-            });
-          },
-        );
+        const wait = session.stopAndWait();
+        // A wait deadline does not invalidate confirmation from the old child.
+        session.stopConfirmation?.then(onStopped, () => {});
+        stopping.completion = Promise.resolve(wait).then(onStopped, (error) => {
+          if (conv.stoppingSession !== stopping) return;
+          stopping.status = "failed";
+          conv.modeStatus = "failed";
+          conv.modeError = String(error.message || error);
+          this._updateModeStatus();
+          this._postFrom(conv.id, { kind: "error", text: conv.modeError });
+        });
       } catch (error) {
         stopping.status = "failed";
         conv.modeStatus = "failed";
@@ -1457,15 +1474,22 @@ class ChatViewProvider {
           waiter.resolve(conv.inputReceiptVersion);
       }
       if (
-        evt?.type === "system" &&
-        evt.subtype === "input_accepted" &&
+        ((evt?.type === "system" && evt.subtype === "input_accepted") ||
+          (evt?.type === "result" &&
+            evt.subtype === "error_input_receipt" &&
+            evt.acceptance === "rejected")) &&
         this._draftStore &&
         sessionToken &&
         evt.session_id === conv.sessionId
       ) {
         const key = this._draftKey(conv);
         this._draftStore
-          .settle(key, evt.client_message_id, "accepted", evt.receipt)
+          .settle(
+            key,
+            evt.client_message_id,
+            evt.type === "system" ? "accepted" : "rejected",
+            evt.receipt,
+          )
           .then(() => {
             if (conv.draftKey === key)
               this._restoreDraft(conv, { composer: false });
@@ -3182,6 +3206,7 @@ class ChatViewProvider {
       sendingConv.worklogSource && !sendingConv.worklogSourceSent
         ? sendingConv.worklogSource
         : null;
+    const queuedBehindTurn = sendingConv.turnActive;
     const ok =
       images.length || history || dispatch
         ? session.sendEvent({
@@ -3212,6 +3237,7 @@ class ChatViewProvider {
           draftKey: sendingConv.draftKey,
           clientMessageId: dispatch.id,
           receiptSupported: dispatch.version === 1,
+          queuedBehindTurn,
         });
       if (history) sendingConv.worklogSourceSent = true;
       sendingConv.turnActive = true;
@@ -4869,6 +4895,7 @@ class ChatViewProvider {
           await this._restoreDraft(conv, {
             composer: m.type === "draftReload",
             reconcile: m.type === "draftReconcile",
+            clientMessageId: m.clientMessageId,
           });
         }
       };
