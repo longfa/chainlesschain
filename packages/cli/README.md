@@ -1,6 +1,10 @@
 # chainlesschain CLI
 
-Source candidate **0.166.174** limits secure-storage reads during agent startup and adds one budgeted continuation for unchanged expected files in opted-in verification sessions. The paired source candidates are Open VSX **0.37.210** and JetBrains **0.4.222**.
+## CLI 0.166.174 and IDE compatibility
+
+CLI **0.166.174** limits secure-storage reads during agent startup and adds one budgeted continuation for unchanged expected files in opted-in verification sessions. Open VSX **0.37.210** is available and recommends this CLI. Install with `npm i -g chainlesschain@0.166.174 --registry https://registry.npmjs.org`, restart the IDE, and run `cc doctor`. Release limits are **NOT_PAID_READY**, **NOT_ADMITTED**, and automatic promotion **HOLD**. [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.174) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.210) · [Independent npm readback](https://github.com/longfa/chainlesschain/actions/runs/47388437284)
+
+JetBrains **0.4.222** recommends CLI **0.166.174** and has been uploaded to Marketplace. Its public listing is pending. [JetBrains publication workflow](https://github.com/longfa/chainlesschain/actions/runs/47389255253)
 
 ## CLI 0.166.171 and IDE compatibility
 
