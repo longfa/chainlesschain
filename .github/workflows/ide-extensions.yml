@@ -952,6 +952,7 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ matrix.ide.java }}
+          cache: gradle
       - uses: actions/setup-node@v5
         with:
           node-version: "22.12.0"
@@ -976,9 +977,10 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y xvfb
-      - name: Bootstrap pinned Gradle distribution before IDE assertions
+      - name: Prepare pinned Gradle and project dependencies before IDE assertions
         run: >-
           node scripts/lib/verify01-gradle-bootstrap.mjs
+          --configure-project
           --project-dir packages/jetbrains-plugin
           --artifact-dir packages/jetbrains-plugin/build/reports/ide-journey/gradle-bootstrap-${{ runner.os }}-${{ matrix.ide.version }}
       - name: Run deterministic chat/control/resume journey (Linux)
@@ -1049,6 +1051,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+          cache: gradle
       - uses: actions/setup-node@v5
         with:
           node-version: "22.12.0"
@@ -1088,11 +1091,12 @@ jobs:
       - name: Verify JetBrains release metadata coherence
         run: node scripts/verify-release-metadata.mjs
 
-      - name: Bootstrap pinned Gradle distribution before build assertions
+      - name: Prepare pinned Gradle and project dependencies before build assertions
         id: gradle-bootstrap
         working-directory: .
         run: >-
           node scripts/lib/verify01-gradle-bootstrap.mjs
+          --configure-project
           --project-dir packages/jetbrains-plugin
           --artifact-dir "${{ runner.temp }}/jetbrains-release-gradle-bootstrap"
 
