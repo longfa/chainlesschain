@@ -30,6 +30,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+          cache: gradle
       - uses: ./.github/actions/setup-node-deps
       - name: Build CLI distribution assets
         working-directory: packages/cli
@@ -62,11 +63,19 @@ jobs:
           npx --yes @vscode/vsce@3.9.2 package --no-dependencies --out "../../release-candidates/chainlesschain-ide-$(node -p "require('./package.json').version").vsix"
           node scripts/verify-vsix.mjs "../../release-candidates/chainlesschain-ide-$(node -p "require('./package.json').version").vsix"
       - name: Prepare pinned Gradle and project dependencies
+        id: gradle-bootstrap
         run: >-
           node scripts/lib/verify01-gradle-bootstrap.mjs
           --configure-project
           --project-dir packages/jetbrains-plugin
           --artifact-dir "${{ runner.temp }}/verify01-candidate-gradle"
+      - name: Upload Gradle preparation evidence
+        if: ${{ failure() && steps.gradle-bootstrap.outcome == 'failure' }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: verify01-candidate-gradle-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/verify01-candidate-gradle/
+          if-no-files-found: error
       - name: Build JetBrains candidate
         working-directory: packages/jetbrains-plugin
         run: |
