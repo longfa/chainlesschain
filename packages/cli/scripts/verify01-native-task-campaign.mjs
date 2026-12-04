@@ -24,7 +24,10 @@ import {
 import { runtimeRepairBinding } from "./verify01-volcengine-historical-retry.mjs";
 import { lkFollowupGuidance } from "./verify01-lk-followup.mjs";
 import { parseAgentStream } from "../src/lib/eval/stream-terminal.js";
-import { NATIVE_DELIVERY_RECOVERY_POLICY } from "../src/lib/native-delivery-recovery.js";
+import {
+  NATIVE_DELIVERY_FIRST_PASS_POLICY,
+  isNativeDeliveryRecoveryPolicy,
+} from "../src/lib/native-delivery-recovery.js";
 import {
   nativeExecutionBudgets,
   loadVolcengineBudgetRetry,
@@ -88,10 +91,7 @@ export function loadNativePackageSet(versionsFile) {
   assert.equal(manifest.schema, "chainlesschain.native-package-set/v1");
   if (manifest.nativeDeliveryRecoveryVscode !== undefined) {
     assert.equal(manifest.nativeDeliveryRecoveryVscode, true);
-    assert.equal(
-      manifest.nativeDeliveryRecovery,
-      NATIVE_DELIVERY_RECOVERY_POLICY,
-    );
+    assert.ok(isNativeDeliveryRecoveryPolicy(manifest.nativeDeliveryRecovery));
   }
   assert.ok(manifest.versions && typeof manifest.versions === "object");
   assert.deepEqual(
@@ -119,9 +119,12 @@ export function loadNativePackageSet(versionsFile) {
 
 export function usesNativeDeliveryRecovery(manifest, entry) {
   return (
-    manifest?.nativeDeliveryRecovery === NATIVE_DELIVERY_RECOVERY_POLICY &&
+    isNativeDeliveryRecoveryPolicy(manifest?.nativeDeliveryRecovery) &&
     (["cli", "jetbrains"].includes(entry) ||
-      (entry === "vscode" && manifest.nativeDeliveryRecoveryVscode === true))
+      (entry === "vscode" &&
+        (manifest.nativeDeliveryRecoveryVscode === true ||
+          manifest.nativeDeliveryRecovery ===
+            NATIVE_DELIVERY_FIRST_PASS_POLICY)))
   );
 }
 
@@ -1351,9 +1354,10 @@ export async function runNativeCampaign(options) {
           "lk",
           "native delivery recovery currently requires the LK follow-up provider",
         );
-        assert.equal(
-          packageManifest.nativeDeliveryRecovery,
-          NATIVE_DELIVERY_RECOVERY_POLICY,
+        assert.ok(
+          isNativeDeliveryRecoveryPolicy(
+            packageManifest.nativeDeliveryRecovery,
+          ),
         );
         row.recoveryPolicy = packageManifest.nativeDeliveryRecovery;
         if (recoveryEnabled) {
@@ -1366,12 +1370,21 @@ export async function runNativeCampaign(options) {
             fs.existsSync(runtimePolicyFile),
             "selected CLI lacks native delivery recovery; use a verified updated CLI package",
           );
-          if (entry === "vscode") {
+          if (
+            entry === "vscode" ||
+            row.recoveryPolicy === NATIVE_DELIVERY_FIRST_PASS_POLICY
+          ) {
             const runtime = await import(pathToFileURL(runtimePolicyFile).href);
             assert.ok(
               runtime.NATIVE_DELIVERY_RECOVERY_ENTRIES?.includes(entry),
-              "selected CLI lacks the VS Code budget checkpoint",
+              "selected CLI lacks the requested entry's delivery checkpoint",
             );
+            if (row.recoveryPolicy === NATIVE_DELIVERY_FIRST_PASS_POLICY) {
+              assert.ok(
+                runtime.canContinueNativeDelivery?.(row.recoveryPolicy, entry),
+                "selected CLI lacks the requested entry's first-pass delivery recovery",
+              );
+            }
           }
           environment.CC_VERIFY01_RECOVERY_POLICY = row.recoveryPolicy;
           environment.CC_VERIFY01_RECOVERY_ENTRY = entry;

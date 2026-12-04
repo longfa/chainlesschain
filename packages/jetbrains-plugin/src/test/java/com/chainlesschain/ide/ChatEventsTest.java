@@ -398,6 +398,24 @@ class ChatEventsTest {
     }
 
     @Test
+    void unverifiedDeliveryKeepsTheReplyAndReportsSafeUnfinishedFiles() {
+        Map<String, Object> result = Map.of(
+                "type", "result", "is_error", true, "code", "CC_DELIVERABLE_UNVERIFIED",
+                "result", "I left a partial reply.", "delivery", Map.of(
+                    "status", "unverified", "files", List.of(
+                            Map.of("path", "tests/candidate.js", "status", "unchanged"),
+                            Map.of("path", "notes.md", "status", "missing"),
+                            Map.of("path", "../outside", "status", "missing"),
+                            Map.of("path", "changed.js", "status", "changed"))));
+        Map<String, Object> ui = ChatEvents.mapAgentEvent(result, new ChatEvents.TurnState());
+        assertEquals(Boolean.TRUE, ui.get("isError"));
+        assertEquals("I left a partial reply.", ui.get("text"));
+        assertEquals("delivery unverified", ui.get("deliveryStatus"));
+        assertEquals("Expected deliverables still need verification.\nExpected files: tests/candidate.js (unchanged), notes.md (missing)",
+                ui.get("terminalDiagnostic"));
+    }
+
+    @Test
     void budgetResultWithoutStreamedTextKeepsTheResponseAndDiagnostic() {
         ChatEvents.TurnState st = new ChatEvents.TurnState();
         Map<String, Object> result = new LinkedHashMap<>();

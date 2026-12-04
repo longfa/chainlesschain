@@ -46,6 +46,46 @@ function isSessionReviewResult(event) {
   return isPersistenceResult(event) || isCompactionUsageUnknownResult(event);
 }
 
+function isWorkspaceFile(path) {
+  return (
+    typeof path === "string" &&
+    path.length <= 1024 &&
+    !/[:\\]/u.test(path) &&
+    !Array.from(path).some((character) => {
+      const code = character.charCodeAt(0);
+      return code < 32 || (code >= 127 && code <= 159);
+    }) &&
+    path.split("/").every((part) => part && part !== "." && part !== "..")
+  );
+}
+
+function unverifiedDelivery(event) {
+  if (
+    event.is_error !== true ||
+    event.code !== "CC_DELIVERABLE_UNVERIFIED" ||
+    event.delivery?.status !== "unverified"
+  )
+    return null;
+
+  const files = Array.isArray(event.delivery.files)
+    ? event.delivery.files
+        .slice(0, 16)
+        .flatMap((file) =>
+          isWorkspaceFile(file?.path) &&
+          ["missing", "unchanged", "unavailable"].includes(file.status)
+            ? [`${file.path} (${file.status})`]
+            : [],
+        )
+    : [];
+  const details = files.length ? `\nExpected files: ${files.join(", ")}` : "";
+  return {
+    code: event.code,
+    deliveryStatus: "delivery unverified",
+    ...(typeof event.result === "string" ? { finalText: event.result } : {}),
+    text: `Expected deliverables still need verification.${details}`,
+  };
+}
+
 function errorDiagnostic(event) {
   const code = boundedErrorCode(event.code);
   const identifier = code ? { code } : {};
@@ -123,19 +163,7 @@ function budgetRecovery(event) {
     ? recovery.saved_files
         .slice(0, 16)
         .map((file) => file?.path)
-        .filter(
-          (path) =>
-            typeof path === "string" &&
-            path.length <= 1024 &&
-            !/[:\\]/u.test(path) &&
-            !Array.from(path).some((character) => {
-              const code = character.charCodeAt(0);
-              return code < 32 || (code >= 127 && code <= 159);
-            }) &&
-            path
-              .split("/")
-              .every((part) => part && part !== "." && part !== ".."),
-        )
+        .filter(isWorkspaceFile)
     : [];
   return { files, canResume: recovery.can_resume === true };
 }
@@ -147,4 +175,5 @@ module.exports = {
   isSessionReviewResult,
   errorDiagnostic,
   budgetRecovery,
+  unverifiedDelivery,
 };

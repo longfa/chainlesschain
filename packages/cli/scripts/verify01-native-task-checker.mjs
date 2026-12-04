@@ -40,7 +40,11 @@ import {
   parseAgentStream,
   verifyAgentTerminal,
 } from "../src/lib/eval/stream-terminal.js";
-import { NATIVE_DELIVERY_RECOVERY_POLICY } from "../src/lib/native-delivery-recovery.js";
+import {
+  NATIVE_DELIVERY_FIRST_PASS_POLICY,
+  canContinueNativeDelivery,
+  isNativeDeliveryRecoveryPolicy,
+} from "../src/lib/native-delivery-recovery.js";
 import { deriveLegacyWindowsTarTree } from "./verify01-legacy-windows-tar.mjs";
 
 const repository = fileURLToPath(new URL("../../../", import.meta.url));
@@ -57,7 +61,9 @@ export function assessNativeGeneration(
   stream,
   entry,
   {
-    requireRecovery = Boolean(native.recoveryPolicy) && entry !== "vscode",
+    requireRecovery = Boolean(native.recoveryPolicy) &&
+      (entry !== "vscode" ||
+        native.recoveryPolicy === NATIVE_DELIVERY_FIRST_PASS_POLICY),
   } = {},
 ) {
   const terminal = verifyAgentTerminal(stream, {
@@ -69,7 +75,7 @@ export function assessNativeGeneration(
   );
   const recoveryVerified =
     !requireRecovery ||
-    (native.recoveryPolicy === NATIVE_DELIVERY_RECOVERY_POLICY &&
+    (isNativeDeliveryRecoveryPolicy(native.recoveryPolicy) &&
       recoveryEvents.filter(
         (event) =>
           event.kind === "policy-configured" &&
@@ -80,7 +86,11 @@ export function assessNativeGeneration(
       ).length <= 1 &&
       recoveryEvents
         .filter((event) => event.kind === "unchanged-delivery-continuation")
-        .every((event) => entry === "cli" && event.attempt === 1));
+        .every(
+          (event) =>
+            canContinueNativeDelivery(native.recoveryPolicy, entry) &&
+            event.attempt === 1,
+        ));
   const passed =
     native.host?.passed === true &&
     native.sourceScopePassed === true &&

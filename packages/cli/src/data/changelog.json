@@ -3,6 +3,19 @@
   "releases": [
     {
       "productVersion": null,
+      "cliVersion": "0.166.173",
+      "cliVersions": ["0.166.173"],
+      "date": "2026-12-04",
+      "title": "",
+      "sections": [
+        {
+          "heading": "Fixed - cc CLI 0.166.173 and IDE pairing (candidate, 2026-12-04)",
+          "body": "- Allow one bounded delivery continuation for opted-in CLI, VS Code and JetBrains verification sessions when expected files are unchanged.\n- Keep the partial reply visible and show which expected files still need verification in both IDEs.\n- Prepare JetBrains build dependencies with bounded retries for Maven repository rate limits.\n- Pair CLI 0.166.173 with Open VSX 0.37.209 and JetBrains 0.4.221."
+        }
+      ]
+    },
+    {
+      "productVersion": null,
       "cliVersion": "0.166.172",
       "cliVersions": ["0.166.172"],
       "date": "2026-12-03",

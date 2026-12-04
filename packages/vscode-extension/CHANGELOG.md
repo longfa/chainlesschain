@@ -1,5 +1,10 @@
 # Changelog — ChainlessChain IDE Bridge (VS Code)
 
+## [0.37.209] - Candidate
+
+- Show which expected delivery files are missing, unchanged, or unavailable and retain the partial reply.
+- Recommend CLI `0.166.173`.
+
 ## [0.37.208] - Candidate
 
 - Show when a turn reaches its turn limit or spend limit, including after reopening a conversation.

@@ -1,5 +1,10 @@
 # Changelog — ChainlessChain IDE Bridge (JetBrains)
 
+## [0.4.221] - Candidate
+
+- Show which expected delivery files still need verification alongside the partial reply.
+- Recommend CLI `0.166.173`.
+
 ## [0.4.220] - Candidate
 
 - Display repeated-read stop diagnostics alongside partial assistant text.
