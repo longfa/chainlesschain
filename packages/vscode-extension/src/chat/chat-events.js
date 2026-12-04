@@ -269,27 +269,25 @@ function mapAgentEvent(evt, state) {
           usage: null,
         };
       }
-      // Budget stops (error_max_turns / error_max_budget) carry the FULL
-      // final text in evt.result — repainting it as the error would duplicate
-      // everything that already streamed, in red. Show the stop reason
-      // instead (the dedicated budget events above carry the figures).
+      // Keep the partial assistant reply separate from the stop diagnostic.
       if (
         evt.subtype === "error_max_turns" ||
         evt.subtype === "error_max_budget"
       ) {
-        const reason =
+        const budgetStatus =
           evt.subtype === "error_max_turns"
-            ? "⏹ stopped: turn budget exhausted"
-            : "⏹ stopped: cost budget exhausted";
+            ? "turn budget exhausted"
+            : "cost budget exhausted";
+        const stopText = `⏹ stopped: ${budgetStatus}`;
         const recovery = budgetRecovery(evt);
-        const stopText =
-          sawDelta || !evt.result ? reason : `${evt.result}\n${reason}`;
         const deliveryNotice = recovery?.files.length
           ? `Saved deliverables: ${recovery.files.join(", ")}`
           : "Review the workspace for work saved before the stop.";
         return {
           kind: "turn_end",
           isError: true,
+          budgetStatus,
+          ...(typeof evt.result === "string" ? { finalText: evt.result } : {}),
           ...(recovery ? { budgetRecovery: recovery } : {}),
           text: recovery ? `${stopText}\n${deliveryNotice}` : stopText,
           usage: evt.usage || null,

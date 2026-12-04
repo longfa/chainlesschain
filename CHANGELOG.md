@@ -11,6 +11,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed - cc CLI 0.166.172 and IDE pairing (candidate, 2026-12-03)
+
+- Retain complete tool rounds in live compaction when they fit the provider budget.
+- Preserve repeated-read stop diagnostics in CLI JSON and streaming output and in the JetBrains transcript.
+- Show the active turn or spend limit in VS Code and preserve partial assistant replies when reopening a conversation.
+- Pair CLI 0.166.172 with Open VSX 0.37.208 and JetBrains 0.4.220.
+
 ### Fixed - cc CLI 0.166.171 and IDE pairing (candidate, 2026-12-02)
 
 - Check for unsaved deliverables again when two model rounds remain after an earlier reminder.

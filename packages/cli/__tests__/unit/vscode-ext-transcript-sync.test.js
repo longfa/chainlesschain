@@ -132,6 +132,73 @@ it("retains saved deliverable names when a stopped conversation is redisplayed",
     "Saved deliverables: tests/saved.test.js",
   );
 });
+
+it.each([
+  {
+    subtype: "error_max_turns",
+    status: "turn budget exhausted",
+    withRefs: true,
+  },
+  {
+    subtype: "error_max_budget",
+    status: "cost budget exhausted",
+    withRefs: true,
+  },
+  {
+    subtype: "error_max_turns",
+    status: "turn budget exhausted",
+    withRefs: false,
+  },
+])(
+  "shows the $subtype status and one partial reply (references: $withRefs)",
+  async ({ subtype, status, withRefs }) => {
+    const h = harness();
+    const response = "A partial result before stopping.";
+    const onEvent = h.provider._makeOnEvent(h.conv.id, h.conv._sessionToken);
+    const resultEvent = {
+      ...final(h.conv, "budget-stop", response),
+      subtype,
+      is_error: true,
+    };
+    if (!withRefs) delete resultEvent.transcript_refs;
+    onEvent(resultEvent);
+    const result = h.posted.find((message) => message.kind === "turn_end");
+    expect(result?.transcriptRow?.text).toBe(response);
+    expect(h.conv.transcript.at(-1)).toMatchObject({
+      role: "error",
+      text: `⏹ stopped: ${status}`,
+    });
+
+    const window = new Window({
+      settings: { enableJavaScriptEvaluation: true },
+    });
+    window.acquireVsCodeApi = () => ({
+      postMessage: vi.fn(),
+      getState: () => ({}),
+      setState: vi.fn(),
+    });
+    try {
+      window.document.write(
+        buildChatHtml({ nonce: "n", cspSource: "vscode-resource:" }),
+      );
+      const receive = (data) =>
+        window.dispatchEvent(new window.MessageEvent("message", { data }));
+      receive({
+        kind: "tabs",
+        tabs: [{ id: h.conv.id, title: "Budget stop" }],
+        activeId: h.conv.id,
+      });
+      receive(result);
+      expect(window.document.getElementById("status").textContent).toBe(status);
+      const transcript = window.document.getElementById("log").textContent;
+      expect(transcript.split(response)).toHaveLength(2);
+      expect(transcript).toContain(`⏹ stopped: ${status}`);
+    } finally {
+      await window.happyDOM.abort();
+    }
+  },
+);
+
 function liveTurn(h, id, { tool = false, error = false } = {}) {
   appendTranscript(
     h.conv,

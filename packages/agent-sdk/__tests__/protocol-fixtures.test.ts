@@ -50,7 +50,10 @@ const chatEvents = require(
  * machine-comparable dimensions both panels produce byte-identically — never
  * the benign-note wording that legitimately differs between them.
  */
-function project(ui: Record<string, unknown> | null): Record<string, unknown> {
+function project(
+  ui: Record<string, unknown> | null,
+  sawDelta = false,
+): Record<string, unknown> {
   if (ui == null) return { kind: null };
   const kind = ui.kind as string;
   switch (kind) {
@@ -77,7 +80,11 @@ function project(ui: Record<string, unknown> | null): Record<string, unknown> {
       return {
         kind,
         isError: ui.isError === true,
-        text: ui.text ?? null,
+        // Match the panel's visible order for a partial reply and its diagnostic.
+        text:
+          !sawDelta && ui.budgetStatus && ui.finalText
+            ? `${ui.finalText}\n${ui.text}`
+            : (ui.text ?? null),
         hasUsage: ui.usage != null,
       };
     case "approval":
@@ -172,9 +179,10 @@ describe("protocol fixture contract (VS Code chat-events twin)", () => {
       expect(events.length, `line count for ${file}`).toBe(want.length);
       // ONE fresh turn-state per file, events fed top-to-bottom (README rule).
       const state = chatEvents.createTurnState();
-      const got = events.map((evt) =>
-        project(chatEvents.mapAgentEvent(evt, state)),
-      );
+      const got = events.map((evt) => {
+        const sawDelta = state.sawDelta;
+        return project(chatEvents.mapAgentEvent(evt, state), sawDelta);
+      });
       expect(got).toEqual(want);
     });
   }

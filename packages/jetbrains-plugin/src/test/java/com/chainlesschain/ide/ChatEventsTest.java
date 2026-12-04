@@ -420,6 +420,18 @@ class ChatEventsTest {
         assertEquals("⏹ stopped: cost budget exhausted", emptyUi.get("terminalDiagnostic"));
     }
 
+    @Test
+    void repeatedReadStopIsATerminalDiagnostic() {
+        Map<String, Object> result = Map.of(
+                "type", "result", "subtype", "error", "is_error", true,
+                "code", "CC_AGENT_REPEATED_FILE_READ", "error", "Repeated file reads made no progress.");
+        Map<String, Object> ui = ChatEvents.mapAgentEvent(result, new ChatEvents.TurnState());
+        assertEquals(true, ui.get("isError"));
+        assertNull(ui.get("text"));
+        assertEquals("⚠ Repeated file reads made no progress. [CC_AGENT_REPEATED_FILE_READ]", ui.get("terminalDiagnostic"));
+        assertNull(ui.get("failureNotice"));
+    }
+
     // ── buildSessionArgs (unambiguous from source) ──────────────────────────
 
     @Test

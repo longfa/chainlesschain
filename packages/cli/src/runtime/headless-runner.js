@@ -195,6 +195,7 @@ export const RUNTIME_LEDGER_PERSISTENCE_FAILURE_MESSAGE =
   "CC_RUNTIME_USAGE_LEDGER_FAILED: runtime usage telemetry was not durably persisted";
 
 export const GOAL_CHECKPOINT_FAILURE_CODE = "CC_GOAL_CHECKPOINT_FAILED";
+export const REPEATED_FILE_READ_CODE = "CC_AGENT_REPEATED_FILE_READ";
 export const GOAL_CHECKPOINT_FAILURE_MESSAGE =
   `${GOAL_CHECKPOINT_FAILURE_CODE}: goal state could not be safely saved or restored; ` +
   "verify prior effects and usage before continuing; for an interrupted goal, " +
@@ -4548,7 +4549,10 @@ async function runAgentHeadlessInWorkspace(
       : transportDetails
         ? { error_details: transportDetails }
         : {
-            ...((persistenceFailed || err?.goalVerificationFailure) && err.code
+            ...((persistenceFailed ||
+              err?.goalVerificationFailure ||
+              err?.code === REPEATED_FILE_READ_CODE) &&
+            err.code
               ? { code: err.code }
               : {}),
             ...(err?.goalVerificationFailure && err.verification

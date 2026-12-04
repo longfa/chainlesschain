@@ -6,6 +6,8 @@ JetBrains **0.4.216** is approved, listed and publicly downloadable (updateId 12
 
 JetBrains Marketplace **0.4.219** recommends CLI **0.166.171** for delivery recovery after repeated reads and clearer budget-stop diagnostics. Restart the IDE and run Doctor after installing.
 
+Source candidate **0.4.220** recommends CLI **0.166.172** and displays repeated-read stops alongside partial assistant text.
+
 ## Previous public release 0.4.215
 
 JetBrains **0.4.215** is listed and publicly downloadable. It recommends CLI **0.166.165**. Install with `npm i -g chainlesschain@0.166.165 --registry https://registry.npmjs.org`, restart the IDE, and check the CLI in Doctor. Use `/normal` for ordinary confirmation prompts. [Public download](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1229060) · [Publication workflow](https://github.com/longfa/chainlesschain/actions/runs/45887849007)
@@ -330,7 +332,7 @@ See the [verified publication evidence](https://github.com/longfa/chainlesschain
 
 ## Release compatibility
 
-Plugin **0.4.219** is the current public release on JetBrains Marketplace. It recommends `chainlesschain@0.166.171` and automatically approves routine tool use in new chats. Use `/normal` to require regular approval prompts.
+Plugin **0.4.220** is the current release candidate. It recommends `chainlesschain@0.166.172` and automatically approves routine tool use in new chats. Use `/normal` to require regular approval prompts.
 
 ## Previous candidates and development notes
 

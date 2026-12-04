@@ -2,15 +2,32 @@
 
 ChainlessChain agent workspace for VS Code-compatible editors with streaming chat, inline assistance, governed review, sessions, automation, and a localhost MCP bridge.
 
-## Release pairing
+## Next release candidate
 
-Version **0.37.207** recommends CLI **0.166.171** for delivery recovery after repeated reads. Saved file names remain visible when switching back to a conversation that stopped at its turn limit. New chats automatically approve routine tool use. Use `/normal` to require regular approval prompts.
+Source candidate **0.37.208** recommends CLI **0.166.172**. The extension has not been published. This candidate shows turn and spend limits in the chat status and preserves partial replies when reopening the conversation.
 
 ## Installation pairing
 
 Install the paired CLI with `npm i -g chainlesschain@0.166.171 --registry https://registry.npmjs.org`. The release tag is `ide-vscode-v0.37.207`.
 
 ## Current release
+
+<!-- release171-status -->
+
+Open VSX version **0.37.207** pairs with public CLI `0.166.171`.
+Tag `ide-vscode-v0.37.207` identifies this pairing.
+
+| Component                 | Current public status                                       |
+| ------------------------- | ----------------------------------------------------------- |
+| VS Code extension         | **0.37.207**; verified public Open VSX release              |
+| Recommended CLI           | **`chainlesschain@0.166.171`**; verified public npm package |
+| Base bridge compatibility | `cc >= 0.162.190`; newer features require the paired CLI    |
+
+Saved file names remain visible when reopening a conversation that stopped at its turn limit. New chats automatically approve routine tool use. Use `/normal` to require regular approval prompts.
+
+Using `@0.166.171` selects this pairing. [Open VSX publication](https://github.com/longfa/chainlesschain/actions/runs/46972155218) · [Download the verified VSIX](https://open-vsx.org/api/chainlesschain/chainlesschain-ide/0.37.207/file/chainlesschain.chainlesschain-ide-0.37.207.vsix)
+
+### Previous verified release (0.37.204)
 
 <!-- release168-status -->
 
