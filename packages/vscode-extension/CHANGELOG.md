@@ -4,6 +4,7 @@
 
 - Recover approval mode changes when an agent confirms shutdown after a wait deadline. Wait for shutdown before dispatching a newly submitted message.
 - Speed up agent startup with scoped credential reads in the recommended CLI.
+- Show queued, accepted, and unconfirmed inputs. Check for a missing durable receipt after 30 seconds without resending the input.
 - Show which expected delivery files are missing, unchanged, or unavailable and retain the partial reply.
 - Recommend CLI `0.166.173`.
 

@@ -10,7 +10,7 @@
       "sections": [
         {
           "heading": "Fixed - cc CLI 0.166.173 and IDE pairing (candidate, 2026-12-04)",
-          "body": "- Allow one bounded delivery continuation for opted-in CLI, VS Code and JetBrains verification sessions when expected files are unchanged.\n- Keep the partial reply visible and show which expected files still need verification in both IDEs.\n- Prepare JetBrains build dependencies with bounded retries for Maven repository rate limits.\n- Read only the selected model's credential during CLI and IDE agent startup, and reuse the connection configuration across startup stages.\n- Recover VS Code approval-mode changes when a previous agent confirms termination after the wait deadline.\n- Pair CLI 0.166.173 with Open VSX 0.37.209 and JetBrains 0.4.221."
+          "body": "- Allow one bounded delivery continuation for opted-in CLI, VS Code and JetBrains verification sessions when expected files are unchanged.\n- Keep the partial reply visible and show which expected files still need verification in both IDEs.\n- Prepare JetBrains build dependencies with bounded retries for Maven repository rate limits.\n- Read only the selected model's credential during CLI and IDE agent startup, and reuse the connection configuration across startup stages.\n- Recover VS Code approval-mode changes when a previous agent confirms termination after the wait deadline.\n- Display queued and confirmed IDE inputs separately and look up missing acceptance receipts without resending input.\n- Pair CLI 0.166.173 with Open VSX 0.37.209 and JetBrains 0.4.221."
         }
       ]
     },

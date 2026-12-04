@@ -300,7 +300,10 @@ class ChatViewProvider {
     return conv.draftKey;
   }
 
-  async _restoreDraft(conv, { composer = true, reconcile = false } = {}) {
+  async _restoreDraft(
+    conv,
+    { composer = true, reconcile = false, clientMessageId } = {},
+  ) {
     if (!this._draftStore || !conv) return;
     const key = this._draftKey(conv);
     const token = this._asyncToken(conv);
@@ -314,6 +317,8 @@ class ChatViewProvider {
           includeComposer: false,
         });
         for (const p of current.pending) {
+          if (clientMessageId !== undefined && p.id !== clientMessageId)
+            continue;
           if (
             this._convs.get(conv.id) !== conv ||
             conv.draftKey !== key ||
@@ -325,6 +330,12 @@ class ChatViewProvider {
           if (p.status !== "unknown") continue;
           try {
             const receipt = await this._readInputReceipt(p.sessionId, p.id);
+            if (
+              this._convs.get(conv.id) !== conv ||
+              conv.draftKey !== key ||
+              conv._asyncToken !== token
+            )
+              return;
             if (receipt.accepted)
               await this._draftStore.settle(
                 key,
@@ -601,6 +612,7 @@ class ChatViewProvider {
         draftKey: key,
         clientMessageId: id,
         stored: prepared,
+        acceptanceUnknown: dispatched,
         text: error.message,
       });
       if (conv.draftKey === key)
@@ -1462,15 +1474,22 @@ class ChatViewProvider {
           waiter.resolve(conv.inputReceiptVersion);
       }
       if (
-        evt?.type === "system" &&
-        evt.subtype === "input_accepted" &&
+        ((evt?.type === "system" && evt.subtype === "input_accepted") ||
+          (evt?.type === "result" &&
+            evt.subtype === "error_input_receipt" &&
+            evt.acceptance === "rejected")) &&
         this._draftStore &&
         sessionToken &&
         evt.session_id === conv.sessionId
       ) {
         const key = this._draftKey(conv);
         this._draftStore
-          .settle(key, evt.client_message_id, "accepted", evt.receipt)
+          .settle(
+            key,
+            evt.client_message_id,
+            evt.type === "system" ? "accepted" : "rejected",
+            evt.receipt,
+          )
           .then(() => {
             if (conv.draftKey === key)
               this._restoreDraft(conv, { composer: false });
@@ -3187,6 +3206,7 @@ class ChatViewProvider {
       sendingConv.worklogSource && !sendingConv.worklogSourceSent
         ? sendingConv.worklogSource
         : null;
+    const queuedBehindTurn = sendingConv.turnActive;
     const ok =
       images.length || history || dispatch
         ? session.sendEvent({
@@ -3217,6 +3237,7 @@ class ChatViewProvider {
           draftKey: sendingConv.draftKey,
           clientMessageId: dispatch.id,
           receiptSupported: dispatch.version === 1,
+          queuedBehindTurn,
         });
       if (history) sendingConv.worklogSourceSent = true;
       sendingConv.turnActive = true;
@@ -4874,6 +4895,7 @@ class ChatViewProvider {
           await this._restoreDraft(conv, {
             composer: m.type === "draftReload",
             reconcile: m.type === "draftReconcile",
+            clientMessageId: m.clientMessageId,
           });
         }
       };
