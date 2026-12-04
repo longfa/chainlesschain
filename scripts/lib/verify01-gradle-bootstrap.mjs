@@ -70,23 +70,29 @@ export function isGradlePreparationRateLimit(log) {
   return (
     errors.length > 0 &&
     errors.every((line) =>
-      /^\s*> Could not (?:GET|HEAD) 'https:\/\/(?:repo\.maven\.apache\.org\/maven2|plugins\.gradle\.org\/m2)\/[^'\s]+'\. Received status code 429 from server: Too Many Requests\s*$/u.test(
+      /^\s*(?:>|Caused by: org\.gradle\.internal\.resource\.transport\.http\.HttpErrorStatusCodeException:) Could not (?:GET|HEAD) 'https:\/\/(?:repo\.maven\.apache\.org\/maven2|plugins\.gradle\.org\/m2)\/[^'\s]+'\. Received status code 429 from server: Too Many Requests\s*$/u.test(
         line,
       ),
     )
   );
 }
 
-/** Bootstrap the unchanged project wrapper using its pinned version. */
+/** Bootstrap the pinned wrapper and optionally resolve the Gradle build classpath. */
 export async function prepareGradle({
   projectDir,
   artifactDir,
   launch = launchLogged,
   attemptTimeoutMs = 90000,
   retryDelayMs = 3000,
+  configureProject = false,
+  configurationRetryDelayMs = 15000,
 }) {
   assert(Number.isSafeInteger(attemptTimeoutMs) && attemptTimeoutMs > 0);
   assert(Number.isSafeInteger(retryDelayMs) && retryDelayMs >= 0);
+  assert(
+    Number.isSafeInteger(configurationRetryDelayMs) &&
+      configurationRetryDelayMs >= 0,
+  );
   const properties = fs.readFileSync(
     path.join(projectDir, "gradle/wrapper/gradle-wrapper.properties"),
     "utf8",
@@ -104,15 +110,24 @@ export async function prepareGradle({
   const result = {
     distributionUrl,
     version: match[1],
-    scope: "wrapper --version only; build and IDE journeys are not retried",
+    scope: configureProject
+      ? "wrapper --version and project help; build and IDE journeys are not retried"
+      : "wrapper --version only; build and IDE journeys are not retried",
     passed: false,
     attempts: [],
   };
-  try {
+  async function runStage({
+    label,
+    args,
+    attempts,
+    logPrefix,
+    canRetry,
+    backoffMs,
+  }) {
     for (let attempt = 1; attempt <= 3; attempt++) {
-      const logFile = path.join(artifactDir, `attempt-${attempt}.log`);
+      const logFile = path.join(artifactDir, `${logPrefix}-${attempt}.log`);
       const record = { attempt, startedAt: new Date().toISOString() };
-      result.attempts.push(record);
+      attempts.push(record);
       let handle;
       let failure;
       try {
@@ -121,14 +136,10 @@ export async function prepareGradle({
             projectDir,
             process.platform === "win32" ? "gradlew.bat" : "gradlew",
           ),
-          ["--version"],
+          args,
           { cwd: projectDir, env: process.env, logFile },
         );
-        await requireSuccess(
-          handle,
-          Date.now() + attemptTimeoutMs,
-          "Gradle distribution bootstrap",
-        );
+        await requireSuccess(handle, Date.now() + attemptTimeoutMs, label);
       } catch (error) {
         failure = error;
         record.error = error.message;
@@ -145,26 +156,46 @@ export async function prepareGradle({
           ? createHash("sha256").update(bytes).digest("hex")
           : null,
       });
-      if (!failure) {
-        assert(
-          log.split(/\r?\n/u).includes(`Gradle ${match[1]}`),
-          "Wrapper output did not confirm the pinned Gradle version",
-        );
-        result.passed = true;
-        return result;
-      }
+      if (!failure) return log;
       record.retryable = Boolean(
         handle?.closed &&
         Number.isInteger(handle.child.exitCode) &&
         handle.child.exitCode !== 0 &&
         handle.child.signalCode === null &&
-        failure.message ===
-          `Gradle distribution bootstrap exited ${handle.child.exitCode}/null` &&
-        isDistributionNetworkFailure(log, distributionUrl),
+        failure.message === `${label} exited ${handle.child.exitCode}/null` &&
+        canRetry(log),
       );
       if (!record.retryable || attempt === 3) throw failure;
-      await delay(retryDelayMs);
+      await delay(backoffMs * attempt);
     }
+  }
+
+  try {
+    const versionLog = await runStage({
+      label: "Gradle distribution bootstrap",
+      args: ["--version"],
+      attempts: result.attempts,
+      logPrefix: "attempt",
+      canRetry: (log) => isDistributionNetworkFailure(log, distributionUrl),
+      backoffMs: retryDelayMs,
+    });
+    assert(
+      versionLog.split(/\r?\n/u).includes(`Gradle ${match[1]}`),
+      "Wrapper output did not confirm the pinned Gradle version",
+    );
+    if (configureProject) {
+      result.configurationAttempts = [];
+      await runStage({
+        label: "Gradle project configuration",
+        args: ["help", "--no-daemon", "--console=plain"],
+        attempts: result.configurationAttempts,
+        logPrefix: "configuration-attempt",
+        canRetry: isGradlePreparationRateLimit,
+        backoffMs: configurationRetryDelayMs,
+      });
+    }
+    result.passed = true;
+    return result;
   } catch (error) {
     result.error = error.message;
     throw error;
@@ -185,11 +216,13 @@ if (
     options: {
       "project-dir": { type: "string" },
       "artifact-dir": { type: "string" },
+      "configure-project": { type: "boolean" },
     },
   });
   prepareGradle({
     projectDir: path.resolve(values["project-dir"]),
     artifactDir: path.resolve(values["artifact-dir"]),
+    configureProject: values["configure-project"],
   }).then(
     (result) => console.log(JSON.stringify(result)),
     (error) => {

@@ -12,21 +12,23 @@ import {
 
 const url = "https://services.gradle.org/distributions/gradle-8.7-bin.zip";
 const network = `Downloading ${url}\nException in thread "main" java.net.SocketException: An established connection was aborted by the software in your host machine\n`;
+const rateLimit =
+  "Could not HEAD 'https://repo.maven.apache.org/maven2/example.pom'. Received status code 429 from server: Too Many Requests";
+const configurationFailure = [
+  "A problem occurred configuring root project 'plugin'.",
+  "> Could not resolve all artifacts for configuration ':classpath'.",
+  `   > ${rateLimit}`,
+  `Caused by: org.gradle.internal.resource.transport.http.HttpErrorStatusCodeException: ${rateLimit}`,
+].join("\n");
 
 test("Maven 429 retries only during root classpath preparation", () => {
-  const rateLimit =
-    "   > Could not HEAD 'https://repo.maven.apache.org/maven2/example.pom'. Received status code 429 from server: Too Many Requests";
-  const log = [
-    "A problem occurred configuring root project 'plugin'.",
-    "> Could not resolve all artifacts for configuration ':classpath'.",
-    rateLimit,
-  ].join("\n");
+  const log = configurationFailure;
   assert.equal(isGradlePreparationRateLimit(log), true);
   for (const invalid of [
     log + "\n> Task :compileJava",
     log.replace(":classpath", ":compileClasspath"),
     log.replace("repo.maven.apache.org/maven2", "untrusted.example/maven2"),
-    log + "\n" + rateLimit.replace("429", "403"),
+    log + "\n   > " + rateLimit.replace("429", "403"),
     log +
       "\n   > Could not GET 'https://repo.maven.apache.org/maven2/other.pom': PKIX path building failed",
   ])
@@ -50,9 +52,9 @@ function fixture(t, outcomes) {
       retryDelayMs: 0,
       launch(command, args, options) {
         assert.equal(path.dirname(command), root);
-        assert.deepEqual(args, ["--version"]);
         const outcome = outcomes[calls++];
         assert(outcome, "Unexpected retry");
+        assert.deepEqual(args, outcome.args || ["--version"]);
         return launchLogged(
           process.execPath,
           [
@@ -72,6 +74,32 @@ function fixture(t, outcomes) {
       ),
   };
 }
+
+test("configuration warms the classpath and retries only a Maven rate limit", async (t) => {
+  const args = ["help", "--no-daemon", "--console=plain"];
+  const f = fixture(t, [
+    { log: "Gradle 8.7\n", code: 0 },
+    { args, log: configurationFailure, code: 1 },
+    { args, log: "BUILD SUCCESSFUL\n", code: 0 },
+  ]);
+  const result = await prepareGradle({
+    ...f.options,
+    configureProject: true,
+    configurationRetryDelayMs: 0,
+  });
+  assert.equal(result.passed, true);
+  assert.equal(f.calls(), 3);
+  assert.equal(result.attempts.length, 1);
+  assert.equal(result.configurationAttempts[0].retryable, true);
+  assert.equal(result.configurationAttempts[1].code, 0);
+  assert.equal(
+    fs.readFileSync(
+      path.join(f.options.artifactDir, "configuration-attempt-1.log"),
+      "utf8",
+    ),
+    configurationFailure,
+  );
+});
 
 test("only explicit network failure while fetching the pinned distribution retries", () => {
   assert.equal(isDistributionNetworkFailure(network, url), true);
