@@ -1,6 +1,6 @@
 # chainlesschain CLI
 
-Source candidate **0.166.173** adds one budgeted continuation for unchanged expected files in opted-in verification sessions. The paired source candidates are Open VSX **0.37.209** and JetBrains **0.4.221**.
+Source candidate **0.166.173** limits secure-storage reads during agent startup and adds one budgeted continuation for unchanged expected files in opted-in verification sessions. The paired source candidates are Open VSX **0.37.209** and JetBrains **0.4.221**.
 
 ## CLI 0.166.171 and IDE compatibility
 

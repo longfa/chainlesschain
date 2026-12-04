@@ -2188,7 +2188,8 @@ async function runAgentHeadlessStreamInWorkspace(
   if (!visionModel) {
     try {
       const { loadConfig } = await import("../lib/config-manager.js");
-      visionModel = loadConfig()?.llm?.visionModel || undefined;
+      visionModel =
+        loadConfig({ resolveSecrets: false })?.llm?.visionModel || undefined;
     } catch {
       /* optional — resolveVisionLlm falls back to DEFAULT_VISION_MODEL */
     }

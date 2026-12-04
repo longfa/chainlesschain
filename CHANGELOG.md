@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Allow one bounded delivery continuation for opted-in CLI, VS Code and JetBrains verification sessions when expected files are unchanged.
 - Keep the partial reply visible and show which expected files still need verification in both IDEs.
 - Prepare JetBrains build dependencies with bounded retries for Maven repository rate limits.
+- Read only the selected model's credential during CLI and IDE agent startup, and reuse the connection configuration across startup stages.
+- Recover VS Code approval-mode changes when a previous agent confirms termination after the wait deadline.
 - Pair CLI 0.166.173 with Open VSX 0.37.209 and JetBrains 0.4.221.
 
 ### Fixed - cc CLI 0.166.172 and IDE pairing (candidate, 2026-12-03)

@@ -362,7 +362,12 @@ export function registerLlmCommand(program) {
       "Output connection result and token cost estimate as JSON",
     )
     .action(async (options) => {
-      const config = loadConfig();
+      const config = loadConfig({
+        secretPath: "llm.apiKey",
+        resolveSecrets: !(
+          options.apiKey?.trim() || process.env.CC_API_KEY?.trim()
+        ),
+      });
       const target = resolveLlmTestTarget(
         options,
         config,

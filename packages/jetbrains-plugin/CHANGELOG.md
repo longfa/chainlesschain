@@ -3,6 +3,7 @@
 ## [0.4.221] - Candidate
 
 - Show which expected delivery files still need verification alongside the partial reply.
+- Speed up agent startup with scoped credential reads in the recommended CLI.
 - Recommend CLI `0.166.173`.
 
 ## [0.4.220] - Candidate
