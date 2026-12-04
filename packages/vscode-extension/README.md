@@ -4,11 +4,22 @@ ChainlessChain agent workspace for VS Code-compatible editors with streaming cha
 
 ## Current release
 
-Open VSX **0.37.210** recommends CLI **0.166.174**. It keeps partial replies visible, recovers approval-mode changes, and distinguishes queued inputs from confirmed receipts.
+<!-- release174-status -->
 
-Install the paired CLI with `npm i -g chainlesschain@0.166.174 --registry https://registry.npmjs.org`. Restart the host and run `cc doctor`. The release tag is `ide-vscode-v0.37.210`. [Open VSX listing](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.210) · [Publication workflow](https://github.com/longfa/chainlesschain/actions/runs/47389000658)
+Open VSX version **0.37.210** pairs with public CLI `0.166.174`.
+Tag `ide-vscode-v0.37.210` identifies this pairing.
 
-## Previous verified release (0.37.207)
+| Component                 | Current public status                                       |
+| ------------------------- | ----------------------------------------------------------- |
+| VS Code extension         | **0.37.210**; verified public Open VSX release              |
+| Recommended CLI           | **`chainlesschain@0.166.174`**; verified public npm package |
+| Base bridge compatibility | `cc >= 0.162.190`; newer features require the paired CLI    |
+
+The plugin keeps partial replies visible, recovers approval-mode changes, and distinguishes queued inputs from confirmed receipts.
+
+Install the paired CLI with `npm i -g chainlesschain@0.166.174 --registry https://registry.npmjs.org`. Using `@0.166.174` selects this pairing. Restart the host and run `cc doctor`. [Publication workflow](https://github.com/longfa/chainlesschain/actions/runs/47389000658) · [Download the verified VSIX](https://open-vsx.org/api/chainlesschain/chainlesschain-ide/0.37.210/file/chainlesschain.chainlesschain-ide-0.37.210.vsix)
+
+### Previous verified release (0.37.207)
 
 <!-- release171-status -->
 
