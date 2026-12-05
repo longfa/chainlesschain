@@ -2,11 +2,17 @@
 
 ## Current release
 
+This package is **0.166.176**. Install with `npm i -g chainlesschain@0.166.176 --registry https://registry.npmjs.org`, restart the host, and run `cc doctor`. The matching IDE versions are Open VSX **0.37.212** and JetBrains **0.4.224**. The IDE releases follow npm publication. [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.176)
+
+Opted-in VERIFY01 runs detect CommonJS imports of Vitest before delivery. A configured Linux host can run candidate tests in an isolated offline container and allow one correction within the existing budget. Independent acceptance still determines the strict result. Release limits remain **NOT_PAID_READY**, **NOT_ADMITTED**, and automatic promotion **HOLD**. This version has no new paid 45-task result.
+
+## CLI 0.166.175 and IDE compatibility
+
 CLI **0.166.175**, Open VSX **0.37.211**, and JetBrains **0.4.223** are publicly available. Both extensions recommend CLI 0.166.175. Install with `npm i -g chainlesschain@0.166.175 --registry https://registry.npmjs.org`, restart the host, and run `cc doctor`. [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.175) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.211) · [JetBrains download](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1232700) · [Upgrade notes](https://docs.chainlesschain.com/chainlesschain/cli-ide-update-2026-12-05-175.html)
 
 CLI and IDEs report unconfirmed usage after a provider stream stops. VS Code pauses recurring sends, and opted-in VERIFY01 runs check saved tests before delivery. The exact-commit CLI CI and Strict Sandbox checks passed on Linux, Windows and macOS. Release limits are **NOT_PAID_READY**, **NOT_ADMITTED**, and automatic promotion **HOLD**. [Publication evidence](../../docs/research/cli/evidence/release175-public/publication.json)
 
-The historical paid 0.166.174 VERIFY01 campaign passed **35/45** on the first attempt, including **5/9** independent first-run tasks. Eight revised tests passed offline acceptance. The new full-round score is pending. [Failure analysis](https://github.com/longfa/chainlesschain/blob/8673199f997a8699e057c6c2634c5546e442bb21/docs/research/cli/verify01-lk-public174-20261205/next-release.md)
+The historical paid 0.166.174 VERIFY01 campaign passed **35/45** on the first attempt, including **5/9** independent first-run tasks. The 0.166.175 campaign passed **28/45**, including **7/9** independent first-run tasks. The follow-up trial reproduced candidate test failures from 11 samples and checked 16 repaired fixtures. [0.166.175 comparative report](https://github.com/longfa/chainlesschain/tree/main/docs/research/cli/verify01-lk-public175-20261205). [Failure analysis](https://github.com/longfa/chainlesschain/blob/8673199f997a8699e057c6c2634c5546e442bb21/docs/research/cli/verify01-lk-public174-20261205/next-release.md)
 
 ## CLI 0.166.174 and IDE compatibility
 

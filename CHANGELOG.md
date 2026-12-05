@@ -11,6 +11,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed - cc CLI 0.166.176 and IDE pairing (candidate, 2026-12-05)
+
+- Detect CommonJS imports of Vitest in saved candidate tests before delivery.
+- Run opted-in candidate tests in an isolated, offline Linux container from a frozen dependency set, and allow one correction within the existing verification budget.
+- Keep independent acceptance separate from candidate test results and preserve static checks on Windows and macOS.
+- Stabilize the JetBrains diagnostic snapshot smoke test and pair CLI 0.166.176 with Open VSX 0.37.212 and JetBrains 0.4.224.
+
 ### Fixed - cc CLI 0.166.175 and IDE pairing (candidate, 2026-12-05)
 
 - Explain unconfirmed usage after an upstream response stream stops on CLI, VS Code and JetBrains.

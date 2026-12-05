@@ -4,7 +4,7 @@ ChainlessChain agent workspace for VS Code-compatible editors with streaming cha
 
 ## Next release candidate
 
-Source candidate **0.37.211** recommends CLI **0.166.175**. The extension has not been published. It distinguishes provider stream interruptions from request authorization failures and shows when token usage could not be confirmed.
+Extension **0.37.212** recommends CLI **0.166.176** for opted-in verification sessions with saved-test diagnostics and a bounded correction. Open VSX publication follows the matching CLI release.
 
 ## Current release
 

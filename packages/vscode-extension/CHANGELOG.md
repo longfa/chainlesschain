@@ -1,5 +1,9 @@
 # Changelog — ChainlessChain IDE Bridge (VS Code)
 
+## [0.37.212] - Candidate
+
+- Recommend CLI 0.166.176 for opted-in verification with saved-test diagnostics and one bounded correction.
+
 ## [0.37.211] - Candidate
 
 - Explain unconfirmed model usage after a provider stream interruption and identify the request as unretried.
