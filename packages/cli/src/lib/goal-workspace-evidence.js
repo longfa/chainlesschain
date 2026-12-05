@@ -116,7 +116,12 @@ async function directoryFiles(root, check, maxFiles) {
 export async function captureGoalWorkspace(
   cwd,
   call,
-  { signal, limits = {}, allowMissingArtifact = false } = {},
+  {
+    signal,
+    limits = {},
+    allowMissingArtifact = false,
+    retainArtifactBytes = false,
+  } = {},
 ) {
   const bounds = { ...LIMITS, ...limits };
   const started = Date.now();
@@ -165,6 +170,7 @@ export async function captureGoalWorkspace(
     const freshness = createHash("sha256");
     const identities = [];
     const artifacts = [];
+    let artifactBytes;
     let totalBytes = 0;
     for (const relative of files) {
       check();
@@ -214,6 +220,10 @@ export async function captureGoalWorkspace(
           fail("workspace-changed");
         const digest = createHash("sha256");
         const buffer = Buffer.alloc(64 * 1024);
+        const retained =
+          artifact && retainArtifactBytes
+            ? Buffer.alloc(Number(before.size))
+            : null;
         let size = 0;
         while (true) {
           check();
@@ -226,6 +236,7 @@ export async function captureGoalWorkspace(
           if (bytesRead === 0) break;
           size += bytesRead;
           if (size > Number(before.size)) fail("workspace-changed");
+          if (retained) buffer.copy(retained, size - bytesRead, 0, bytesRead);
           digest.update(buffer.subarray(0, bytesRead));
         }
         const after = await fsp.lstat(target, { bigint: true });
@@ -250,6 +261,7 @@ export async function captureGoalWorkspace(
         );
         identities.push([target, after]);
         if (artifact) artifacts.push(entry);
+        if (retained) artifactBytes = retained;
       } finally {
         await handle?.close();
       }
@@ -290,6 +302,7 @@ export async function captureGoalWorkspace(
       fileCount: files.length,
       totalBytes,
       ...(artifact ? { artifacts } : {}),
+      ...(artifactBytes ? { artifactBytes } : {}),
     };
   } catch (error) {
     // File/provider text is not a diagnostic channel. Missing/denied/unstable

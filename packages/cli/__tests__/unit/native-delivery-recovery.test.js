@@ -12,6 +12,7 @@ import { verifyAgentTerminal } from "../../src/lib/eval/stream-terminal.js";
 import {
   NATIVE_DELIVERY_FIRST_PASS_POLICY,
   NATIVE_DELIVERY_RECOVERY_POLICY,
+  NATIVE_DELIVERY_STATIC_PREFLIGHT_POLICY,
 } from "../../src/lib/native-delivery-recovery.js";
 import { IterationBudget } from "../../src/lib/iteration-budget.js";
 import exitCodes from "../../src/lib/exit-codes.cjs";
@@ -66,7 +67,7 @@ afterEach(() => {
   expect(path.basename(workspace)).toMatch(/^cc-native-recovery-/u);
   fs.rmSync(workspace, { recursive: true, force: true });
 });
-const write = (file = "test.js") => ({
+const write = (file = "test.js", content = "// independent candidate\n") => ({
   role: "assistant",
   content: "",
   tool_calls: [
@@ -77,7 +78,7 @@ const write = (file = "test.js") => ({
         name: "write_file",
         arguments: JSON.stringify({
           path: file,
-          content: "// independent candidate\n",
+          content,
         }),
       },
     },
@@ -370,6 +371,54 @@ it("keeps the original file scope when a first-pass target is missing", async ()
   );
   expect(requests).toHaveLength(0);
 });
+
+it.each(["cli", "vscode", "jetbrains"])(
+  "%s reports a missing test import once inside the original turn budget",
+  async (entry) => {
+    const file = "candidate.test.js";
+    vi.stubEnv(
+      "CC_VERIFY01_RECOVERY_POLICY",
+      NATIVE_DELIVERY_STATIC_PREFLIGHT_POLICY,
+    );
+    vi.stubEnv("CC_VERIFY01_RECOVERY_ENTRY", entry);
+    vi.stubEnv("CC_FORMAL_QUALITY_EVAL_ALLOWED_FILES", JSON.stringify([file]));
+    fs.writeFileSync(path.join(workspace, file), "// placeholder\n");
+    const original =
+      'it("does not execute this test in the agent", () => { unlinkSync("sentinel"); });\n';
+    const repaired = 'import { unlinkSync } from "node:fs";\n' + original;
+    replies = [
+      write(file, original),
+      { role: "assistant", content: "Candidate ready." },
+      write(file, repaired),
+      { role: "assistant", content: "Added the import." },
+    ];
+    const { events } = await drive(4);
+    expect(requests).toHaveLength(4);
+    const preflights = events.filter(
+      ({ kind }) => kind === "candidate-static-preflight-continuation",
+    );
+    expect(preflights).toEqual([
+      expect.objectContaining({
+        attempt: 1,
+        remainingModelTurns: 2,
+        issues: [
+          {
+            path: file,
+            code: "unbound-identifier",
+            name: "unlinkSync",
+            line: 1,
+          },
+        ],
+      }),
+    ]);
+    expect(
+      requests[2].messages.some(({ content }) =>
+        content?.includes('"name":"unlinkSync"'),
+      ),
+    ).toBe(true);
+    expect(fs.readFileSync(path.join(workspace, file), "utf8")).toBe(repaired);
+  },
+);
 
 it("retains exact write scope during continuation", async () => {
   replies = [{ role: "assistant", content: "No change." }, write("source.js")];

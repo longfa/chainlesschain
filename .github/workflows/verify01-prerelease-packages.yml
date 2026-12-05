@@ -80,9 +80,17 @@ jobs:
           node --test
           packages/cli/test-node/verify01-lk-diagnostic-broker.node-test.mjs
           packages/cli/test-node/verify01-lk-followup.node-test.mjs
+          packages/cli/test-node/verify01-cli-ide-improvements.node-test.mjs
+          packages/cli/test-node/verify01-failure-diagnostics.node-test.mjs
           packages/cli/test-node/verify01-native-task-checker.node-test.mjs
           packages/vscode-extension/test/agent-diagnostics.test.cjs
           packages/vscode-extension/test/agent-initialization.test.cjs
+      - name: Test budgeted static recovery for CLI and both IDE entries
+        working-directory: packages/cli
+        run: >-
+          npm exec -- vitest run
+          __tests__/unit/native-delivery-recovery.test.js
+          __tests__/unit/goal-workspace-evidence.test.js
       - name: Build CLI distribution assets
         working-directory: packages/cli
         run: |

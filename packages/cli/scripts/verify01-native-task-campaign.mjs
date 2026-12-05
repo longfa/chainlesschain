@@ -25,7 +25,8 @@ import { runtimeRepairBinding } from "./verify01-volcengine-historical-retry.mjs
 import { lkFollowupGuidance } from "./verify01-lk-followup.mjs";
 import { parseAgentStream } from "../src/lib/eval/stream-terminal.js";
 import {
-  NATIVE_DELIVERY_FIRST_PASS_POLICY,
+  NATIVE_DELIVERY_STATIC_PREFLIGHT_POLICY,
+  canContinueNativeDelivery,
   isNativeDeliveryRecoveryPolicy,
 } from "../src/lib/native-delivery-recovery.js";
 import {
@@ -123,8 +124,7 @@ export function usesNativeDeliveryRecovery(manifest, entry) {
     (["cli", "jetbrains"].includes(entry) ||
       (entry === "vscode" &&
         (manifest.nativeDeliveryRecoveryVscode === true ||
-          manifest.nativeDeliveryRecovery ===
-            NATIVE_DELIVERY_FIRST_PASS_POLICY)))
+          canContinueNativeDelivery(manifest.nativeDeliveryRecovery, entry))))
   );
 }
 
@@ -1370,19 +1370,29 @@ export async function runNativeCampaign(options) {
             fs.existsSync(runtimePolicyFile),
             "selected CLI lacks native delivery recovery; use a verified updated CLI package",
           );
-          if (
-            entry === "vscode" ||
-            row.recoveryPolicy === NATIVE_DELIVERY_FIRST_PASS_POLICY
-          ) {
+          const canContinue = canContinueNativeDelivery(
+            row.recoveryPolicy,
+            entry,
+          );
+          if (entry === "vscode" || canContinue) {
             const runtime = await import(pathToFileURL(runtimePolicyFile).href);
             assert.ok(
               runtime.NATIVE_DELIVERY_RECOVERY_ENTRIES?.includes(entry),
               "selected CLI lacks the requested entry's delivery checkpoint",
             );
-            if (row.recoveryPolicy === NATIVE_DELIVERY_FIRST_PASS_POLICY) {
+            if (canContinue) {
               assert.ok(
                 runtime.canContinueNativeDelivery?.(row.recoveryPolicy, entry),
                 "selected CLI lacks the requested entry's first-pass delivery recovery",
+              );
+            }
+            if (
+              row.recoveryPolicy === NATIVE_DELIVERY_STATIC_PREFLIGHT_POLICY
+            ) {
+              assert.equal(
+                runtime.NATIVE_DELIVERY_STATIC_PREFLIGHT_POLICY,
+                row.recoveryPolicy,
+                "selected CLI lacks candidate static preflight",
               );
             }
           }

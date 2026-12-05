@@ -159,6 +159,21 @@ export function reviewDockerArgs({
   ];
 }
 
+function isReviewAssertion(message) {
+  return (
+    /^AssertionError(?:\s*\[[^\]]+\])?(?::|\b)/mu.test(message) ||
+    // Vitest serializes rejects/resolves assertion failures as Error.
+    // Require its assertion frame as well as the mismatch message;
+    // arbitrary Error, import and rejected application errors fail.
+    (/^Error: (?:promise (?:resolved|rejected)[^\n]*instead of|expected [^\n]* to )/u.test(
+      message,
+    ) &&
+      /at _Assertion\.__VITEST_(?:REJECTS|RESOLVES)__ \([^\n]*[/\\]@vitest[/\\]expect[/\\]/u.test(
+        message,
+      ))
+  );
+}
+
 function parseReviewTestsRaw(
   result,
   { mutant = false, baseline = false } = {},
@@ -202,18 +217,8 @@ function parseReviewTestsRaw(
       cases.some(
         (test) =>
           test.status === "failed" &&
-          (test.failureMessages || []).some(
-            (message) =>
-              /^AssertionError(?:\s*\[[^\]]+\])?(?::|\b)/mu.test(message) ||
-              // Vitest serializes rejects/resolves assertion failures as Error.
-              // Require its assertion frame as well as the mismatch message;
-              // arbitrary Error, import and rejected application errors fail.
-              (/^Error: (?:promise (?:resolved|rejected)[^\n]*instead of|expected [^\n]* to )/u.test(
-                message,
-              ) &&
-                /at _Assertion\.__VITEST_(?:REJECTS|RESOLVES)__ \([^\n]*[/\\]@vitest[/\\]expect[/\\]/u.test(
-                  message,
-                )),
+          (test.failureMessages || []).some((message) =>
+            isReviewAssertion(message),
           ),
       ),
       "mutant failure must include an assertion, not a syntax/import/runner error",
@@ -273,6 +278,9 @@ export function parseReviewTests(result, options = {}) {
       .slice(0, 20)
       .map((test) => ({
         name: test.fullName || test.title,
+        outcome: (test.failureMessages || []).some(isReviewAssertion)
+          ? "assertion_failure"
+          : "non_assertion_failure",
         messages: (test.failureMessages || [])
           .slice(0, 2)
           .map((m) => String(m).slice(-4000)),
@@ -294,6 +302,39 @@ export function parseReviewTests(result, options = {}) {
                 : options.baseline
                   ? "BASELINE_REGRESSION"
                   : "CANDIDATE_REGRESSION";
+    // Count all cases before truncating the detailed operator samples.
+    const cases = files.flatMap((file) => file.assertionResults || []);
+    const failed = cases.filter((test) => test.status === "failed");
+    const assertionFailures = failed.filter((test) =>
+      (test.failureMessages || []).some(isReviewAssertion),
+    ).length;
+    const survived =
+      options.mutant &&
+      result.status === 0 &&
+      report?.success === true &&
+      report.numFailedTests === 0 &&
+      report.numTotalTests === cases.length &&
+      report.numPassedTests === cases.length &&
+      cases.length > 0 &&
+      cases.every((test) => test.status === "passed");
+    let outcome;
+    if (
+      [
+        "CANDIDATE_REGRESSION",
+        "BASELINE_REGRESSION",
+        "MUTANT_NOT_REJECTED_BY_ASSERTION",
+      ].includes(code)
+    ) {
+      if (survived) outcome = "behavior_change_survived";
+      else if (failed.length) {
+        outcome =
+          assertionFailures === failed.length
+            ? "assertion_failure"
+            : assertionFailures === 0
+              ? "non_assertion_failure"
+              : "mixed_test_failures";
+      }
+    }
     error.diagnostics = {
       code,
       stage: options.mutant
@@ -301,6 +342,13 @@ export function parseReviewTests(result, options = {}) {
         : options.baseline
           ? "baseline"
           : "candidate",
+      ...(outcome
+        ? {
+            outcome,
+            assertionFailures,
+            nonAssertionFailures: failed.length - assertionFailures,
+          }
+        : {}),
       exitCode: result.status ?? null,
       signal: result.signal ?? null,
       error: result.error?.message ?? null,

@@ -342,3 +342,35 @@ test("native initial tree must match all frozen content, permitting platform mod
     /initial tree differs/u,
   );
 });
+
+test("native operator diagnostic retains only fixed guidance and numeric counts", async () => {
+  const row = { generationPassed: true, candidateDelivery: { passed: true } };
+  await runNativeAcceptanceStages(
+    row,
+    async (stage) =>
+      stage === "setup"
+        ? { pass: true }
+        : {
+            pass: false,
+            tests: [{ kind: "candidate", total: 2 }],
+            failure: {
+              stage: "mutation",
+              outcome: "behavior_change_survived",
+              assertionFailures: 0,
+              nonAssertionFailures: 0,
+              detail: "private case name",
+            },
+          },
+    () => {},
+  );
+  assert.equal(row.passed, false);
+  assert.deepEqual(row.candidatePreflight, { status: "passed", tests: 2 });
+  assert.deepEqual(row.operatorTestDiagnostic, {
+    stage: "mutation",
+    outcome: "behavior_change_survived",
+    assertionFailures: 0,
+    nonAssertionFailures: 0,
+    guidance:
+      "Add a negative control for the public behavior and assert the observable result.",
+  });
+});

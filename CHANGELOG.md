@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Allow a Windows verification host's observed descendants to exit naturally within the cleanup deadline.
 - Add source and fixture readback guidance for opted-in VERIFY01 campaigns, and record clean candidate checks separately from behavioral acceptance.
 - Pair CLI 0.166.175 with VS Code 0.37.211 and JetBrains 0.4.223.
+- For opted-in VERIFY01 runs, check saved JavaScript test syntax and declarations before completion and give CLI and both IDE entries one correction opportunity within the original turn budget. Independent checks report coverage gaps and test exceptions separately.
 
 ### Fixed - cc CLI 0.166.174 and IDE pairing (candidate, 2026-12-04)
 
