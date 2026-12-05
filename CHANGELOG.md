@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed - cc CLI 0.166.175 and IDE pairing (candidate, 2026-12-05)
 
 - Explain unconfirmed usage after an upstream response stream stops on CLI, VS Code and JetBrains.
+- Pause VS Code recurring chat input when an interrupted request's usage cannot be confirmed.
 - Preserve the provider failure type in LK diagnostics and keep the interrupted request fenced.
 - Allow a Windows verification host's observed descendants to exit naturally within the cleanup deadline.
 - Add source and fixture readback guidance for opted-in VERIFY01 campaigns, and record clean candidate checks separately from behavioral acceptance.

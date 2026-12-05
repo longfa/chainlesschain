@@ -41,7 +41,10 @@ class ChatEventsTest {
     void providerStreamFailureKeepsUsageUnconfirmedWithoutRepeatingTheRequest() {
         String code = "CC_CHAT_COMPLETIONS_STREAM_FAILED";
         ChatEvents.TurnState state = new ChatEvents.TurnState();
-        ChatEvents.mapAgentEvent(Map.of("type", "assistant_delta", "text", "partial"), state);
+        Map<String, Object> delta = ChatEvents.mapAgentEvent(Map.of(
+                "type", "stream_event", "event", Map.of("delta", Map.of("type", "text_delta", "text", "partial"))), state);
+        assertEquals("partial", delta.get("text"));
+        assertTrue(state.sawDelta);
         Map<String, Object> result = ChatEvents.mapAgentEvent(Map.of(
                 "type", "result", "is_error", true, "code", code, "error", "private provider response",
                 "error_details", Map.of("kind", "provider_stream", "code", code,

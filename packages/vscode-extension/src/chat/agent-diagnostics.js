@@ -52,6 +52,19 @@ function isSessionReviewResult(event) {
   return isPersistenceResult(event) || isCompactionUsageUnknownResult(event);
 }
 
+function isProviderStreamUsageUnknownResult(event) {
+  const stream = event?.error_details;
+  return (
+    event?.type === "result" &&
+    event.is_error === true &&
+    event.code === PROVIDER_STREAM_CODE &&
+    stream?.kind === "provider_stream" &&
+    stream.code === PROVIDER_STREAM_CODE &&
+    stream.usageSettlement === "unconfirmed" &&
+    stream.noReplay === true
+  );
+}
+
 function isWorkspaceFile(path) {
   return (
     typeof path === "string" &&
@@ -95,15 +108,8 @@ function unverifiedDelivery(event) {
 function errorDiagnostic(event) {
   const code = boundedErrorCode(event.code);
   const identifier = code ? { code } : {};
-  const stream = event.error_details;
-  if (
-    event.is_error === true &&
-    code === PROVIDER_STREAM_CODE &&
-    stream?.kind === "provider_stream" &&
-    stream.code === code &&
-    stream.usageSettlement === "unconfirmed" &&
-    stream.noReplay === true
-  ) {
+  if (isProviderStreamUsageUnknownResult(event)) {
+    const stream = event.error_details;
     const reason = Object.hasOwn(PROVIDER_STREAM_REASONS, stream.category)
       ? PROVIDER_STREAM_REASONS[stream.category]
       : "The model provider stopped the response stream.";
@@ -196,6 +202,7 @@ module.exports = {
   isPersistenceResult,
   isCompactionUsageUnknownResult,
   isSessionReviewResult,
+  isProviderStreamUsageUnknownResult,
   errorDiagnostic,
   budgetRecovery,
   unverifiedDelivery,

@@ -3,6 +3,7 @@
 ## [0.37.211] - Candidate
 
 - Explain unconfirmed model usage after a provider stream interruption and identify the request as unretried.
+- Pause recurring chat input when an interrupted request's usage cannot be confirmed.
 - Recommend CLI `0.166.175`.
 
 ## [0.37.210] - Candidate
