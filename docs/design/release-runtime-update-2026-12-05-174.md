@@ -10,7 +10,11 @@ CLI 复用同一启动配置来处理模型默认值、视觉模型、备用模�
 
 CLI 发布时校验已签名的 Agent SDK 0.2.18，重新构建的压缩包与 npm 下载完全一致。两个 IDE 使用对应的公开 CLI。使用 /model 可为下一轮选择模型。 两套 npm 门禁的 Linux、Windows 作业通过，发布凭证记录了因托管容量暂缓的 macOS 作业。
 
-发布限制为 NOT_PAID_READY、NOT_ADMITTED，自动晋升为 HOLD。0.166.171 的 36+9 已留存逐项记录，0.166.174 的覆盖来自定向工程复测。 [VERIFY01 逐项记录](https://github.com/longfa/chainlesschain/blob/main/docs/research/cli/verify01-lk-public171-20261203/README.md)
+公开 CLI 0.166.174 的 VERIFY01 严格通过 **35/45**，其中常规任务 **30/36**，独立首次运行 **5/9**。与 0.166.171 相比，实际系统、架构和入口均一致的 35 项中，通过数由 **20/35** 增至 **29/35**。未通过的 10 项中，8 项涉及候选测试，1 项发生在 Windows 宿主清理阶段，1 项因供应商响应流中断。 [逐项结果与宿主对照](https://github.com/longfa/chainlesschain/blob/0e1c7df0ae023d5b739754643a26a89ad4343679/docs/research/cli/verify01-lk-public174-20261205/README.md)
+
+测评执行源码为 `90968d7e62317ecbca80bb59202530967866fcb6`，冻结项目为 `a4ad6c7274bcb2e52260e0808785e1ea71c616af`。 付费就绪状态为 NOT_PAID_READY，原生准入为 NOT_ADMITTED，自动晋升为 HOLD。
+
+CLI **0.166.175**、VS Code **0.37.211** 和 JetBrains **0.4.223** 是提交 `c0883f9ee59a9176b72e297e6b5316810f7d7bb1` 的源码候选。候选改动涵盖交付前测试检查、宿主清理和用量未确认时的错误提示。 [候选变更与验证范围](https://github.com/longfa/chainlesschain/blob/c0883f9ee59a9176b72e297e6b5316810f7d7bb1/docs/research/cli/verify01-lk-public174-20261205/next-release.md) · [候选打包工作流](https://github.com/longfa/chainlesschain/actions/runs/47460933488)
 
 0.166.172 在 SDK 源码身份核验时停止。下一轮打发布标签前，先核对拟复用 npm 包与已签名来源的包目录 Git 树，再核对新包的发布仓库和版本。 [失败步骤](https://github.com/longfa/chainlesschain/actions/runs/47261989807/job/144820371537)
 

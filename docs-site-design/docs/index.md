@@ -42,7 +42,7 @@ features:
 
   - icon: 🏗️
     title: CLI .171 与验收边界
-    details: 公开版 0.166.171 的 36+9 有 26 项严格通过。0.166.174 通过定向工程复测，付费和原生准入分别为 NOT_PAID_READY、NOT_ADMITTED，自动晋升为 HOLD。
+    details: 公开版 0.166.174 的 36+9 严格通过 35/45，独立首次运行通过 5/9。付费和原生准入分别为 NOT_PAID_READY、NOT_ADMITTED，自动晋升为 HOLD。
     link: /cli-runtime-current
   - icon: 📝
     title: IDE 任务记录与新会话交接
@@ -97,6 +97,10 @@ features:
 ## 当前运行时与发行（2026-12-05）
 
 CLI **0.166.174**、Open VSX **0.37.210** 和 JetBrains **0.4.222** 已公开。两个插件都推荐此 CLI。CLI 启动时只读取当前模型的密钥。VS Code 能恢复审批模式切换，并区分输入排队、已接收和待确认。 [冷启动与 IDE 输入回执](/release-runtime-update-2026-12-05-174) · [历史交付与终态设计](/release-runtime-update-2026-11-30-168)
+
+公开 CLI 0.166.174 的 VERIFY01 严格通过 **35/45**，其中常规任务 **30/36**，独立首次运行 **5/9**。与 0.166.171 相比，实际系统、架构和入口均一致的 35 项中，通过数由 **20/35** 增至 **29/35**。未通过的 10 项中，8 项涉及候选测试，1 项发生在 Windows 宿主清理阶段，1 项因供应商响应流中断。 [逐项结果与宿主对照](https://github.com/longfa/chainlesschain/blob/0e1c7df0ae023d5b739754643a26a89ad4343679/docs/research/cli/verify01-lk-public174-20261205/README.md) 付费就绪状态为 NOT_PAID_READY，原生准入为 NOT_ADMITTED，自动晋升为 HOLD。
+
+CLI **0.166.175**、VS Code **0.37.211** 和 JetBrains **0.4.223** 是提交 `c0883f9ee59a9176b72e297e6b5316810f7d7bb1` 的源码候选。候选改动涵盖交付前测试检查、宿主清理和用量未确认时的错误提示。 [候选变更与验证范围](https://github.com/longfa/chainlesschain/blob/c0883f9ee59a9176b72e297e6b5316810f7d7bb1/docs/research/cli/verify01-lk-public174-20261205/next-release.md) · [候选打包工作流](https://github.com/longfa/chainlesschain/actions/runs/47460933488)
 
 ## 历史发行与源码核对（2026-11-21）
 

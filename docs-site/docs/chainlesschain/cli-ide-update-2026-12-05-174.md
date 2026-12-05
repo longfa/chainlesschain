@@ -35,7 +35,9 @@ cc doctor
 
 ## 测试覆盖
 
-上一轮 36+9 的 45 项都有回执，首轮严格通过 24 项，定向重跑后通过 26 项。本版通过定向工程复测。 [VERIFY01 逐项记录与复盘](https://github.com/longfa/chainlesschain/blob/main/docs/research/cli/verify01-lk-public171-20261203/README.md)
+公开 CLI 0.166.174 的 VERIFY01 严格通过 **35/45**，其中常规任务 **30/36**，独立首次运行 **5/9**。与 0.166.171 相比，实际系统、架构和入口均一致的 35 项中，通过数由 **20/35** 增至 **29/35**。未通过的 10 项中，8 项涉及候选测试，1 项发生在 Windows 宿主清理阶段，1 项因供应商响应流中断。 [逐项结果与宿主对照](https://github.com/longfa/chainlesschain/blob/0e1c7df0ae023d5b739754643a26a89ad4343679/docs/research/cli/verify01-lk-public174-20261205/README.md)
+
+CLI **0.166.175**、VS Code **0.37.211** 和 JetBrains **0.4.223** 是提交 `c0883f9ee59a9176b72e297e6b5316810f7d7bb1` 的源码候选。候选改动涵盖交付前测试检查、宿主清理和用量未确认时的错误提示。 [候选变更与验证范围](https://github.com/longfa/chainlesschain/blob/c0883f9ee59a9176b72e297e6b5316810f7d7bb1/docs/research/cli/verify01-lk-public174-20261205/next-release.md) · [候选打包工作流](https://github.com/longfa/chainlesschain/actions/runs/47460933488)
 
 两套 npm 门禁的 Linux、Windows 作业通过，发布凭证记录了因托管容量暂缓的 macOS 作业。 [npm OIDC 发布](https://github.com/longfa/chainlesschain/actions/runs/47381593989) · [npm 独立回读](https://github.com/longfa/chainlesschain/actions/runs/47388437284) · [Open VSX 发布](https://github.com/longfa/chainlesschain/actions/runs/47389000658) · [JetBrains 发布](https://github.com/longfa/chainlesschain/actions/runs/47389255253) · [发布凭证](https://github.com/longfa/chainlesschain/blob/main/docs/research/cli/evidence/release174-public/publication.json)
 
