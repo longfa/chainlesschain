@@ -140,7 +140,7 @@ describe("openAIStream", () => {
       "fetch",
       mockFetch([
         'data: {"choices":[{"delta":{"content":"partial"}}]}\n',
-        'data: {"error":{"message":"upstream connection reset"}}\n',
+        'data: {"error":{"type":"upstream_error","message":"private upstream response"}}\n',
         'data: {"choices":[{"delta":{"content":"late"}}]}\n',
       ]),
     );
@@ -148,7 +148,12 @@ describe("openAIStream", () => {
     expect(await stream.next()).toEqual({ done: false, value: "partial" });
     await expect(stream.next()).rejects.toMatchObject({
       code: "CC_CHAT_COMPLETIONS_STREAM_FAILED",
+      noReplay: true,
+      message: expect.stringMatching(
+        /upstream failure.*Usage could not be confirmed.*not retried/u,
+      ),
     });
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 
   it("throws on a non-ok response", async () => {

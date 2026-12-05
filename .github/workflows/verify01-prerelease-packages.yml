@@ -50,9 +50,9 @@ jobs:
           name: verify01-candidate-gradle-${{ github.sha }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/verify01-candidate-gradle/
           if-no-files-found: error
-      - name: Build JetBrains candidate
+      - name: Test and build JetBrains candidate
         working-directory: packages/jetbrains-plugin
-        run: .\gradlew.bat --no-daemon buildPlugin
+        run: .\gradlew.bat --no-daemon test buildPlugin
       - uses: actions/upload-artifact@v6
         with:
           name: verify01-jetbrains-candidate-${{ github.sha }}
@@ -75,6 +75,13 @@ jobs:
         with:
           node-version: "22.22.2"
       - uses: ./.github/actions/setup-node-deps
+      - name: Test offline provider interruption and candidate verification
+        run: >-
+          node --test
+          packages/cli/test-node/verify01-lk-diagnostic-broker.node-test.mjs
+          packages/cli/test-node/verify01-lk-followup.node-test.mjs
+          packages/cli/test-node/verify01-native-task-checker.node-test.mjs
+          packages/vscode-extension/test/agent-diagnostics.test.cjs
       - name: Build CLI distribution assets
         working-directory: packages/cli
         run: |

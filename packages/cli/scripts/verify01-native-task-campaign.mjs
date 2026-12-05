@@ -1492,6 +1492,7 @@ export async function runNativeCampaign(options) {
             packageManifest,
             provider,
             task.id,
+            sample.kind,
           ),
         },
       );

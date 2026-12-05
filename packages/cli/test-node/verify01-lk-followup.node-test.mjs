@@ -8,6 +8,7 @@ import {
   DEFAULT_NATIVE_BUDGETS,
 } from "../scripts/verify01-native-execution-budgets.mjs";
 import {
+  LK_CANDIDATE_PREFLIGHT_POLICY,
   LK_FOLLOWUP_BUDGETS,
   lkFollowupGuidance,
 } from "../scripts/verify01-lk-followup.mjs";
@@ -88,6 +89,31 @@ test("guidance fixes read scope and behavioral coverage without revealing mutati
       ),
     );
   }
+});
+
+test("next LK guidance adds a source readback without changing historical prompts or budgets", () => {
+  const historical = lkFollowupGuidance(manifest, "lk", "verify-10");
+  assert.equal(
+    lkFollowupGuidance(manifest, "lk", "verify-10", "first-run"),
+    historical,
+  );
+  assert.doesNotMatch(historical, /Candidate readback before delivery/);
+
+  const next = structuredClone(manifest);
+  next.lkFollowup.promptPolicy = LK_CANDIDATE_PREFLIGHT_POLICY;
+  assert.deepEqual(nativeExecutionBudgets(next, "lk"), LK_FOLLOWUP_BUDGETS);
+  const ordinary = lkFollowupGuidance(next, "lk", "verify-10", "task");
+  assert.ok(ordinary.startsWith(historical));
+  assert.match(ordinary, /structured error field/);
+  assert.match(ordinary, /explicit catalog or registry/);
+  assert.match(ordinary, /assert a file or record exists/i);
+  const firstRun = lkFollowupGuidance(next, "lk", "verify-10", "first-run");
+  assert.ok(firstRun.startsWith(ordinary));
+  assert.match(firstRun, /independent first run/);
+  assert.doesNotMatch(
+    firstRun,
+    /failedMutation|find:|replace:|\bunlinkSync\b/u,
+  );
 });
 
 test("expanded LK round isolates every sample within the per-job deadline", () => {

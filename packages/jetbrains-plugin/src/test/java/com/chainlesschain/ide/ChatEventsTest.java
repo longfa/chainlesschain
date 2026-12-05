@@ -38,6 +38,24 @@ class ChatEventsTest {
     }
 
     @Test
+    void providerStreamFailureKeepsUsageUnconfirmedWithoutRepeatingTheRequest() {
+        String code = "CC_CHAT_COMPLETIONS_STREAM_FAILED";
+        ChatEvents.TurnState state = new ChatEvents.TurnState();
+        ChatEvents.mapAgentEvent(Map.of("type", "assistant_delta", "text", "partial"), state);
+        Map<String, Object> result = ChatEvents.mapAgentEvent(Map.of(
+                "type", "result", "is_error", true, "code", code, "error", "private provider response",
+                "error_details", Map.of("kind", "provider_stream", "code", code,
+                        "category", "upstream_failure", "usageSettlement", "unconfirmed", "noReplay", true)), state);
+        String diagnostic = String.valueOf(result.get("terminalDiagnostic"));
+        assertTrue(diagnostic.contains("upstream failure"));
+        assertTrue(diagnostic.contains("Usage could not be confirmed"));
+        assertTrue(diagnostic.contains("request was not retried"));
+        assertFalse(diagnostic.contains("private provider"));
+        assertNull(result.get("text"));
+        assertNull(result.get("usage"));
+    }
+
+    @Test
     void persistenceFailureUsesTheReportedPhaseAndFixedRetryGuidance() {
         Map<String, Object> result = ChatEvents.mapAgentEvent(Map.of(
                 "type", "result", "is_error", true, "subtype", "error_persistence",

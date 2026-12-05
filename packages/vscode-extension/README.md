@@ -2,6 +2,10 @@
 
 ChainlessChain agent workspace for VS Code-compatible editors with streaming chat, inline assistance, governed review, sessions, automation, and a localhost MCP bridge.
 
+## Next release candidate
+
+Source candidate **0.37.211** recommends CLI **0.166.175**. The extension has not been published. It distinguishes provider stream interruptions from request authorization failures and shows when token usage could not be confirmed.
+
 ## Current release
 
 <!-- release174-status -->

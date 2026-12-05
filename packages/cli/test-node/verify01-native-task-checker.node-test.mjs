@@ -69,6 +69,41 @@ test("unchanged first-run delivery keeps setup evidence and cannot run candidate
   assert.equal(row.check, undefined);
 });
 
+test("clean candidate checks are reported separately from private behavioral acceptance", async () => {
+  for (const [check, expected] of [
+    [
+      {
+        pass: false,
+        tests: [{ kind: "candidate", total: 2 }],
+        failure: { stage: "mutation", detail: "private" },
+      },
+      { status: "passed", tests: 2 },
+    ],
+    [
+      {
+        pass: false,
+        failure: {
+          stage: "candidate",
+          code: "TEST_LOAD_FAILED",
+          total: 0,
+          stderrTail: "private",
+        },
+      },
+      { status: "failed", code: "TEST_LOAD_FAILED", tests: 0 },
+    ],
+  ]) {
+    const row = { generationPassed: true, candidateDelivery: { passed: true } };
+    await runNativeAcceptanceStages(
+      row,
+      async (stage) => (stage === "setup" ? { pass: true } : check),
+      () => {},
+    );
+    assert.deepEqual(row.candidatePreflight, expected);
+    assert.equal(row.candidateAcceptancePassed, false);
+    assert.equal(row.passed, false);
+  }
+});
+
 test("the shared npm cache is mounted only for locked dependency installation", () => {
   const options = {
     workspace: path.resolve("workspace"),

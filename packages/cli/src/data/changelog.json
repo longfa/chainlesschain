@@ -3,6 +3,19 @@
   "releases": [
     {
       "productVersion": null,
+      "cliVersion": "0.166.175",
+      "cliVersions": ["0.166.175"],
+      "date": "2026-12-05",
+      "title": "",
+      "sections": [
+        {
+          "heading": "Fixed - cc CLI 0.166.175 and IDE pairing (candidate, 2026-12-05)",
+          "body": "- Explain unconfirmed usage after an upstream response stream stops on CLI, VS Code and JetBrains.\n- Preserve the provider failure type in LK diagnostics and keep the interrupted request fenced.\n- Allow a Windows verification host's observed descendants to exit naturally within the cleanup deadline.\n- Add source and fixture readback guidance for opted-in VERIFY01 campaigns, and record clean candidate checks separately from behavioral acceptance.\n- Pair CLI 0.166.175 with VS Code 0.37.211 and JetBrains 0.4.223."
+        }
+      ]
+    },
+    {
+      "productVersion": null,
       "cliVersion": "0.166.174",
       "cliVersions": ["0.166.174"],
       "date": "2026-12-04",

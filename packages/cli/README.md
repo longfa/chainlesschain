@@ -1,5 +1,9 @@
 # chainlesschain CLI
 
+## Next release candidate
+
+CLI **0.166.175** pairs with VS Code **0.37.211** and JetBrains **0.4.223**. Provider stream errors report when usage could not be confirmed and the interrupted request was not retried.
+
 ## CLI 0.166.174 and IDE compatibility
 
 CLI **0.166.174** pairs with Open VSX **0.37.210** and JetBrains **0.4.222** for faster agent startup, recoverable approval-mode changes, and durable input receipt status. Install it with `npm i -g chainlesschain@0.166.174 --registry https://registry.npmjs.org`, restart the IDE, and run `cc doctor`. Release limits are **NOT_PAID_READY**, **NOT_ADMITTED**, and automatic promotion **HOLD**.

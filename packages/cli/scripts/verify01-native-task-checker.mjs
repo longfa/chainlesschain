@@ -204,6 +204,16 @@ export async function runNativeAcceptanceStages(row, stage, installCandidates) {
   );
   installCandidates();
   row.check = await stage("check");
+  const preflight = row.check.tests?.find((test) => test.kind === "candidate");
+  if (preflight) {
+    row.candidatePreflight = { status: "passed", tests: preflight.total };
+  } else if (row.check.failure?.stage === "candidate") {
+    row.candidatePreflight = {
+      status: "failed",
+      code: row.check.failure.code,
+      tests: row.check.failure.total,
+    };
+  }
   row.candidateAcceptancePassed = row.check.pass === true;
   row.passed = row.generationPassed && row.candidateAcceptancePassed;
 }

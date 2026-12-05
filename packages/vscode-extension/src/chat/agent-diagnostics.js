@@ -14,6 +14,12 @@ const PERSISTENCE_PHASES = new Set([
   "after-model",
   "unspecified",
 ]);
+const PROVIDER_STREAM_CODE = "CC_CHAT_COMPLETIONS_STREAM_FAILED";
+const PROVIDER_STREAM_REASONS = {
+  quota_exhausted: "The model provider reported that its quota is exhausted.",
+  rate_limited: "The model provider reported a rate limit.",
+  upstream_failure: "The model provider reported an upstream failure.",
+};
 
 function boundedErrorCode(value) {
   return typeof value === "string" &&
@@ -89,6 +95,23 @@ function unverifiedDelivery(event) {
 function errorDiagnostic(event) {
   const code = boundedErrorCode(event.code);
   const identifier = code ? { code } : {};
+  const stream = event.error_details;
+  if (
+    event.is_error === true &&
+    code === PROVIDER_STREAM_CODE &&
+    stream?.kind === "provider_stream" &&
+    stream.code === code &&
+    stream.usageSettlement === "unconfirmed" &&
+    stream.noReplay === true
+  ) {
+    const reason = Object.hasOwn(PROVIDER_STREAM_REASONS, stream.category)
+      ? PROVIDER_STREAM_REASONS[stream.category]
+      : "The model provider stopped the response stream.";
+    return {
+      code,
+      text: `${reason} [${code}] Usage could not be confirmed. This request was not retried. Review the provider's usage before sending again.`,
+    };
+  }
   if (isCompactionUsageUnknownResult(event)) {
     const hints = {
       authentication:
