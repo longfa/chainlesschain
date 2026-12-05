@@ -3,6 +3,7 @@ package com.chainlesschain.ide.uitest;
 import com.google.gson.*;
 import java.nio.file.*;
 import java.time.Duration;
+import java.util.concurrent.CompletableFuture;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import static org.junit.jupiter.api.Assertions.*;
@@ -112,16 +113,16 @@ final class Verify01HostJourneyTest {
     @Test void diagnosticsKeepObservedTextAndReadinessWithoutInventingOutput() {
         JsonObject actual = JsonParser.parseString("{\"id\":\"original-tab\",\"text\":\"agent exited (1)\","
                 + "\"receiptReady\":false,\"childRunning\":false,\"sendInFlight\":false,\"draftStatus\":\"Draft saved\"}").getAsJsonObject();
-        JsonObject result = Verify01HostJourney.boundedFailureSnapshot(() -> actual, 1000);
+        JsonObject result = Verify01HostJourney.failureSnapshotFrom(
+                CompletableFuture.completedFuture(actual), 0);
         assertEquals(actual, result.get("snapshot"));
         assertTrue(result.get("diagnosticOnly").getAsBoolean());
         assertFalse(result.has("captureError"));
     }
 
     @Test void diagnosticFailureOrTimeoutCannotBecomeTaskSuccess() {
-        JsonObject failed = Verify01HostJourney.boundedFailureSnapshot(() -> {
-            throw new IllegalStateException("real UI unavailable");
-        }, 1000);
+        JsonObject failed = Verify01HostJourney.failureSnapshotFrom(
+                CompletableFuture.failedFuture(new IllegalStateException("real UI unavailable")), 0);
         assertFalse(failed.has("snapshot"));
         assertTrue(failed.get("captureError").getAsString().contains("real UI unavailable"));
         JsonObject timeout = assertTimeout(Duration.ofSeconds(2), () ->

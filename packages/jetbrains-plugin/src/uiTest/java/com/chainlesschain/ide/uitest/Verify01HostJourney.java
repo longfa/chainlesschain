@@ -276,7 +276,14 @@ final class Verify01HostJourney {
             Thread thread = new Thread(task, "verify01-failure-snapshot");
             thread.setDaemon(true); return thread;
         });
-        Future<JsonObject> pending = worker.submit(capture);
+        try {
+            return failureSnapshotFrom(worker.submit(capture), budgetMs);
+        } finally {
+            worker.shutdownNow();
+        }
+    }
+
+    static JsonObject failureSnapshotFrom(Future<JsonObject> pending, long budgetMs) {
         JsonObject result = new JsonObject();
         result.addProperty("at", Instant.now().toString());
         result.addProperty("diagnosticOnly", true);
@@ -284,7 +291,7 @@ final class Verify01HostJourney {
         catch (Exception error) {
             if (error instanceof InterruptedException) Thread.currentThread().interrupt();
             result.addProperty("captureError", error.toString());
-        } finally { pending.cancel(true); worker.shutdownNow(); }
+        } finally { pending.cancel(true); }
         return result;
     }
 
