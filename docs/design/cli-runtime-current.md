@@ -2,15 +2,11 @@
 
 ## 2026-12-05 当前公开运行时
 
-CLI **0.166.174**、Open VSX **0.37.210** 和 JetBrains **0.4.222** 已公开。两个插件都推荐此 CLI。CLI 启动时只读取当前模型的密钥。VS Code 能恢复审批模式切换，并区分输入排队、已接收和待确认。
+CLI **0.166.175** 和 Open VSX **0.37.211** 已发布并配对。JetBrains 公开版为 **0.4.222**，推荐 CLI **0.166.174**。JetBrains **0.4.223** 正在复验。 供应商响应流中断时，CLI 和 IDE 提示用量未确认，VS Code 会暂停循环发送。VERIFY01 增加测试交付前预检。
 
-公开 CLI 0.166.174 的 VERIFY01 严格通过 **35/45**，其中常规任务 **30/36**，独立首次运行 **5/9**。与 0.166.171 相比，实际系统、架构和入口均一致的 35 项中，通过数由 **20/35** 增至 **29/35**。未通过的 10 项中，8 项涉及候选测试，1 项发生在 Windows 宿主清理阶段，1 项因供应商响应流中断。 [逐项结果与宿主对照](https://github.com/longfa/chainlesschain/blob/0e1c7df0ae023d5b739754643a26a89ad4343679/docs/research/cli/verify01-lk-public174-20261205/README.md)
+0.166.174 的 36+9 历史首次严格通过 **35/45**，其中独立首次运行通过 **5/9**。新版八项测试修复已通过离线回放，完整付费首过率待实测。 [失败复盘](https://github.com/longfa/chainlesschain/blob/8673199f997a8699e057c6c2634c5546e442bb21/docs/research/cli/verify01-lk-public174-20261205/next-release.md)
 
-CLI **0.166.175**、VS Code **0.37.211** 和 JetBrains **0.4.223** 是提交 `c0883f9ee59a9176b72e297e6b5316810f7d7bb1` 的源码候选。候选改动涵盖交付前测试检查、宿主清理和用量未确认时的错误提示。 [候选变更与验证范围](https://github.com/longfa/chainlesschain/blob/c0883f9ee59a9176b72e297e6b5316810f7d7bb1/docs/research/cli/verify01-lk-public174-20261205/next-release.md) · [候选打包工作流](https://github.com/longfa/chainlesschain/actions/runs/47460933488)
-
-发行限制为 NOT_PAID_READY / NOT_ADMITTED / HOLD。下文带日期的记录按各自版本查阅。 [冷启动与输入回执设计](./release-runtime-update-2026-12-05-174) · [用户升级指南](https://docs.chainlesschain.com/chainlesschain/cli-ide-update-2026-12-05-174.html)
-
-历史 CLI **0.166.165** 已加入全屏输入、运行期间命令、下一轮模型切换和单独按 Esc 中断，当前公开版继续包含这些能力。 [全屏终端的运行时设计](https://design.chainlesschain.com/release-runtime-update-2026-11-26-164.html)
+发行限制为 `NOT_PAID_READY`、`NOT_ADMITTED` 和自动晋升 `HOLD`。 [运行时设计](./release-runtime-update-2026-12-05-175) · [用户升级指南](https://docs.chainlesschain.com/chainlesschain/cli-ide-update-2026-12-05-175.html)
 
 ## 2026-11-15 当前公开范围与 LK 渠道
 

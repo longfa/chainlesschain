@@ -2,25 +2,17 @@
 
 ## Current release
 
-CLI **0.166.175** pairs with Open VSX **0.37.211** and JetBrains **0.4.223**. Install the CLI, restart the IDE, and verify its CLI path and version.
+CLI **0.166.175** and Open VSX **0.37.211** are available and paired. JetBrains Marketplace lists **0.4.222** with recommended CLI **0.166.174**. JetBrains **0.4.223** is undergoing further verification. Install with `npm i -g chainlesschain@0.166.175 --registry https://registry.npmjs.org`, restart the host, and run `cc doctor`. [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.175) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.211) · [JetBrains download](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1232330) · [Upgrade notes](https://docs.chainlesschain.com/chainlesschain/cli-ide-update-2026-12-05-175.html)
 
-```sh
-npm i -g chainlesschain@0.166.175 --registry https://registry.npmjs.org
-cc --version
-cc doctor
-```
+CLI and IDEs report unconfirmed usage after a provider stream stops. VS Code pauses recurring sends, and opted-in VERIFY01 runs check saved tests before delivery. The exact-commit CLI CI and Strict Sandbox checks passed on Linux, Windows and macOS. Release limits are **NOT_PAID_READY**, **NOT_ADMITTED**, and automatic promotion **HOLD**. [Publication evidence](../../docs/research/cli/evidence/release175-public/publication.json)
 
-The CLI and IDEs report unconfirmed usage when a provider response stream is interrupted. VS Code pauses recurring sends, and opted-in VERIFY01 runs check saved tests before delivery. Release limits are **NOT_PAID_READY**, **NOT_ADMITTED**, and automatic promotion **HOLD**.
-
-[Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.211) · [JetBrains Marketplace versions](https://plugins.jetbrains.com/plugin/32208-chainlesschain-ide/versions)
+The historical paid 0.166.174 VERIFY01 campaign passed **35/45** on the first attempt, including **5/9** independent first-run tasks. Eight revised tests passed offline acceptance. The new full-round score is pending. [Failure analysis](https://github.com/longfa/chainlesschain/blob/8673199f997a8699e057c6c2634c5546e442bb21/docs/research/cli/verify01-lk-public174-20261205/next-release.md)
 
 ## CLI 0.166.174 and IDE compatibility
 
 CLI **0.166.174** pairs with Open VSX **0.37.210** and JetBrains **0.4.222** for faster agent startup, recoverable approval-mode changes, and durable input receipt status. Install it with `npm i -g chainlesschain@0.166.174 --registry https://registry.npmjs.org`, restart the IDE, and run `cc doctor`. Release limits are **NOT_PAID_READY**, **NOT_ADMITTED**, and automatic promotion **HOLD**.
 
 [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.174) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.210) · [JetBrains download](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1232330) · [Upgrade notes](../../docs-site/docs/chainlesschain/cli-ide-update-2026-12-05-174.md)
-
-The native VERIFY01 paid retest recorded **35/45** strict passes and **5/9** independent first-run passes on 0.166.174. The 0.166.175 changes passed targeted offline checks. [Sample comparison](https://github.com/longfa/chainlesschain/blob/0e1c7df0ae023d5b739754643a26a89ad4343679/docs/research/cli/verify01-lk-public174-20261205/README.md) · [Failure analysis](https://github.com/longfa/chainlesschain/blob/c0883f9ee59a9176b72e297e6b5316810f7d7bb1/docs/research/cli/verify01-lk-public174-20261205/next-release.md)
 
 ## CLI 0.166.168 and IDE pairing
 

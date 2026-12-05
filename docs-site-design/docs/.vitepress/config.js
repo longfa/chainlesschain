@@ -138,7 +138,7 @@ export default defineConfig({
           },
           {
             text: "CLI .174 冷启动与输入回执",
-            link: "/release-runtime-update-2026-12-05-174",
+            link: "/release-runtime-update-2026-12-05-175",
           },
           {
             text: "CLI .168 交付核对与终态诊断",
