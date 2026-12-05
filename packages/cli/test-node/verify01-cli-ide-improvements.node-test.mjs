@@ -14,6 +14,15 @@ import {
 import { inspectModelTrace } from "../scripts/verify01-volcengine-task-diagnostic.mjs";
 import { assessNativeGeneration } from "../scripts/verify01-native-task-checker.mjs";
 import {
+  candidateExecutionDiagnostic,
+  copyPreflightCandidates,
+} from "../scripts/verify01-native-candidate-preflight.mjs";
+import {
+  candidatePreflightIssue,
+  requestCandidatePreflight,
+} from "../src/lib/native-candidate-execution-preflight.js";
+import { createHash } from "node:crypto";
+import {
   snapshotNativeCandidates,
   jetBrainsCheckpointFailureCode,
 } from "../../jetbrains-plugin/scripts/verify01-native-task-adapter.mjs";
@@ -35,6 +44,151 @@ const result = {
   },
 };
 const stream = (rows) => rows.map(JSON.stringify).join("\n") + "\n";
+
+test("a stale candidate preflight reply cannot trigger a repair", async (t) => {
+  const directory = fs.mkdtempSync(
+    path.join(os.tmpdir(), "cc-preflight-response-"),
+  );
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  const files = [{ path: "probe.test.js", digest: "sha256:" + "a".repeat(64) }];
+  fs.writeFileSync(
+    path.join(directory, "response.json"),
+    JSON.stringify({
+      id: "old-request",
+      status: "candidate-failed",
+      path: files[0].path,
+      code: "TEST_LOAD_FAILED",
+    }),
+  );
+  assert.equal(await requestCandidatePreflight(directory, files), null);
+  assert.deepEqual(
+    JSON.parse(fs.readFileSync(path.join(directory, "request.json"))).files,
+    files,
+  );
+});
+
+test("execution diagnostics are bounded to the original candidate and require operator evidence", () => {
+  const file = "packages/cli/__tests__/example.test.js";
+  const issue = candidateExecutionDiagnostic(
+    {
+      pass: false,
+      failure: {
+        stage: "candidate",
+        code: "CANDIDATE_REGRESSION",
+        failedTests: [
+          {
+            outcome: "assertion_failure",
+            messages: [
+              `AssertionError: expected 3 to be 2\n    at /workspace/${file}:5:1\nuntrusted output`,
+            ],
+          },
+        ],
+      },
+    },
+    [file],
+  );
+  assert.deepEqual(issue, {
+    status: "candidate-failed",
+    code: "CANDIDATE_ASSERTION_FAILED",
+    path: file,
+    line: 5,
+    difference: "expected 3 to be 2",
+  });
+  assert.equal(
+    candidatePreflightIssue(issue, [{ path: "other.test.js" }]),
+    null,
+  );
+  assert.equal(
+    candidateExecutionDiagnostic(
+      {
+        pass: false,
+        failure: { stage: "candidate", code: "TEST_RUNNER_INTERRUPTED" },
+      },
+      [file],
+    ).status,
+    "unavailable",
+  );
+  const native = {
+    recoveryPolicy: "native-delivery-recovery-v4",
+    candidatePreflight: issue,
+    host: { passed: true },
+    sourceScopePassed: true,
+    brokerStatus: { passed: true },
+    model: {
+      identity: true,
+      fileOnlyToolSurface: true,
+      scoped: true,
+      settled: true,
+      delivered: true,
+    },
+  };
+  const config = {
+    type: "native_delivery_recovery",
+    kind: "policy-configured",
+    policy: native.recoveryPolicy,
+  };
+  const repair = {
+    type: "native_delivery_recovery",
+    kind: "candidate-execution-preflight-continuation",
+    attempt: 1,
+    issues: [candidatePreflightIssue(issue, [{ path: file }])],
+  };
+  const events = stream([config, repair, result]);
+  assert.equal(assessNativeGeneration(native, events, "vscode").passed, true);
+  assert.equal(
+    assessNativeGeneration(
+      { ...native, candidatePreflight: undefined },
+      events,
+      "vscode",
+    ).passed,
+    false,
+  );
+  assert.equal(
+    assessNativeGeneration(
+      native,
+      stream([config, repair, repair, result]),
+      "vscode",
+    ).passed,
+    false,
+  );
+});
+
+test("preflight copies only the operator-approved digest and rejects path or content changes", async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "cc-candidate-input-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const workspace = path.join(root, "source");
+  const frozen = path.join(root, "frozen");
+  fs.mkdirSync(workspace);
+  fs.mkdirSync(frozen);
+  const file = "probe.test.js";
+  const bytes = "it('runs', () => {});\n";
+  fs.writeFileSync(path.join(workspace, file), bytes);
+  const digest = "sha256:" + createHash("sha256").update(bytes).digest("hex");
+  await assert.rejects(
+    copyPreflightCandidates(
+      workspace,
+      frozen,
+      [file],
+      [{ path: "../outside", digest }],
+    ),
+  );
+  await assert.rejects(
+    copyPreflightCandidates(
+      workspace,
+      frozen,
+      [file],
+      [{ path: file, digest: "sha256:" + "0".repeat(64) }],
+    ),
+  );
+  assert.equal(fs.existsSync(path.join(frozen, file)), false);
+  await copyPreflightCandidates(
+    workspace,
+    frozen,
+    [file],
+    [{ path: file, digest }],
+  );
+  assert.equal(fs.readFileSync(path.join(frozen, file), "utf8"), bytes);
+});
 
 test("independent checker rejects absent recovery handshake or more than one CLI continuation", () => {
   const native = {

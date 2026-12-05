@@ -1,4 +1,4 @@
-import { parse } from "acorn";
+import { Parser } from "acorn";
 import { analyze } from "eslint-scope";
 import { captureGoalWorkspace } from "./goal-workspace-evidence.js";
 
@@ -29,18 +29,40 @@ const TEST_GLOBALS = new Set([
 const MAX_TEST_BYTES = 128 * 1024;
 const MAX_ISSUES = 8;
 
+class CandidateParser extends Parser {
+  vitestRequires = new Set();
+
+  finishNode(node, type) {
+    const parsed = super.finishNode(node, type);
+    if (
+      type === "CallExpression" &&
+      parsed.callee.type === "Identifier" &&
+      parsed.callee.name === "require" &&
+      parsed.arguments[0]?.type === "Literal" &&
+      parsed.arguments[0].value === "vitest"
+    ) {
+      this.vitestRequires.add(parsed.callee);
+    }
+    return parsed;
+  }
+}
+
 function inspectSource(source, file) {
   const sourceType = file.endsWith(".cjs") ? "script" : "module";
-  let ast;
-  try {
-    ast = parse(source, {
+  const parser = new CandidateParser(
+    {
       ecmaVersion: 2024,
       sourceType,
       locations: true,
       ranges: true,
       allowHashBang: true,
       allowReturnOutsideFunction: sourceType === "script",
-    });
+    },
+    source,
+  );
+  let ast;
+  try {
+    ast = parser.parse();
   } catch (error) {
     if (error instanceof SyntaxError)
       return [{ code: "javascript-syntax", line: error.loc.line }];
@@ -52,19 +74,27 @@ function inspectSource(source, file) {
     ignoreEval: true,
     nodejsScope: sourceType === "script",
   });
-  const missing = new Map();
+  const issues = new Map();
   for (const { identifier } of globalScope.through) {
     const { name, loc } = identifier;
-    if (!TEST_GLOBALS.has(name) && /^[a-zA-Z_$][\w$]{0,63}$/u.test(name)) {
-      if (!missing.has(name)) missing.set(name, loc.start.line);
-      if (missing.size === MAX_ISSUES) break;
+    if (parser.vitestRequires.has(identifier)) {
+      const code = "vitest-commonjs-require";
+      if (!issues.has(code)) issues.set(code, { code, line: loc.start.line });
+    } else if (
+      !TEST_GLOBALS.has(name) &&
+      /^[a-zA-Z_$][\w$]{0,63}$/u.test(name)
+    ) {
+      if (!issues.has(name)) {
+        issues.set(name, {
+          code: "unbound-identifier",
+          name,
+          line: loc.start.line,
+        });
+      }
     }
+    if (issues.size === MAX_ISSUES) break;
   }
-  return [...missing].map(([name, line]) => ({
-    code: "unbound-identifier",
-    name,
-    line,
-  }));
+  return [...issues.values()];
 }
 
 /** Inspect only exact changed JS tests after a fenced, bounded workspace read. */

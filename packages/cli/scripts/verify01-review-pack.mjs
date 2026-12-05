@@ -19,6 +19,7 @@ import {
   readNativeReviewBundle,
 } from "./verify01-native-review-admission.mjs";
 import { loadNativeProjectRevision } from "./verify01-project-revision.mjs";
+import { reviewTestSupport } from "./verify01-review-runtime.mjs";
 
 const defaultPlan = fileURLToPath(
   new URL(
@@ -89,24 +90,13 @@ export function generateReviewPack({
     validateVerify01Bundle(bundle);
   }
   const repository = fileURLToPath(new URL("../../../", import.meta.url));
-  const testSupport = [
-    [
-      "globalSetup",
-      "packages/cli/test/global-setup/windows-sandbox-adapter-temp-root.js",
-    ],
-    ["setup", "packages/cli/test/setup/windows-sandbox-adapter-cleanup.js"],
-    ["setup", "packages/cli/test/setup/agent-evolution-test-boundary.js"],
-  ].map(([kind, file]) => ({
-    kind,
-    path: file,
-    digest: evalDigest(
-      execFileSync(
-        "git",
-        ["-C", repository, "show", `${bundle.catalog.projectCommit}:${file}`],
-        { windowsHide: true, maxBuffer: 1024 * 1024 },
-      ),
+  const testSupport = reviewTestSupport((file) =>
+    execFileSync(
+      "git",
+      ["-C", repository, "show", `${bundle.catalog.projectCommit}:${file}`],
+      { windowsHide: true, maxBuffer: 1024 * 1024 },
     ),
-  }));
+  );
   const specs = new Map(
     VERIFY01_REVIEW_SPECS.map((spec) => [spec.taskId, spec]),
   );

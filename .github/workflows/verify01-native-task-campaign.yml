@@ -405,6 +405,15 @@ jobs:
         run: >-
           node packages/cli/scripts/verify01-prerelease-package-set.mjs
           "$NATIVE_PACKAGE_SET_FILE" "${{ runner.temp }}/verify01-prerelease-packages"
+      - name: Prepare isolated candidate checker when requested
+        if: runner.os == 'Linux' && (inputs.package_set == 'latest' || inputs.package_set == 'prerelease')
+        shell: bash
+        run: |
+          policy=$(node -e 'console.log(JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8")).nativeDeliveryRecovery ?? "")' "$NATIVE_PACKAGE_SET_FILE")
+          if [[ "$policy" == "native-delivery-recovery-v4" ]]; then
+            docker pull node:22.12.0-bookworm
+            echo "CC_VERIFY01_PREFLIGHT_IMAGE_ID=$(docker image inspect node:22.12.0-bookworm --format '{{.Id}}')" >> "$GITHUB_ENV"
+          fi
       - name: Run original project tasks through installed native entry
         timeout-minutes: 115
         shell: bash

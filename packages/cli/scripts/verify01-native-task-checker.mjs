@@ -42,10 +42,12 @@ import {
 } from "../src/lib/eval/stream-terminal.js";
 import {
   NATIVE_DELIVERY_FIRST_PASS_POLICY,
-  NATIVE_DELIVERY_STATIC_PREFLIGHT_POLICY,
+  NATIVE_DELIVERY_EXECUTION_PREFLIGHT_POLICY,
   canContinueNativeDelivery,
   isNativeDeliveryRecoveryPolicy,
+  usesCandidateStaticPreflight,
 } from "../src/lib/native-delivery-recovery.js";
+import { CANDIDATE_PREFLIGHT_CONTINUATION } from "../src/lib/native-candidate-execution-preflight.js";
 import { deriveLegacyWindowsTarTree } from "./verify01-legacy-windows-tar.mjs";
 
 const repository = fileURLToPath(new URL("../../../", import.meta.url));
@@ -65,7 +67,7 @@ export function assessNativeGeneration(
     requireRecovery = Boolean(native.recoveryPolicy) &&
       (entry !== "vscode" ||
         native.recoveryPolicy === NATIVE_DELIVERY_FIRST_PASS_POLICY ||
-        native.recoveryPolicy === NATIVE_DELIVERY_STATIC_PREFLIGHT_POLICY),
+        usesCandidateStaticPreflight(native.recoveryPolicy)),
   } = {},
 ) {
   const terminal = verifyAgentTerminal(stream, {
@@ -79,16 +81,20 @@ export function assessNativeGeneration(
   const continuations = recoveryEvents.filter(
     (event) =>
       event.kind === "unchanged-delivery-continuation" ||
-      event.kind === staticContinuation,
+      event.kind === staticContinuation ||
+      event.kind === CANDIDATE_PREFLIGHT_CONTINUATION,
   );
   const hasStaticContinuation = continuations.some(
     (event) => event.kind === staticContinuation,
   );
+  const hasExecutionContinuation = continuations.some(
+    (event) => event.kind === CANDIDATE_PREFLIGHT_CONTINUATION,
+  );
   const recoveryVerified =
-    (!requireRecovery && !hasStaticContinuation) ||
+    (!requireRecovery && !hasStaticContinuation && !hasExecutionContinuation) ||
     (isNativeDeliveryRecoveryPolicy(native.recoveryPolicy) &&
       (!hasStaticContinuation ||
-        native.recoveryPolicy === NATIVE_DELIVERY_STATIC_PREFLIGHT_POLICY) &&
+        usesCandidateStaticPreflight(native.recoveryPolicy)) &&
       recoveryEvents.filter(
         (event) =>
           event.kind === "policy-configured" &&
@@ -98,7 +104,17 @@ export function assessNativeGeneration(
       continuations.every(
         (event) =>
           canContinueNativeDelivery(native.recoveryPolicy, entry) &&
-          event.attempt === 1,
+          event.attempt === 1 &&
+          (event.kind !== CANDIDATE_PREFLIGHT_CONTINUATION ||
+            (native.recoveryPolicy ===
+              NATIVE_DELIVERY_EXECUTION_PREFLIGHT_POLICY &&
+              native.candidatePreflight?.status === "candidate-failed" &&
+              event.issues?.length === 1 &&
+              event.issues[0]?.code === native.candidatePreflight.code &&
+              event.issues[0]?.path === native.candidatePreflight.path &&
+              event.issues[0]?.line === native.candidatePreflight.line &&
+              event.issues[0]?.difference ===
+                native.candidatePreflight.difference)),
       ));
   const passed =
     native.host?.passed === true &&

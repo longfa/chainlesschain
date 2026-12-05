@@ -1,3 +1,4 @@
+import path from "node:path";
 import {
   snapshotDelivery,
   verifyDelivery,
@@ -7,6 +8,8 @@ export const NATIVE_DELIVERY_RECOVERY_POLICY = "native-delivery-recovery-v1";
 export const NATIVE_DELIVERY_FIRST_PASS_POLICY = "native-delivery-recovery-v2";
 export const NATIVE_DELIVERY_STATIC_PREFLIGHT_POLICY =
   "native-delivery-recovery-v3";
+export const NATIVE_DELIVERY_EXECUTION_PREFLIGHT_POLICY =
+  "native-delivery-recovery-v4";
 export const NATIVE_DELIVERY_RECOVERY_ENTRIES = Object.freeze([
   "cli",
   "jetbrains",
@@ -17,15 +20,23 @@ export function isNativeDeliveryRecoveryPolicy(policy) {
   return (
     policy === NATIVE_DELIVERY_RECOVERY_POLICY ||
     policy === NATIVE_DELIVERY_FIRST_PASS_POLICY ||
-    policy === NATIVE_DELIVERY_STATIC_PREFLIGHT_POLICY
+    policy === NATIVE_DELIVERY_STATIC_PREFLIGHT_POLICY ||
+    policy === NATIVE_DELIVERY_EXECUTION_PREFLIGHT_POLICY
   );
 }
 
 export function canContinueNativeDelivery(policy, entry) {
   return policy === NATIVE_DELIVERY_FIRST_PASS_POLICY ||
-    policy === NATIVE_DELIVERY_STATIC_PREFLIGHT_POLICY
+    usesCandidateStaticPreflight(policy)
     ? NATIVE_DELIVERY_RECOVERY_ENTRIES.includes(entry)
     : policy === NATIVE_DELIVERY_RECOVERY_POLICY && entry === "cli";
+}
+
+export function usesCandidateStaticPreflight(policy) {
+  return (
+    policy === NATIVE_DELIVERY_STATIC_PREFLIGHT_POLICY ||
+    policy === NATIVE_DELIVERY_EXECUTION_PREFLIGHT_POLICY
+  );
 }
 
 /** Record sizes at the provider boundary, without retaining text or arguments. */
@@ -97,60 +108,114 @@ export async function createNativeDeliveryRecovery(options, env = process.env) {
   )
     return null;
   const cwd = options.cwd || process.cwd();
+  const preflightDirectory = env.CC_VERIFY01_CANDIDATE_PREFLIGHT_DIR;
+  const executionPreflight =
+    policy === NATIVE_DELIVERY_EXECUTION_PREFLIGHT_POLICY &&
+    Boolean(preflightDirectory && path.isAbsolute(preflightDirectory));
   const before = await snapshotDelivery(
     cwd,
     options.fileMutationScope.allowedPaths,
     options.signal,
   );
   let continued = false;
-  return {
-    policy,
+  let executionRequested = false;
+  const deliveryCheckpoint = createDeliveryCheckpoint(
+    cwd,
     before,
-    checkpoint: createDeliveryCheckpoint(cwd, before, options.signal),
-    async continuation(remaining) {
-      if (
-        !canContinueNativeDelivery(policy, entry) ||
-        continued ||
-        remaining < 1
-      )
-        return null;
-      const receipt = await verifyDelivery(cwd, before, {
-        signal: options.signal,
-      });
-      const firstPass = policy !== NATIVE_DELIVERY_RECOVERY_POLICY;
-      const pending = receipt.files.filter(
-        ({ status }) => status === "unchanged",
+    options.signal,
+  );
+  async function continuation(remaining, completeOnly = false) {
+    if (!canContinueNativeDelivery(policy, entry) || continued || remaining < 1)
+      return null;
+    const receipt = await verifyDelivery(cwd, before, {
+      signal: options.signal,
+    });
+    if (completeOnly && receipt.status !== "verified") return null;
+    const firstPass = policy !== NATIVE_DELIVERY_RECOVERY_POLICY;
+    const pending = receipt.files.filter(
+      ({ status }) => status === "unchanged",
+    );
+    if (!pending.length) {
+      if (!usesCandidateStaticPreflight(policy)) return null;
+      const { inspectNativeCandidate } =
+        await import("./native-candidate-static-preflight.js");
+      const issues = await inspectNativeCandidate(
+        cwd,
+        receipt.files,
+        options.signal,
       );
-      if (!pending.length) {
-        if (policy !== NATIVE_DELIVERY_STATIC_PREFLIGHT_POLICY) return null;
-        const { inspectNativeCandidate } =
-          await import("./native-candidate-static-preflight.js");
-        const issues = await inspectNativeCandidate(
-          cwd,
+      if (options.signal?.aborted) return null;
+      if (!issues.length) {
+        if (
+          !executionPreflight ||
+          executionRequested ||
+          receipt.status !== "verified"
+        )
+          return null;
+        const {
+          CANDIDATE_PREFLIGHT_CONTINUATION,
+          candidatePreflightPrompt,
+          requestCandidatePreflight,
+        } = await import("./native-candidate-execution-preflight.js");
+        executionRequested = true;
+        const issue = await requestCandidatePreflight(
+          preflightDirectory,
           receipt.files,
           options.signal,
         );
-        if (!issues.length || options.signal?.aborted) return null;
+        if (!issue || options.signal?.aborted) return null;
+        const current = await verifyDelivery(cwd, before, {
+          signal: options.signal,
+        });
+        if (
+          current.status !== "verified" ||
+          current.files.some(
+            (file, index) => file.digest !== receipt.files[index].digest,
+          )
+        )
+          return null;
         continued = true;
         return {
-          kind: "candidate-static-preflight-continuation",
+          kind: CANDIDATE_PREFLIGHT_CONTINUATION,
           attempt: 1,
           remainingModelTurns: remaining,
           files: receipt.files,
-          issues,
-          prompt: `Static readback found potential syntax or missing declaration/import issues in the expected test files: ${JSON.stringify(issues)}. Check the indicated lines and correct confirmed issues using the existing tools and write scope, then finish this same task. Tests have not run.`,
+          issues: [issue],
+          prompt: candidatePreflightPrompt(issue),
         };
       }
       continued = true;
       return {
-        kind: "unchanged-delivery-continuation",
+        kind: "candidate-static-preflight-continuation",
         attempt: 1,
         remainingModelTurns: remaining,
         files: receipt.files,
-        prompt: firstPass
-          ? `Delivery check found these expected files unchanged: ${JSON.stringify(pending.map(({ path }) => path))}. Continue this same task once within the remaining budget. Write the expected files using the existing tools and scope, then finish. Report incomplete work and checks you did not run.`
-          : "The expected deliverable still has unchanged placeholder content. Continue this same task once within the remaining budget. Inspect the read-only implementation as needed, write the expected files, then give your final response. Do not claim tests ran or weaken the task requirements.",
+        issues,
+        prompt: `Static readback found potential syntax, declaration, or test loading issues in the expected test files: ${JSON.stringify(issues)}. For vitest-commonjs-require, use an ESM import or dynamic import of Vitest. Check the indicated lines and correct confirmed issues using the existing tools and write scope, then finish this same task. Tests have not run.`,
       };
+    }
+    continued = true;
+    return {
+      kind: "unchanged-delivery-continuation",
+      attempt: 1,
+      remainingModelTurns: remaining,
+      files: receipt.files,
+      prompt: firstPass
+        ? `Delivery check found these expected files unchanged: ${JSON.stringify(pending.map(({ path }) => path))}. Continue this same task once within the remaining budget. Write the expected files using the existing tools and scope, then finish. Report incomplete work and checks you did not run.`
+        : "The expected deliverable still has unchanged placeholder content. Continue this same task once within the remaining budget. Inspect the read-only implementation as needed, write the expected files, then give your final response. Do not claim tests ran or weaken the task requirements.",
+    };
+  }
+  return {
+    policy,
+    before,
+    async checkpoint(remaining, consecutiveReadOnlyRounds) {
+      // Check a completed draft while a write and final reply still fit.
+      if (executionPreflight && !executionRequested && remaining === 2) {
+        const repair = await continuation(remaining, true);
+        if (repair) return repair;
+      }
+      return deliveryCheckpoint(remaining, consecutiveReadOnlyRounds);
     },
+    continuation,
   };
 }

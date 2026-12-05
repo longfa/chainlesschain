@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { createHash } from "node:crypto";
 import {
   agentLoop,
   runAgentHeadless,
@@ -11,6 +12,7 @@ import { runAgentHeadlessStream } from "../../src/runtime/headless-stream.js";
 import { verifyAgentTerminal } from "../../src/lib/eval/stream-terminal.js";
 import { isFormalQualityHermeticRuntime } from "../../src/lib/formal-quality-eval-runtime.js";
 import {
+  NATIVE_DELIVERY_EXECUTION_PREFLIGHT_POLICY,
   NATIVE_DELIVERY_FIRST_PASS_POLICY,
   NATIVE_DELIVERY_RECOVERY_POLICY,
   NATIVE_DELIVERY_STATIC_PREFLIGHT_POLICY,
@@ -440,6 +442,60 @@ it("retains exact write scope during continuation", async () => {
   ).toHaveLength(1);
 });
 
+it("requests one repair for a CommonJS Vitest import and accepts an ESM import", async () => {
+  const file = "candidate.test.js";
+  vi.stubEnv(
+    "CC_VERIFY01_RECOVERY_POLICY",
+    NATIVE_DELIVERY_STATIC_PREFLIGHT_POLICY,
+  );
+  vi.stubEnv("CC_VERIFY01_RECOVERY_ENTRY", "vscode");
+  vi.stubEnv("CC_FORMAL_QUALITY_EVAL_ALLOWED_FILES", JSON.stringify([file]));
+  fs.writeFileSync(path.join(workspace, file), "// placeholder\n");
+  const body = `const ownRequire = (require) => require("vitest");
+const fs = require("node:fs");
+it("loads", () => expect(fs.readFileSync).toBeDefined());
+`;
+  const repaired = 'import { expect, it } from "vitest";\n' + body;
+  replies = [
+    write(file, 'const { expect, it } = require("vitest");\n' + body),
+    { role: "assistant", content: "Candidate ready." },
+    write(file, repaired),
+    { role: "assistant", content: "Fixed the test runner import." },
+  ];
+  const { events } = await drive(4);
+  expect(requests).toHaveLength(4);
+  expect(
+    events.filter(
+      ({ kind }) => kind === "candidate-static-preflight-continuation",
+    ),
+  ).toEqual([
+    expect.objectContaining({
+      attempt: 1,
+      remainingModelTurns: 2,
+      issues: [{ path: file, code: "vitest-commonjs-require", line: 1 }],
+    }),
+  ]);
+  expect(
+    requests[2].messages.some(({ content }) =>
+      content?.includes("use an ESM import or dynamic import of Vitest"),
+    ),
+  ).toBe(true);
+  expect(fs.readFileSync(path.join(workspace, file), "utf8")).toBe(repaired);
+
+  requests.length = 0;
+  replies = [
+    write(file, repaired + "// Independently delivered ESM candidate.\n"),
+    { role: "assistant", content: "Candidate ready." },
+  ];
+  const esmDelivery = await drive(4);
+  expect(requests).toHaveLength(2);
+  expect(
+    esmDelivery.events.some(
+      ({ kind }) => kind === "candidate-static-preflight-continuation",
+    ),
+  ).toBe(false);
+});
+
 it("does not continue a changed delivery or opt in a historical execution", async () => {
   replies = [write()];
   const first = await drive();
@@ -456,6 +512,81 @@ it("does not continue a changed delivery or opt in a historical execution", asyn
     old.events.some((event) => event.type === "native-delivery-recovery"),
   ).toBe(false);
 });
+
+it.each(["cli", "vscode", "jetbrains"])(
+  "%s receives an isolated execution diagnostic with two turns left",
+  async (entry) => {
+    const file = "candidate.test.js";
+    const mailbox = fs.mkdtempSync(path.join(workspace, "operator-"));
+    vi.stubEnv(
+      "CC_VERIFY01_RECOVERY_POLICY",
+      NATIVE_DELIVERY_EXECUTION_PREFLIGHT_POLICY,
+    );
+    vi.stubEnv("CC_VERIFY01_RECOVERY_ENTRY", entry);
+    vi.stubEnv("CC_VERIFY01_CANDIDATE_PREFLIGHT_DIR", mailbox);
+    vi.stubEnv("CC_FORMAL_QUALITY_EVAL_ALLOWED_FILES", JSON.stringify([file]));
+    fs.writeFileSync(path.join(workspace, file), "// placeholder\n");
+    const candidate = 'it("checks the value", () => expect(3).toBe(2));\n';
+    const repaired = candidate.replace("toBe(2)", "toBe(3)");
+    let request;
+    const response = {
+      status: "candidate-failed",
+      path: file,
+      code: "CANDIDATE_ASSERTION_FAILED",
+      line: 1,
+      difference: "expected 3 to be 2",
+      stdout: "untrusted output must not reach the conversation",
+    };
+    const timer = setInterval(() => {
+      const requestFile = path.join(mailbox, "request.json");
+      if (request || !fs.existsSync(requestFile)) return;
+      request = JSON.parse(fs.readFileSync(requestFile, "utf8"));
+      fs.writeFileSync(
+        path.join(mailbox, "response.json"),
+        JSON.stringify({ ...response, id: request.id }),
+      );
+    }, 10);
+    replies = [
+      write(file, candidate),
+      write(file, repaired),
+      { role: "assistant", content: "Repaired." },
+    ];
+    try {
+      const { events } = await drive(3);
+      expect(request.files).toEqual([
+        {
+          path: file,
+          digest:
+            "sha256:" + createHash("sha256").update(candidate).digest("hex"),
+        },
+      ]);
+      expect(requests).toHaveLength(3);
+      expect(
+        events.filter(({ kind }) => kind?.endsWith("-continuation")),
+      ).toEqual([
+        expect.objectContaining({
+          kind: "candidate-execution-preflight-continuation",
+          remainingModelTurns: 2,
+          attempt: 1,
+          issues: [
+            {
+              code: response.code,
+              path: file,
+              line: 1,
+              difference: response.difference,
+            },
+          ],
+        }),
+      ]);
+      expect(JSON.stringify(requests[1])).not.toContain(response.stdout);
+      expect(fs.readFileSync(path.join(workspace, file), "utf8")).toBe(
+        repaired,
+      );
+    } finally {
+      clearInterval(timer);
+    }
+  },
+);
 
 it.each(["cli", "jetbrains", "vscode"])(
   "requests one %s checkpoint before the last two turns",

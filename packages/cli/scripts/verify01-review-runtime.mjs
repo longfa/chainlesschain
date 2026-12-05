@@ -13,6 +13,20 @@ const MAX_OUTPUT = 8 * 1024 * 1024;
 const MAX_STAGE_MS = 10 * 60 * 1000;
 const CLEANUP_RESERVE_MS = 40000;
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
+export function reviewTestSupport(read) {
+  return [
+    [
+      "globalSetup",
+      "packages/cli/test/global-setup/windows-sandbox-adapter-temp-root.js",
+    ],
+    ["setup", "packages/cli/test/setup/windows-sandbox-adapter-cleanup.js"],
+    ["setup", "packages/cli/test/setup/agent-evolution-test-boundary.js"],
+  ].map(([kind, file]) => ({
+    kind,
+    path: file,
+    digest: `sha256:${hash(read(file))}`,
+  }));
+}
 function requireCondition(condition, detail) {
   if (!condition) throw new Error(detail);
 }
@@ -624,7 +638,7 @@ export function runReviewStage(
 ) {
   const workspace = fs.realpathSync(workspaceInput);
   requireCondition(
-    stage === "setup" || stage === "check",
+    stage === "setup" || stage === "check" || stage === "candidate-preflight",
     "unknown review stage",
   );
   requireCondition(
@@ -726,6 +740,11 @@ export function runReviewStage(
           kind: "baseline",
           ...runner.tests(spec.baselineTests, false, true),
         });
+    } else if (stage === "candidate-preflight") {
+      receipt.tests.push({
+        kind: "candidate",
+        ...runner.tests(spec.expectedFiles),
+      });
     } else if (spec.doc) {
       receipt.document = verifyDocument(workspace, spec, runner);
       receipt.tests.push({
@@ -778,7 +797,9 @@ export function runReviewStage(
     }
     receipt.pass = true;
     receipt.detail =
-      "Independent operator checks passed; this is not a provider or task-outcome sample.";
+      stage === "candidate-preflight"
+        ? "Candidate tests passed on the unchanged source."
+        : "Independent operator checks passed; this is not a provider or task-outcome sample.";
   } catch (error) {
     receipt.pass = false;
     receipt.detail = error.message;

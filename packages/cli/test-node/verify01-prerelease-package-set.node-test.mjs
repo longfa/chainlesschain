@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
+import yaml from "js-yaml";
 import {
   prereleasePackageBinding,
   verifyPrereleaseArtifactMetadata,
@@ -358,19 +359,15 @@ test("the actual candidate download command expands the manifest on Windows and 
     ),
     "utf8",
   );
-  const step = workflow
-    .split(
-      "- name: Download and verify explicitly selected prerelease CLI and IDE packages",
-    )[1]
-    .split(
-      "- name: Run original project tasks through installed native entry",
-    )[0];
-  const run = step
-    .split("run: >-")[1]
-    .trim()
-    .split(/\r?\n/u)
-    .map((line) => line.trim())
-    .join(" ")
+  const { jobs } = yaml.load(workflow, { schema: yaml.JSON_SCHEMA });
+  const step = jobs.generate.steps.find(
+    ({ name }) =>
+      name ===
+      "Download and verify explicitly selected prerelease CLI and IDE packages",
+  );
+  assert.ok(step, "the prerelease download step is present");
+  assert.equal(step.shell, "bash");
+  const run = step.run
     .replace(
       "node packages/cli/scripts/verify01-prerelease-package-set.mjs",
       "node argv-probe.cjs",
@@ -408,8 +405,7 @@ test("the actual candidate download command expands the manifest on Windows and 
       timeout: 15000,
     });
   };
-  const configured = step.match(/^[ \t]+shell: ([^\r\n]+)/mu)?.[1].trim();
-  const actual = execute(configured);
+  const actual = execute(step.shell);
   assert.equal(actual.status, 0, actual.stderr);
   const args = JSON.parse(actual.stdout);
   assert.equal(args[0], manifest);
