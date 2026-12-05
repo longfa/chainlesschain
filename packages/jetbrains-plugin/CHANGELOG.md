@@ -1,5 +1,9 @@
 # Changelog — ChainlessChain IDE Bridge (JetBrains)
 
+## [0.4.224] - Candidate
+
+- Recommend CLI 0.166.176 for opted-in verification with saved-test diagnostics and one bounded correction.
+
 ## [0.4.223] - Candidate
 
 - Show provider stream interruption and unconfirmed usage separately from the partial assistant reply.

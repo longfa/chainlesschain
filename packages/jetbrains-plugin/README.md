@@ -334,7 +334,7 @@ See the [verified publication evidence](https://github.com/longfa/chainlesschain
 
 ## Release compatibility
 
-Plugin **0.4.223** is the current release candidate. It recommends `chainlesschain@0.166.175` and keeps the assistant's partial reply visible when provider usage is unconfirmed. Use `/normal` to require regular approval prompts.
+Plugin **0.4.224** recommends `chainlesschain@0.166.176` for opted-in verification sessions with saved-test diagnostics and a bounded correction. Marketplace publication follows the matching CLI release. Use `/normal` to require regular approval prompts.
 
 ## Previous candidates and development notes
 

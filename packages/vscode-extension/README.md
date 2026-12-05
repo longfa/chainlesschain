@@ -4,9 +4,26 @@ ChainlessChain agent workspace for VS Code-compatible editors with streaming cha
 
 ## Next release candidate
 
-Source candidate **0.37.211** recommends CLI **0.166.175**. The extension has not been published. It distinguishes provider stream interruptions from request authorization failures and shows when token usage could not be confirmed.
+Source candidate **0.37.212** recommends CLI **0.166.176**. The extension has not been published. The paired CLI gives opted-in verification sessions saved-test diagnostics and a bounded correction.
 
 ## Current release
+
+<!-- release175-status -->
+
+Open VSX version **0.37.211** pairs with public CLI `0.166.175`.
+Tag `ide-vscode-v0.37.211` identifies this pairing.
+
+| Component                 | Current public status                                       |
+| ------------------------- | ----------------------------------------------------------- |
+| VS Code extension         | **0.37.211**; verified public Open VSX release              |
+| Recommended CLI           | **`chainlesschain@0.166.175`**; verified public npm package |
+| Base bridge compatibility | `cc >= 0.162.190`; newer features require the paired CLI    |
+
+The plugin distinguishes provider stream interruptions from authorization failures and pauses recurring sends when usage is unconfirmed.
+
+Install the paired CLI with `npm i -g chainlesschain@0.166.175 --registry https://registry.npmjs.org`. Using `@0.166.175` selects this pairing. Restart the host and run `cc doctor`. [Publication workflow](https://github.com/longfa/chainlesschain/actions/runs/47501415812) · [Download the verified VSIX](https://open-vsx.org/api/chainlesschain/chainlesschain-ide/0.37.211/file/chainlesschain.chainlesschain-ide-0.37.211.vsix)
+
+### Previous verified release (0.37.210)
 
 <!-- release174-status -->
 
