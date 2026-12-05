@@ -9,6 +9,7 @@ import {
 } from "../helpers/test-model-egress.js";
 import { runAgentHeadlessStream } from "../../src/runtime/headless-stream.js";
 import { verifyAgentTerminal } from "../../src/lib/eval/stream-terminal.js";
+import { isFormalQualityHermeticRuntime } from "../../src/lib/formal-quality-eval-runtime.js";
 import {
   NATIVE_DELIVERY_FIRST_PASS_POLICY,
   NATIVE_DELIVERY_RECOVERY_POLICY,
@@ -21,12 +22,19 @@ let workspace;
 let requests;
 let replies;
 beforeEach(() => {
-  workspace = fs.realpathSync(
-    fs.mkdtempSync(path.join(os.tmpdir(), "cc-native-recovery-")),
+  const temporaryWorkspace = fs.mkdtempSync(
+    path.join(os.tmpdir(), "cc-native-recovery-"),
   );
+  workspace = fs.realpathSync(temporaryWorkspace);
   fs.writeFileSync(path.join(workspace, "test.js"), "// placeholder\n");
   vi.stubEnv("CC_FORMAL_QUALITY_EVAL_HERMETIC", "1");
-  vi.stubEnv("CHAINLESSCHAIN_HOME", path.join(workspace, "isolated-home"));
+  // Keep the launcher's temp path spelling for admission. macOS realpath
+  // can map /var to /private/var, which is correct for the file tool cwd.
+  vi.stubEnv(
+    "CHAINLESSCHAIN_HOME",
+    path.join(temporaryWorkspace, "isolated-home"),
+  );
+  expect(isFormalQualityHermeticRuntime(process.env)).toBe(true);
   vi.stubEnv("CC_FORMAL_QUALITY_EVAL_ALLOWED_FILES", '["test.js"]');
   vi.stubEnv("CC_VERIFY01_RECOVERY_POLICY", NATIVE_DELIVERY_RECOVERY_POLICY);
   vi.stubEnv("CC_VERIFY01_RECOVERY_ENTRY", "cli");
