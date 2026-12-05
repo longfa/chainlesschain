@@ -25,6 +25,7 @@ import { runtimeRepairBinding } from "./verify01-volcengine-historical-retry.mjs
 import { lkFollowupGuidance } from "./verify01-lk-followup.mjs";
 import { parseAgentStream } from "../src/lib/eval/stream-terminal.js";
 import {
+  NATIVE_DELIVERY_RECOVERY_POLICY,
   NATIVE_DELIVERY_STATIC_PREFLIGHT_POLICY,
   canContinueNativeDelivery,
   isNativeDeliveryRecoveryPolicy,
@@ -1370,17 +1371,16 @@ export async function runNativeCampaign(options) {
             fs.existsSync(runtimePolicyFile),
             "selected CLI lacks native delivery recovery; use a verified updated CLI package",
           );
-          const canContinue = canContinueNativeDelivery(
-            row.recoveryPolicy,
-            entry,
-          );
-          if (entry === "vscode" || canContinue) {
+          const requiresRuntimeContinuation =
+            row.recoveryPolicy !== NATIVE_DELIVERY_RECOVERY_POLICY &&
+            canContinueNativeDelivery(row.recoveryPolicy, entry);
+          if (entry === "vscode" || requiresRuntimeContinuation) {
             const runtime = await import(pathToFileURL(runtimePolicyFile).href);
             assert.ok(
               runtime.NATIVE_DELIVERY_RECOVERY_ENTRIES?.includes(entry),
               "selected CLI lacks the requested entry's delivery checkpoint",
             );
-            if (canContinue) {
+            if (requiresRuntimeContinuation) {
               assert.ok(
                 runtime.canContinueNativeDelivery?.(row.recoveryPolicy, entry),
                 "selected CLI lacks the requested entry's first-pass delivery recovery",
