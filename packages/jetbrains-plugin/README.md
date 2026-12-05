@@ -1,6 +1,14 @@
 # ChainlessChain IDE Bridge (JetBrains)
 
+## Release pairing
+
+Plugin **0.4.224** recommends CLI **0.166.176**. Install it with `npm i -g chainlesschain@0.166.176 --registry https://registry.npmjs.org`, restart the IDE, and run Doctor. The paired CLI offers saved-test diagnostics and one bounded correction in opted-in verification sessions. [Marketplace versions](https://plugins.jetbrains.com/plugin/32208-chainlesschain-ide/versions)
+
 ## Current Marketplace release
+
+JetBrains **0.4.223** is approved, listed, and publicly downloadable. It recommends CLI **0.166.175**. [Public download](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1232700) · [Publication workflow](https://github.com/longfa/chainlesschain/actions/runs/47501415511)
+
+## Previous public release 0.4.222
 
 JetBrains **0.4.222** is approved, listed, and publicly downloadable. It recommends CLI **0.166.174** and shows file-verification status alongside the partial assistant reply. Restart the IDE and run Doctor after installing. [Public download](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1232330) · [Publication workflow](https://github.com/longfa/chainlesschain/actions/runs/47389255253)
 
@@ -334,7 +342,7 @@ See the [verified publication evidence](https://github.com/longfa/chainlesschain
 
 ## Release compatibility
 
-Plugin **0.4.224** recommends `chainlesschain@0.166.176` for opted-in verification sessions with saved-test diagnostics and a bounded correction. Marketplace publication follows the matching CLI release. Use `/normal` to require regular approval prompts.
+Use `/normal` to require regular approval prompts. The installed plugin displays its recommended CLI in Doctor.
 
 ## Previous candidates and development notes
 
