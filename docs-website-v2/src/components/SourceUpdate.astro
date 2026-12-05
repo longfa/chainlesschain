@@ -4,6 +4,8 @@ const { lang = "zh" } = Astro.props;
 const english = lang === "en";
 const lk = releaseStatus.lkChannel;
 const solCoverage = releaseStatus.solTaskCoverage;
+const paidRetest = releaseStatus.verify01PaidRetest;
+const nextCandidate = releaseStatus.nextCliIdeCandidate;
 const showJetBrainsCandidate =
   releaseStatus.jetBrainsCandidateVersion !== releaseStatus.jetBrainsMarketplaceVersion;
 const jetBrainsPending = [
@@ -103,14 +105,21 @@ const items = english
     </p>
     <p class="mt-3 text-sm text-muted">
       {english
-        ? "The public CLI 0.166.171 VERIFY01 campaign with LK GPT-6.2 Sol recorded receipts for all 45 samples. There were 24 strict passes on the first attempt and 26 after targeted reruns. Ten macOS cases used Windows or Linux for functional testing."
-        : "公开 CLI 0.166.171 的 LK GPT-6.2 Sol VERIFY01 全部 45 项均有回执，首次严格通过 24 项，定向重跑后共通过 26 项。10 项原定 macOS 用例使用 Windows 或 Linux 功能补测。"}
-      <a class="text-ember hover:underline" href="https://github.com/longfa/chainlesschain/blob/main/docs/research/cli/verify01-lk-public171-20261203/README.md">{english ? "Sample results ↗" : "逐项结果 ↗"}</a>
+        ? `Paid VERIFY01 retest on CLI ${paidRetest.cliVersion}: all ${paidRetest.total} tasks ran on their planned operating systems. ${paidRetest.strictAccepted}/${paidRetest.total} passed strict acceptance on the first attempt, up from ${paidRetest.previousFirstAttemptAccepted}/${paidRetest.total}. Independent first runs passed ${paidRetest.firstRunAccepted}/${paidRetest.firstRunTotal}. Among the ${paidRetest.matchedHostTotal} samples with the same OS, architecture and entry point, final passes rose from ${paidRetest.matchedHostPreviousAccepted} to ${paidRetest.matchedHostAccepted}.`
+        : `公开 CLI ${paidRetest.cliVersion} 的 36+9 付费复测覆盖原计划操作系统上的全部 ${paidRetest.total} 项。首次严格通过 ${paidRetest.strictAccepted}/${paidRetest.total}，上一轮为 ${paidRetest.previousFirstAttemptAccepted}/${paidRetest.total}。独立首次运行通过 ${paidRetest.firstRunAccepted}/${paidRetest.firstRunTotal}。系统、架构和入口一致的 ${paidRetest.matchedHostTotal} 项中，最终通过数从 ${paidRetest.matchedHostPreviousAccepted} 增至 ${paidRetest.matchedHostAccepted}。`}
+      <a class="text-ember hover:underline" href={paidRetest.reportUrl}>{english ? "Sample results ↗" : "逐项结果 ↗"}</a>
     </p>
     <p class="mt-3 text-sm text-muted">
       {english
-        ? `CLI ${releaseStatus.recommendedCliVersion} passed targeted candidate replays. The corrected Volcengine .140 round passed generation for 39/45 and strict review for 24/45. Its historical count is 36/45 with 9 remaining, including verify-06 with candidate-only qualification. Sol recorded 41/45 on the original frozen project, 45/45 across revisions and 2/4 in the repaired cohort. Release limits are NOT_PAID_READY, NOT_ADMITTED and HOLD. Microsoft Marketplace is deferred.`
-        : `CLI ${releaseStatus.recommendedCliVersion} 已通过新版候选的针对性复测。火山 .140 修正轮生成 39/45、严格验收 24/45。历史累计 36/45、剩 9 项，保留 verify-06 仅候选通过的限定。Sol 原冻结项目 41/45、跨版本 45/45、独立修正批次 2/4。发行限制为 NOT_PAID_READY、NOT_ADMITTED 和 HOLD，Microsoft Marketplace 暂缓。`}
+        ? `Next candidates: CLI ${nextCandidate.cliVersion}, VS Code ${nextCandidate.vsCodeVersion}, and JetBrains ${nextCandidate.jetBrainsVersion}. They improve source and fixture checks, Windows test-host shutdown, and provider stream failure feedback. VS Code pauses recurring sends when usage is unconfirmed.`
+        : `下一版候选为 CLI ${nextCandidate.cliVersion}、VS Code ${nextCandidate.vsCodeVersion} 和 JetBrains ${nextCandidate.jetBrainsVersion}。改动涵盖候选测试的源代码与夹具核对、Windows 评测宿主退出和上游流中断反馈。用量未确认时，VS Code 会暂停循环发送。`}
+      <a class="text-ember hover:underline" href={nextCandidate.analysisUrl}>{english ? "Failure analysis ↗" : "失败复盘 ↗"}</a>
+      <a class="text-ember hover:underline" href={nextCandidate.buildUrl}>{english ? "Candidate build ↗" : "候选构建 ↗"}</a>
+    </p>
+    <p class="mt-3 text-sm text-muted">
+      {english
+        ? "The corrected Volcengine .140 round passed generation for 39/45 and strict review for 24/45. Its historical count is 36/45 with 9 remaining, including verify-06 with candidate-only qualification. Sol recorded 41/45 on the original frozen project, 45/45 across revisions and 2/4 in the repaired cohort. Release limits are NOT_PAID_READY, NOT_ADMITTED and HOLD. Microsoft Marketplace is deferred."
+        : "火山 .140 修正轮生成 39/45、严格验收 24/45。历史累计 36/45、剩 9 项，保留 verify-06 仅候选通过的限定。Sol 原冻结项目 41/45、跨版本 45/45、独立修正批次 2/4。发行限制为 NOT_PAID_READY、NOT_ADMITTED 和 HOLD，Microsoft Marketplace 暂缓。"}
     </p>
     <div class="mt-6 flex flex-wrap gap-4">
       <a class="btn-ghost" href={`https://open-vsx.org/api/chainlesschain/chainlesschain-ide/${releaseStatus.openVsxVersion}/file/chainlesschain.chainlesschain-ide-${releaseStatus.openVsxVersion}.vsix`}>{english ? "Download VSIX" : "下载 VSIX"} {releaseStatus.openVsxVersion} ↗</a>

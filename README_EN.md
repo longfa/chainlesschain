@@ -4,7 +4,11 @@
 
 CLI **0.166.174**, Open VSX **0.37.210**, and JetBrains **0.4.222** are publicly available. Both extensions recommend this CLI. Install with `npm i -g chainlesschain@0.166.174 --registry https://registry.npmjs.org`, restart the chat host, and run `cc --version` and `cc doctor`. [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.174) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.210) · [JetBrains download](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1232330) · [Upgrade notes](docs-site/docs/chainlesschain/cli-ide-update-2026-12-05-174.md)
 
-The CLI reads the selected model credential during startup. VS Code recovers approval-mode changes and distinguishes queued, accepted, and unconfirmed input. Release limits are `NOT_PAID_READY`, `NOT_ADMITTED`, and automatic promotion `HOLD`. [Runtime design](docs/design/release-runtime-update-2026-12-05-174.md) · [VERIFY01 sample results](docs/research/cli/verify01-lk-public171-20261203/README.md) · [Publication evidence](docs/research/cli/evidence/release174-public/publication.json)
+The CLI reads the selected model credential during startup. VS Code recovers approval-mode changes and distinguishes queued, accepted, and unconfirmed input. Release limits are `NOT_PAID_READY`, `NOT_ADMITTED`, and automatic promotion `HOLD`. [Runtime design](docs/design/release-runtime-update-2026-12-05-174.md) · [Publication evidence](docs/research/cli/evidence/release174-public/publication.json)
+
+All 45 samples in the paid VERIFY01 retest ran on their planned operating systems. Strict first-attempt passes rose from **24/45** to **35/45**, with **5/9** independent first runs passing. [Sample comparison](https://github.com/longfa/chainlesschain/blob/0e1c7df0ae023d5b739754643a26a89ad4343679/docs/research/cli/verify01-lk-public174-20261205/README.md)
+
+The next candidates are CLI **0.166.175**, VS Code **0.37.211**, and JetBrains **0.4.223**. They improve candidate fixture checks, Windows verification-host cleanup, and feedback when the provider stops streaming. [Failure analysis](https://github.com/longfa/chainlesschain/blob/c0883f9ee59a9176b72e297e6b5316810f7d7bb1/docs/research/cli/verify01-lk-public174-20261205/next-release.md) · [Candidate build](https://github.com/longfa/chainlesschain/actions/runs/47460933488)
 
 ## CLI 0.166.170 public pairing
 
