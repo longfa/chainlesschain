@@ -256,7 +256,9 @@ export function parseReviewTests(result, options = {}) {
   let report;
   try {
     report = JSON.parse((result.stdout || "").trim());
-  } catch {}
+  } catch {
+    // The strict parser below reports an invalid runner result.
+  }
   try {
     requireCondition(
       ![124, 137, 143].includes(result.status),

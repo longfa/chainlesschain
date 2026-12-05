@@ -9,6 +9,7 @@ import {
 } from "../scripts/verify01-native-execution-budgets.mjs";
 import {
   LK_CANDIDATE_PREFLIGHT_POLICY,
+  LK_FIXTURE_READBACK_POLICY,
   LK_FOLLOWUP_BUDGETS,
   lkFollowupGuidance,
 } from "../scripts/verify01-lk-followup.mjs";
@@ -114,6 +115,15 @@ test("next LK guidance adds a source readback without changing historical prompt
     firstRun,
     /failedMutation|find:|replace:|\bunlinkSync\b/u,
   );
+  assert.doesNotMatch(ordinary, /immutable identity fields/);
+
+  next.lkFollowup.promptPolicy = LK_FIXTURE_READBACK_POLICY;
+  assert.deepEqual(nativeExecutionBudgets(next, "lk"), LK_FOLLOWUP_BUDGETS);
+  const fixture = lkFollowupGuidance(next, "lk", "verify-10", "task");
+  assert.ok(fixture.startsWith(ordinary));
+  assert.match(fixture, /authoritative API/);
+  assert.match(fixture, /immutable identity fields/);
+  assert.doesNotMatch(fixture, /failedMutation|find:|replace:|\bstartedAt\b/u);
 });
 
 test("expanded LK round isolates every sample within the per-job deadline", () => {

@@ -10,6 +10,8 @@ export const LK_FOLLOWUP_ID = "lk-sol62-36plus9-recovery-20261130";
 const ORIGINAL_PROMPT_POLICY = "source-verified-behavioral-controls-v1";
 export const LK_CANDIDATE_PREFLIGHT_POLICY =
   "source-verified-behavioral-controls-v2";
+export const LK_FIXTURE_READBACK_POLICY =
+  "source-verified-behavioral-controls-v3";
 export const LK_FOLLOWUP_BUDGETS = Object.freeze({
   modelTurns: 40,
   physicalRequests: 48,
@@ -29,9 +31,11 @@ export function lkFollowupBudgets(manifest, provider) {
     "f23fe0c07e06866d93b1f9f89c92987c0f27040f",
   );
   assert.ok(
-    [ORIGINAL_PROMPT_POLICY, LK_CANDIDATE_PREFLIGHT_POLICY].includes(
-      profile.promptPolicy,
-    ),
+    [
+      ORIGINAL_PROMPT_POLICY,
+      LK_CANDIDATE_PREFLIGHT_POLICY,
+      LK_FIXTURE_READBACK_POLICY,
+    ].includes(profile.promptPolicy),
     "unknown LK follow-up prompt policy",
   );
   assert.deepEqual(profile.budgets, LK_FOLLOWUP_BUDGETS);
@@ -85,6 +89,10 @@ ${controls[taskId] || "Cover every stated behavior using source-verified positiv
     sampleKind === "first-run"
       ? "\nFor this independent first run, establish one working positive fixture from the source before composing the edge cases. Trace its real call path and fixture dependencies before reusing it for each rejection check."
       : "";
+  const fixtureReadback =
+    manifest.lkFollowup.promptPolicy === LK_FIXTURE_READBACK_POLICY
+      ? "\n- After a setup operation intended to change persisted state, read it back through its authoritative API and check that the intended value actually changed before testing a cache or projection. Keep immutable identity fields fixed and use a supported state transition. For provenance tests, validate both fixtures' content and structure before introducing the one identity mismatch."
+      : "";
   return `${original}
 
 Candidate readback before delivery:
@@ -92,7 +100,7 @@ Candidate readback before delivery:
 - Prove a fixture is absent from the explicit catalog or registry before using it as an unknown value. Keep one real known entry as the comparison.
 - Follow the actual call chain from the public entry. Mock the external dependency or terminal side effect and keep the behavior being asserted on that chain real.
 - Assert the actual structured error field when the API exposes one. Assert a file or record exists before reading it so a missing value fails at the intended assertion.
-- Give each negative control one deliberate change from a working fixture and assert the observable rejection or resulting state. An unrelated exception does not establish the behavior.${firstRun}`;
+- Give each negative control one deliberate change from a working fixture and assert the observable rejection or resulting state. An unrelated exception does not establish the behavior.${fixtureReadback}${firstRun}`;
 }
 
 export function createLkProjectRevision(projectCommit, plan, catalog) {
