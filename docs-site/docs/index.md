@@ -104,6 +104,10 @@ features:
 
 CLI **0.166.174**、Open VSX **0.37.210** 和 JetBrains **0.4.222** 已公开。两个插件都推荐此 CLI。运行 `npm i -g chainlesschain@0.166.174 --registry https://registry.npmjs.org` 安装，再用 `cc --version` 和 `cc doctor` 核对。 [升级指南与商店状态](/chainlesschain/cli-ide-update-2026-12-05-174)
 
+公开 CLI 0.166.174 的 VERIFY01 严格通过 **35/45**，其中常规任务 **30/36**，独立首次运行 **5/9**。与 0.166.171 相比，实际系统、架构和入口均一致的 35 项中，通过数由 **20/35** 增至 **29/35**。未通过的 10 项中，8 项涉及候选测试，1 项发生在 Windows 宿主清理阶段，1 项因供应商响应流中断。 [逐项结果与宿主对照](https://github.com/longfa/chainlesschain/blob/0e1c7df0ae023d5b739754643a26a89ad4343679/docs/research/cli/verify01-lk-public174-20261205/README.md) 付费就绪状态为 NOT_PAID_READY，原生准入为 NOT_ADMITTED，自动晋升为 HOLD。
+
+CLI **0.166.175**、VS Code **0.37.211** 和 JetBrains **0.4.223** 是提交 `c0883f9ee59a9176b72e297e6b5316810f7d7bb1` 的源码候选。候选改动涵盖交付前测试检查、宿主清理和用量未确认时的错误提示。 [候选变更与验证范围](https://github.com/longfa/chainlesschain/blob/c0883f9ee59a9176b72e297e6b5316810f7d7bb1/docs/research/cli/verify01-lk-public174-20261205/next-release.md) · [候选打包工作流](https://github.com/longfa/chainlesschain/actions/runs/47460933488)
+
 ## 历史发行与源码核对（2026-11-21）
 
 已验证公开 **CLI 0.166.159 / Open VSX 0.37.194 / JetBrains 0.4.208**，两款 IDE 推荐 CLI .156；JetBrains 已审核公开，公开安装包已与正式候选核对。安装 `npm i -g chainlesschain@0.166.159 --registry https://registry.npmjs.org`，重启宿主后运行 `cc --version`、`cc doctor`。

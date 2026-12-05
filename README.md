@@ -4,7 +4,11 @@
 
 CLI **0.166.174**、Open VSX **0.37.210** 和 JetBrains **0.4.222** 已公开。两个插件都推荐此 CLI。运行 `npm i -g chainlesschain@0.166.174 --registry https://registry.npmjs.org` 安装，重启聊天宿主后执行 `cc --version` 和 `cc doctor`。 [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.174) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.210) · [JetBrains 下载](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1232330) · [升级说明](docs-site/docs/chainlesschain/cli-ide-update-2026-12-05-174.md)
 
-CLI 启动时只读取当前模型的密钥。VS Code 能恢复审批模式切换，并区分输入排队、已接收和待确认。发行限制为 `NOT_PAID_READY`、`NOT_ADMITTED` 和自动晋升 `HOLD`。 [运行时设计](docs/design/release-runtime-update-2026-12-05-174.md) · [VERIFY01 逐项结果](docs/research/cli/verify01-lk-public171-20261203/README.md) · [发布证据](docs/research/cli/evidence/release174-public/publication.json)
+CLI 启动时只读取当前模型的密钥。VS Code 能恢复审批模式切换，并区分输入排队、已接收和待确认。发行限制为 `NOT_PAID_READY`、`NOT_ADMITTED` 和自动晋升 `HOLD`。 [运行时设计](docs/design/release-runtime-update-2026-12-05-174.md) · [发布证据](docs/research/cli/evidence/release174-public/publication.json)
+
+本版 36+9 付费复测完成了原计划操作系统上的全部 45 项。首次严格通过 **35/45**，上一轮为 **24/45**。独立首次运行通过 **5/9**。 [VERIFY01 逐项对照](https://github.com/longfa/chainlesschain/blob/0e1c7df0ae023d5b739754643a26a89ad4343679/docs/research/cli/verify01-lk-public174-20261205/README.md)
+
+下一版候选为 CLI **0.166.175**、VS Code **0.37.211** 和 JetBrains **0.4.223**。改进包括候选测试的夹具核对、Windows 评测宿主清理以及供应商流中断反馈。 [失败复盘](https://github.com/longfa/chainlesschain/blob/c0883f9ee59a9176b72e297e6b5316810f7d7bb1/docs/research/cli/verify01-lk-public174-20261205/next-release.md) · [候选构建](https://github.com/longfa/chainlesschain/actions/runs/47460933488)
 
 ## CLI 0.166.170 的公开配对
 
