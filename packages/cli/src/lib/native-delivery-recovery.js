@@ -138,7 +138,7 @@ export async function createNativeDeliveryRecovery(options, env = process.env) {
           remainingModelTurns: remaining,
           files: receipt.files,
           issues,
-          prompt: `Static readback found potential syntax or missing declaration/import issues in the expected test files: ${JSON.stringify(issues)}. Check the indicated lines and correct confirmed issues using the existing tools and write scope, then finish this same task. Tests have not run.`,
+          prompt: `Static readback found potential syntax, declaration, or test loading issues in the expected test files: ${JSON.stringify(issues)}. For vitest-commonjs-require, use an ESM import or dynamic import of Vitest. Check the indicated lines and correct confirmed issues using the existing tools and write scope, then finish this same task. Tests have not run.`,
         };
       }
       continued = true;

@@ -440,6 +440,60 @@ it("retains exact write scope during continuation", async () => {
   ).toHaveLength(1);
 });
 
+it("requests one repair for a CommonJS Vitest import and accepts an ESM import", async () => {
+  const file = "candidate.test.js";
+  vi.stubEnv(
+    "CC_VERIFY01_RECOVERY_POLICY",
+    NATIVE_DELIVERY_STATIC_PREFLIGHT_POLICY,
+  );
+  vi.stubEnv("CC_VERIFY01_RECOVERY_ENTRY", "vscode");
+  vi.stubEnv("CC_FORMAL_QUALITY_EVAL_ALLOWED_FILES", JSON.stringify([file]));
+  fs.writeFileSync(path.join(workspace, file), "// placeholder\n");
+  const body = `const ownRequire = (require) => require("vitest");
+const fs = require("node:fs");
+it("loads", () => expect(fs.readFileSync).toBeDefined());
+`;
+  const repaired = 'import { expect, it } from "vitest";\n' + body;
+  replies = [
+    write(file, 'const { expect, it } = require("vitest");\n' + body),
+    { role: "assistant", content: "Candidate ready." },
+    write(file, repaired),
+    { role: "assistant", content: "Fixed the test runner import." },
+  ];
+  const { events } = await drive(4);
+  expect(requests).toHaveLength(4);
+  expect(
+    events.filter(
+      ({ kind }) => kind === "candidate-static-preflight-continuation",
+    ),
+  ).toEqual([
+    expect.objectContaining({
+      attempt: 1,
+      remainingModelTurns: 2,
+      issues: [{ path: file, code: "vitest-commonjs-require", line: 1 }],
+    }),
+  ]);
+  expect(
+    requests[2].messages.some(({ content }) =>
+      content?.includes("use an ESM import or dynamic import of Vitest"),
+    ),
+  ).toBe(true);
+  expect(fs.readFileSync(path.join(workspace, file), "utf8")).toBe(repaired);
+
+  requests.length = 0;
+  replies = [
+    write(file, repaired + "// Independently delivered ESM candidate.\n"),
+    { role: "assistant", content: "Candidate ready." },
+  ];
+  const esmDelivery = await drive(4);
+  expect(requests).toHaveLength(2);
+  expect(
+    esmDelivery.events.some(
+      ({ kind }) => kind === "candidate-static-preflight-continuation",
+    ),
+  ).toBe(false);
+});
+
 it("does not continue a changed delivery or opt in a historical execution", async () => {
   replies = [write()];
   const first = await drive();
