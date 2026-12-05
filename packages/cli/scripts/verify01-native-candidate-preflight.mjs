@@ -1,0 +1,277 @@
+/** Operator-only candidate execution on a fresh, immutable project snapshot. */
+import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+import {
+  sameFileStatIdentity,
+  samePathHandleFileIdentity,
+  withTrustedFileParentSync,
+} from "../src/lib/secure-file-identity.js";
+import { deliveryPaths } from "../src/lib/workspace-delivery-receipt.js";
+import {
+  CANDIDATE_PREFLIGHT_TIMEOUT_MS,
+  candidatePreflightIssue,
+} from "../src/lib/native-candidate-execution-preflight.js";
+import {
+  reviewEnvironment,
+  reviewTestSupport,
+  runReviewStage,
+} from "./verify01-review-runtime.mjs";
+
+const executeFile = promisify(execFile);
+const worker = fileURLToPath(import.meta.url);
+const maxFileBytes = 128 * 1024;
+const unreadable = { status: "unavailable" };
+
+export function candidateExecutionDiagnostic(receipt, files) {
+  if (receipt.cleanupFailure) return unreadable;
+  if (receipt.pass) return { status: "passed" };
+  const failure = receipt.failure;
+  if (failure?.stage !== "candidate") return unreadable;
+  const { code, failedTests, fileFailures } = failure;
+  const test = failedTests?.[0];
+  const diagnosticCode =
+    code === "CANDIDATE_REGRESSION"
+      ? test?.outcome === "assertion_failure"
+        ? "CANDIDATE_ASSERTION_FAILED"
+        : "CANDIDATE_EXECUTION_FAILED"
+      : code;
+  if (
+    ![
+      "TEST_LOAD_FAILED",
+      "TEST_CASES_MISSING",
+      "TEST_CASES_SKIPPED",
+      "CANDIDATE_ASSERTION_FAILED",
+      "CANDIDATE_EXECUTION_FAILED",
+    ].includes(diagnosticCode)
+  )
+    return unreadable;
+  const message = test?.messages?.[0] || fileFailures?.[0]?.message || "";
+  const location = [
+    ...message.matchAll(/\/workspace\/([^\n():]+):(\d+)(?::\d+)?/gu),
+  ].find((match) => files.includes(match[1]));
+  const literalDifference =
+    /^AssertionError: (expected (?:true|false|null|undefined|-?\d+(?:\.\d+)?) to (?:be|equal) (?:true|false|null|undefined|-?\d+(?:\.\d+)?))(?=\s|$)/u.exec(
+      message,
+    )?.[1];
+  const candidate = {
+    status: "candidate-failed",
+    code: diagnosticCode,
+    path: location?.[1] ?? files[0],
+    ...(location ? { line: Number(location[2]) } : {}),
+    ...(literalDifference ? { difference: literalDifference } : {}),
+  };
+  const issue = candidatePreflightIssue(
+    candidate,
+    files.map((file) => ({ path: file })),
+  );
+  return issue ? { status: candidate.status, ...issue } : unreadable;
+}
+
+export async function copyPreflightCandidates(
+  workspace,
+  frozen,
+  files,
+  request,
+) {
+  assert.deepEqual(deliveryPaths(files), files);
+  assert.ok(Array.isArray(request) && request.length === files.length);
+  const root = fs.realpathSync(workspace);
+  for (const [index, file] of files.entries()) {
+    const expected = request[index];
+    assert.equal(expected?.path, file);
+    assert.match(expected?.digest || "", /^sha256:[a-f0-9]{64}$/u);
+    const source = path.join(root, file);
+    assert.equal(fs.realpathSync(source), source);
+    const bytes = withTrustedFileParentSync(
+      fs,
+      source,
+      ({ canonicalPath, parentDevice }) => {
+        assert.equal(canonicalPath, source);
+        const original = fs.lstatSync(source, { bigint: true });
+        assert.ok(
+          original.isFile() &&
+            original.nlink === 1n &&
+            original.size <= BigInt(maxFileBytes),
+        );
+        const fd = fs.openSync(
+          source,
+          fs.constants.O_RDONLY |
+            (fs.constants.O_NOFOLLOW || 0) |
+            (fs.constants.O_NONBLOCK || 0),
+        );
+        try {
+          const opened = fs.fstatSync(fd, { bigint: true });
+          assert.ok(samePathHandleFileIdentity(original, opened, parentDevice));
+          const content = Buffer.alloc(Number(opened.size) + 1);
+          const count = fs.readSync(fd, content);
+          assert.equal(count, Number(opened.size));
+          assert.ok(
+            sameFileStatIdentity(opened, fs.fstatSync(fd, { bigint: true })),
+          );
+          return content.subarray(0, count);
+        } finally {
+          fs.closeSync(fd);
+        }
+      },
+    );
+    assert.equal(
+      `sha256:${createHash("sha256").update(bytes).digest("hex")}`,
+      expected.digest,
+    );
+    const output = path.join(frozen, file);
+    fs.mkdirSync(path.dirname(output), { recursive: true });
+    fs.writeFileSync(output, bytes, {
+      flag: "wx",
+      mode: 0o600,
+    });
+  }
+}
+
+/** Prepare dependencies before opening the mailbox or running any candidate. */
+export function startNativeCandidatePreflight({
+  scratch,
+  workspace,
+  files,
+  taskId,
+  imageId,
+  deadline,
+  extract,
+}) {
+  if (!files.every((file) => /\.(?:test|spec)\.[cm]?js$/u.test(file)))
+    return null;
+  assert.equal(process.platform, "linux");
+  assert.match(
+    imageId || "",
+    /^sha256:[a-f0-9]{64}$/u,
+    "pin the candidate preflight checker image",
+  );
+  const directory = fs.mkdtempSync(path.join(scratch, "candidate-preflight-"));
+  const frozen = path.join(directory, "frozen");
+  const mailbox = path.join(directory, "mailbox");
+  let operation;
+  let response;
+  let timer;
+  let cleanupUnconfirmed = false;
+  try {
+    fs.mkdirSync(frozen);
+    extract(frozen);
+    const spec = {
+      taskId,
+      expectedFiles: files,
+      baselineTests: [],
+      imageId,
+      testSupport: reviewTestSupport((file) =>
+        fs.readFileSync(path.join(frozen, file)),
+      ),
+    };
+    const setup = runReviewStage(frozen, spec, "setup", { deadline });
+    if (setup.cleanupFailure) cleanupUnconfirmed = true;
+    assert.ok(
+      setup.pass,
+      `candidate preflight dependency setup failed: ${setup.detail}`,
+    );
+    fs.mkdirSync(mailbox, { mode: 0o700 });
+    const requestPath = path.join(mailbox, "request.json");
+    const specPath = path.join(directory, "spec.json");
+    fs.writeFileSync(specPath, JSON.stringify(spec), {
+      flag: "wx",
+      mode: 0o600,
+    });
+    const check = async () => {
+      response = unreadable;
+      let requestId;
+      try {
+        const stat = fs.lstatSync(requestPath);
+        assert.ok(stat.isFile() && stat.nlink === 1 && stat.size <= 32768);
+        const request = JSON.parse(fs.readFileSync(requestPath, "utf8"));
+        assert.match(
+          request?.id || "",
+          /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u,
+        );
+        requestId = request.id;
+        await copyPreflightCandidates(workspace, frozen, files, request.files);
+        const checkDeadline = Math.min(
+          deadline,
+          Date.now() + CANDIDATE_PREFLIGHT_TIMEOUT_MS - 10000,
+        );
+        if (checkDeadline - Date.now() <= 45000) return;
+        let result;
+        try {
+          result = await executeFile(
+            process.execPath,
+            [worker, frozen, specPath, String(checkDeadline)],
+            {
+              env: reviewEnvironment(),
+              timeout: CANDIDATE_PREFLIGHT_TIMEOUT_MS,
+              maxBuffer: 8192,
+            },
+          );
+        } catch (error) {
+          if (error.killed || error.signal) cleanupUnconfirmed = true;
+          return;
+        }
+        const verified = JSON.parse(result.stdout);
+        if (verified.cleanupUnconfirmed) cleanupUnconfirmed = true;
+        response = verified.diagnostic;
+      } catch {
+        // Stale content or an unavailable runner cannot issue a candidate verdict.
+      } finally {
+        const staging = path.join(mailbox, "response.pending");
+        fs.writeFileSync(
+          staging,
+          JSON.stringify({ id: requestId, ...response }),
+          {
+            flag: "wx",
+            mode: 0o600,
+          },
+        );
+        fs.renameSync(staging, path.join(mailbox, "response.json"));
+      }
+    };
+    timer = setInterval(() => {
+      if (operation || !fs.existsSync(requestPath)) return;
+      clearInterval(timer);
+      operation = check().catch(() => {
+        response = unreadable;
+      });
+    }, 100);
+    timer.unref();
+  } catch (error) {
+    if (!cleanupUnconfirmed)
+      fs.rmSync(directory, { recursive: true, force: true });
+    if (cleanupUnconfirmed) error.code = "HOST_CLEANUP_UNCONFIRMED";
+    throw error;
+  }
+  return {
+    mailbox,
+    async close() {
+      clearInterval(timer);
+      await operation;
+      if (cleanupUnconfirmed)
+        throw new Error(
+          "candidate preflight container cleanup was not confirmed",
+        );
+      fs.rmSync(directory, { recursive: true, force: true });
+      return response ?? { status: "not-requested" };
+    },
+  };
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === worker) {
+  const [frozen, specPath, deadline] = process.argv.slice(2);
+  const spec = JSON.parse(fs.readFileSync(specPath, "utf8"));
+  const receipt = runReviewStage(frozen, spec, "candidate-preflight", {
+    deadline: Number(deadline),
+  });
+  console.log(
+    JSON.stringify({
+      diagnostic: candidateExecutionDiagnostic(receipt, spec.expectedFiles),
+      cleanupUnconfirmed: Boolean(receipt.cleanupFailure),
+    }),
+  );
+}

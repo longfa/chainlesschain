@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { createHash } from "node:crypto";
 import {
   agentLoop,
   runAgentHeadless,
@@ -11,6 +12,7 @@ import { runAgentHeadlessStream } from "../../src/runtime/headless-stream.js";
 import { verifyAgentTerminal } from "../../src/lib/eval/stream-terminal.js";
 import { isFormalQualityHermeticRuntime } from "../../src/lib/formal-quality-eval-runtime.js";
 import {
+  NATIVE_DELIVERY_EXECUTION_PREFLIGHT_POLICY,
   NATIVE_DELIVERY_FIRST_PASS_POLICY,
   NATIVE_DELIVERY_RECOVERY_POLICY,
   NATIVE_DELIVERY_STATIC_PREFLIGHT_POLICY,
@@ -510,6 +512,81 @@ it("does not continue a changed delivery or opt in a historical execution", asyn
     old.events.some((event) => event.type === "native-delivery-recovery"),
   ).toBe(false);
 });
+
+it.each(["cli", "vscode", "jetbrains"])(
+  "%s receives an isolated execution diagnostic with two turns left",
+  async (entry) => {
+    const file = "candidate.test.js";
+    const mailbox = fs.mkdtempSync(path.join(workspace, "operator-"));
+    vi.stubEnv(
+      "CC_VERIFY01_RECOVERY_POLICY",
+      NATIVE_DELIVERY_EXECUTION_PREFLIGHT_POLICY,
+    );
+    vi.stubEnv("CC_VERIFY01_RECOVERY_ENTRY", entry);
+    vi.stubEnv("CC_VERIFY01_CANDIDATE_PREFLIGHT_DIR", mailbox);
+    vi.stubEnv("CC_FORMAL_QUALITY_EVAL_ALLOWED_FILES", JSON.stringify([file]));
+    fs.writeFileSync(path.join(workspace, file), "// placeholder\n");
+    const candidate = 'it("checks the value", () => expect(3).toBe(2));\n';
+    const repaired = candidate.replace("toBe(2)", "toBe(3)");
+    let request;
+    const response = {
+      status: "candidate-failed",
+      path: file,
+      code: "CANDIDATE_ASSERTION_FAILED",
+      line: 1,
+      difference: "expected 3 to be 2",
+      stdout: "untrusted output must not reach the conversation",
+    };
+    const timer = setInterval(() => {
+      const requestFile = path.join(mailbox, "request.json");
+      if (request || !fs.existsSync(requestFile)) return;
+      request = JSON.parse(fs.readFileSync(requestFile, "utf8"));
+      fs.writeFileSync(
+        path.join(mailbox, "response.json"),
+        JSON.stringify({ ...response, id: request.id }),
+      );
+    }, 10);
+    replies = [
+      write(file, candidate),
+      write(file, repaired),
+      { role: "assistant", content: "Repaired." },
+    ];
+    try {
+      const { events } = await drive(3);
+      expect(request.files).toEqual([
+        {
+          path: file,
+          digest:
+            "sha256:" + createHash("sha256").update(candidate).digest("hex"),
+        },
+      ]);
+      expect(requests).toHaveLength(3);
+      expect(
+        events.filter(({ kind }) => kind?.endsWith("-continuation")),
+      ).toEqual([
+        expect.objectContaining({
+          kind: "candidate-execution-preflight-continuation",
+          remainingModelTurns: 2,
+          attempt: 1,
+          issues: [
+            {
+              code: response.code,
+              path: file,
+              line: 1,
+              difference: response.difference,
+            },
+          ],
+        }),
+      ]);
+      expect(JSON.stringify(requests[1])).not.toContain(response.stdout);
+      expect(fs.readFileSync(path.join(workspace, file), "utf8")).toBe(
+        repaired,
+      );
+    } finally {
+      clearInterval(timer);
+    }
+  },
+);
 
 it.each(["cli", "jetbrains", "vscode"])(
   "requests one %s checkpoint before the last two turns",

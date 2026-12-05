@@ -26,10 +26,12 @@ import { lkFollowupGuidance } from "./verify01-lk-followup.mjs";
 import { parseAgentStream } from "../src/lib/eval/stream-terminal.js";
 import {
   NATIVE_DELIVERY_RECOVERY_POLICY,
-  NATIVE_DELIVERY_STATIC_PREFLIGHT_POLICY,
+  NATIVE_DELIVERY_EXECUTION_PREFLIGHT_POLICY,
   canContinueNativeDelivery,
   isNativeDeliveryRecoveryPolicy,
+  usesCandidateStaticPreflight,
 } from "../src/lib/native-delivery-recovery.js";
+import { CANDIDATE_PREFLIGHT_ENV } from "../src/lib/native-candidate-execution-preflight.js";
 import {
   nativeExecutionBudgets,
   loadVolcengineBudgetRetry,
@@ -817,6 +819,15 @@ export async function runNativeCampaign(options) {
       "packages/cli/scripts/verify01-lk-diagnostic-broker.mjs",
       "packages/cli/src/lib/llm-channel-presets.js",
     );
+  if (
+    packageManifest?.nativeDeliveryRecovery ===
+    NATIVE_DELIVERY_EXECUTION_PREFLIGHT_POLICY
+  )
+    bindingFiles.push(
+      "packages/cli/scripts/verify01-native-candidate-preflight.mjs",
+      "packages/cli/scripts/verify01-review-runtime.mjs",
+      "packages/cli/src/lib/native-candidate-execution-preflight.js",
+    );
   if (projectRevisionFile) bindingFiles.push(projectRevisionFile);
   const fetchPreloadSource =
     "packages/cli/scripts/verify01-fetch-diagnostics-preload.cjs";
@@ -1142,6 +1153,7 @@ export async function runNativeCampaign(options) {
     };
     summary.samples.push(row);
     let broker,
+      candidatePreflight,
       before,
       capability = "";
     const redact = (value) =>
@@ -1386,18 +1398,41 @@ export async function runNativeCampaign(options) {
                 "selected CLI lacks the requested entry's first-pass delivery recovery",
               );
             }
-            if (
-              row.recoveryPolicy === NATIVE_DELIVERY_STATIC_PREFLIGHT_POLICY
-            ) {
-              assert.equal(
-                runtime.NATIVE_DELIVERY_STATIC_PREFLIGHT_POLICY,
-                row.recoveryPolicy,
-                "selected CLI lacks candidate static preflight",
+            if (usesCandidateStaticPreflight(row.recoveryPolicy))
+              assert.ok(
+                runtime.NATIVE_DELIVERY_STATIC_PREFLIGHT_POLICY ===
+                  row.recoveryPolicy ||
+                  runtime.NATIVE_DELIVERY_EXECUTION_PREFLIGHT_POLICY ===
+                    row.recoveryPolicy,
+                "selected CLI lacks the requested candidate preflight",
               );
-            }
           }
           environment.CC_VERIFY01_RECOVERY_POLICY = row.recoveryPolicy;
           environment.CC_VERIFY01_RECOVERY_ENTRY = entry;
+          if (
+            row.recoveryPolicy === NATIVE_DELIVERY_EXECUTION_PREFLIGHT_POLICY
+          ) {
+            if (process.platform === "linux") {
+              const { startNativeCandidatePreflight } =
+                await import("./verify01-native-candidate-preflight.mjs");
+              candidatePreflight = startNativeCandidatePreflight({
+                scratch,
+                workspace,
+                files: task.expectedFiles,
+                taskId: task.id,
+                imageId: process.env.CC_VERIFY01_PREFLIGHT_IMAGE_ID,
+                deadline,
+                extract: (target) =>
+                  extractNativeArchive(archive, target, deadline),
+              });
+              if (candidatePreflight)
+                environment[CANDIDATE_PREFLIGHT_ENV] =
+                  candidatePreflight.mailbox;
+              else row.candidatePreflight = { status: "non-test-deliverable" };
+            } else {
+              row.candidatePreflight = { status: "unsupported-host" };
+            }
+          }
         }
       }
       broker = await providerProfile.createBroker({
@@ -1630,12 +1665,25 @@ export async function runNativeCampaign(options) {
         .join("\n");
       if (failure) row.failure = redact(failure);
     } catch (error) {
+      if (error.code === "HOST_CLEANUP_UNCONFIRMED")
+        hostGuard.block(error.message);
       row.failure = redact(
         [row.host?.failure, error.stack || error.message]
           .filter(Boolean)
           .join("\n"),
       );
     } finally {
+      if (candidatePreflight) {
+        try {
+          row.candidatePreflight = await candidatePreflight.close();
+        } catch (error) {
+          row.generationPassed = false;
+          row.failure = [row.failure, redact(error.message)]
+            .filter(Boolean)
+            .join("\n");
+          hostGuard.block(error.message);
+        }
+      }
       if (broker) {
         try {
           row.broker = await broker.close();

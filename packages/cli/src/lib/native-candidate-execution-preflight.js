@@ -1,0 +1,90 @@
+import path from "node:path";
+import fs from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { setTimeout as wait } from "node:timers/promises";
+
+export const CANDIDATE_PREFLIGHT_TIMEOUT_MS = 180000;
+export const CANDIDATE_PREFLIGHT_ENV = "CC_VERIFY01_CANDIDATE_PREFLIGHT_DIR";
+export const CANDIDATE_PREFLIGHT_CONTINUATION =
+  "candidate-execution-preflight-continuation";
+
+const diagnostics = Object.freeze({
+  TEST_LOAD_FAILED: "The candidate test could not be loaded.",
+  TEST_CASES_MISSING: "No candidate tests ran.",
+  TEST_CASES_SKIPPED: "The candidate did not execute all its tests.",
+  CANDIDATE_ASSERTION_FAILED:
+    "A candidate assertion failed on the original implementation.",
+  CANDIDATE_EXECUTION_FAILED:
+    "A candidate test raised an error on the original implementation.",
+});
+
+export function candidatePreflightIssue(response, files) {
+  if (
+    response?.status !== "candidate-failed" ||
+    !Object.hasOwn(diagnostics, response.code) ||
+    !files.some(({ path: file }) => file === response.path) ||
+    (response.line !== undefined &&
+      (!Number.isSafeInteger(response.line) ||
+        response.line < 1 ||
+        response.line > 131072))
+  ) {
+    return null;
+  }
+  return {
+    code: response.code,
+    path: response.path,
+    ...(response.line === undefined ? {} : { line: response.line }),
+    ...(typeof response.difference === "string" &&
+    /^expected (?:true|false|null|undefined|-?\d+(?:\.\d+)?) to (?:be|equal) (?:true|false|null|undefined|-?\d+(?:\.\d+)?)$/u.test(
+      response.difference,
+    ) &&
+    response.difference.length <= 100
+      ? { difference: response.difference }
+      : {}),
+  };
+}
+
+/** The operator owns this per-sample directory outside the agent workspace. */
+export async function requestCandidatePreflight(directory, files, signal) {
+  const deadline = Date.now() + CANDIDATE_PREFLIGHT_TIMEOUT_MS;
+  const id = randomUUID();
+  const request = {
+    id,
+    files: files.map(({ path: file, digest }) => ({ path: file, digest })),
+  };
+  try {
+    signal?.throwIfAborted();
+    // Rename publishes a complete request; the operator never sees partial JSON.
+    const temporary = path.join(directory, "request.pending");
+    await fs.writeFile(temporary, JSON.stringify(request), {
+      flag: "wx",
+      mode: 0o600,
+    });
+    await fs.rename(temporary, path.join(directory, "request.json"));
+    const responsePath = path.join(directory, "response.json");
+    while (Date.now() < deadline) {
+      signal?.throwIfAborted();
+      try {
+        const stat = await fs.lstat(responsePath);
+        if (!stat.isFile() || stat.nlink !== 1 || stat.size > 4096) return null;
+        const response = await fs.readFile(responsePath, {
+          encoding: "utf8",
+          signal,
+        });
+        if (response.length > 4096) return null;
+        const result = JSON.parse(response);
+        return result.id === id ? candidatePreflightIssue(result, files) : null;
+      } catch (error) {
+        if (error.code !== "ENOENT") return null;
+      }
+      await wait(200, undefined, { signal });
+    }
+  } catch {
+    // An unavailable checker gives no verdict and never consumes a model turn.
+  }
+  return null;
+}
+
+export function candidatePreflightPrompt(issue) {
+  return `${diagnostics[issue.code]} Diagnostic: ${JSON.stringify(issue)}. Check the indicated file and fix confirmed test issues once within the same write scope and remaining budget. Independent acceptance has not run.`;
+}
