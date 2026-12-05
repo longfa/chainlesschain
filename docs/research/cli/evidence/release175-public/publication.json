@@ -82,27 +82,27 @@
   },
   "jetBrains": {
     "channel": "jetbrains",
-    "version": "0.4.222",
-    "recommendedCli": "0.166.174",
-    "source": "d066d5656400f0d45563eb1eec8f52d7c6886c26",
-    "workflow": "https://github.com/longfa/chainlesschain/actions/runs/47389255253",
-    "artifactId": 15873384275,
-    "artifactDigest": "sha256:f5161cee5fc30cfa5f7213c66c66ced6f68613f4e2de1e0ff64c7a7a5f01fd03",
+    "version": "0.4.223",
+    "recommendedCli": "0.166.175",
+    "source": "8673199f997a8699e057c6c2634c5546e442bb21",
+    "workflow": "https://github.com/longfa/chainlesschain/actions/runs/47501415511",
+    "artifactId": 15927276079,
+    "artifactDigest": "sha256:125df2d200c06b7d72585c1a87c852e78274b565534f944b2382438400e92ee9",
     "upload": {
-      "completedAt": "2026-12-04T18:38:52Z",
-      "officialArchiveSha256": "171613b89e8539b862e14f8b8eb5024ce5cc180af5c656a13d7e13d6acb0009d"
+      "completedAt": "2026-12-05T09:56:03Z",
+      "officialArchiveSha256": "f6ded5e685d1f3793f7ba2f4812afae5aebc934af3d044880ddbec2c6a4a8b79"
     },
     "public": {
-      "updateId": 1232330,
-      "downloadUrl": "https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1232330",
+      "updateId": 1232700,
+      "downloadUrl": "https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1232700",
       "approved": true,
       "listed": true,
       "matchedEntries": 635,
-      "officialArchiveSha256": "171613b89e8539b862e14f8b8eb5024ce5cc180af5c656a13d7e13d6acb0009d",
-      "publicArchiveSha256": "e32c92d54dff80adfd16a84d985d0e5bd656e626c5f487bd49dba4c594e723eb"
+      "officialArchiveSha256": "f6ded5e685d1f3793f7ba2f4812afae5aebc934af3d044880ddbec2c6a4a8b79",
+      "publicArchiveSha256": "89a3d49706f70a5c200845dc7d4a4922431756bb56ff3c0f21c9d3004004ea97"
     },
-    "sourceCommit": "d066d5656400f0d45563eb1eec8f52d7c6886c26",
-    "publishRun": 47389255253
+    "publishRun": 47501415511,
+    "sourceCommit": "8673199f997a8699e057c6c2634c5546e442bb21"
   },
   "preReleaseFixtureRepair": {
     "source": "3e01a765dc0e8b55dc685a3cdb6491441b5f5176",
@@ -137,10 +137,19 @@
       "verifiedReadme": true
     }
   },
-  "jetBrainsCandidate": {
-    "version": "0.4.223",
-    "sourceCommit": "8673199f997a8699e057c6c2634c5546e442bb21",
-    "recommendedCli": "0.166.175",
-    "workflow": "https://github.com/longfa/chainlesschain/actions/runs/47501415511"
+  "jetBrainsHostRetry": {
+    "run": 47501415511,
+    "originalAttempt": 1,
+    "failedJob": 145616199174,
+    "diagnosticArtifact": 15926060727,
+    "retryAttempt": 2,
+    "retryJob": 145624667887,
+    "symptom": "Resume rejected because previous agent exit was unconfirmed after Stop; no resume command on fixture protocol",
+    "originalFailureStageRecheck": {
+      "step": "Run deterministic chat/control/resume journey (Windows/macOS)",
+      "conclusion": "success",
+      "completedAt": "2026-12-05T09:41:54Z"
+    },
+    "retryConclusion": "success"
   }
 }

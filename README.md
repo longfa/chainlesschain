@@ -2,7 +2,7 @@
 
 ## 当前 CLI / IDE 公开版本
 
-CLI **0.166.175** 和 Open VSX **0.37.211** 已发布并配对。JetBrains 公开版为 **0.4.222**，推荐 CLI **0.166.174**。JetBrains **0.4.223** 正在复验。运行 `npm i -g chainlesschain@0.166.175 --registry https://registry.npmjs.org`，重启宿主后执行 `cc doctor`。 [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.175) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.211) · [JetBrains 下载](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1232330) · [升级说明](docs-site/docs/chainlesschain/cli-ide-update-2026-12-05-175.md)
+CLI **0.166.175**、Open VSX **0.37.211** 和 JetBrains **0.4.223** 已公开。两个插件都推荐 CLI 0.166.175。运行 `npm i -g chainlesschain@0.166.175 --registry https://registry.npmjs.org`，重启宿主后执行 `cc doctor`。 [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.175) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.211) · [JetBrains 下载](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1232700) · [升级说明](docs-site/docs/chainlesschain/cli-ide-update-2026-12-05-175.md)
 
 供应商响应流中断时，CLI 和 IDE 提示用量未确认，VS Code 会暂停循环发送。VERIFY01 增加测试交付前预检。发行限制为 `NOT_PAID_READY`、`NOT_ADMITTED` 和自动晋升 `HOLD`。 [运行时设计](docs/design/release-runtime-update-2026-12-05-175.md) · [发布证据](docs/research/cli/evidence/release175-public/publication.json)
 

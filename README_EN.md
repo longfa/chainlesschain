@@ -2,7 +2,7 @@
 
 ## Current CLI / IDE release
 
-CLI **0.166.175** and Open VSX **0.37.211** are available and paired. JetBrains Marketplace lists **0.4.222** with recommended CLI **0.166.174**. JetBrains **0.4.223** is undergoing further verification. Install with `npm i -g chainlesschain@0.166.175 --registry https://registry.npmjs.org`, restart the host, and run `cc doctor`. [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.175) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.211) · [JetBrains download](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1232330) · [Upgrade notes](docs-site/docs/chainlesschain/cli-ide-update-2026-12-05-175.md)
+CLI **0.166.175**, Open VSX **0.37.211**, and JetBrains **0.4.223** are publicly available. Both extensions recommend CLI 0.166.175. Install with `npm i -g chainlesschain@0.166.175 --registry https://registry.npmjs.org`, restart the host, and run `cc doctor`. [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.175) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.211) · [JetBrains download](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1232700) · [Upgrade notes](docs-site/docs/chainlesschain/cli-ide-update-2026-12-05-175.md)
 
 CLI and IDEs report unconfirmed usage after a provider stream stops. VS Code pauses recurring sends, and opted-in VERIFY01 runs check saved tests before delivery. Release limits are `NOT_PAID_READY`, `NOT_ADMITTED`, and `HOLD` for automatic promotion. [Runtime design](docs/design/release-runtime-update-2026-12-05-175.md) · [Publication evidence](docs/research/cli/evidence/release175-public/publication.json)
 

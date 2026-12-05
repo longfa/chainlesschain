@@ -2,7 +2,7 @@
 
 ## 2026-12-05 当前公开运行时
 
-CLI **0.166.175** 和 Open VSX **0.37.211** 已发布并配对。JetBrains 公开版为 **0.4.222**，推荐 CLI **0.166.174**。JetBrains **0.4.223** 正在复验。 供应商响应流中断时，CLI 和 IDE 提示用量未确认，VS Code 会暂停循环发送。VERIFY01 增加测试交付前预检。
+CLI **0.166.175**、Open VSX **0.37.211** 和 JetBrains **0.4.223** 已公开。两个插件都推荐 CLI 0.166.175。 供应商响应流中断时，CLI 和 IDE 提示用量未确认，VS Code 会暂停循环发送。VERIFY01 增加测试交付前预检。
 
 0.166.174 的 36+9 历史首次严格通过 **35/45**，其中独立首次运行通过 **5/9**。新版八项测试修复已通过离线回放，完整付费首过率待实测。 [失败复盘](https://github.com/longfa/chainlesschain/blob/8673199f997a8699e057c6c2634c5546e442bb21/docs/research/cli/verify01-lk-public174-20261205/next-release.md)
 
