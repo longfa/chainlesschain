@@ -67,10 +67,15 @@ export function createChatCompletionsStreamError(
     message =
       "Model provider reported an upstream failure. Check provider status before retrying explicitly.";
   }
-  const error = Object.assign(new Error(message), {
-    code: CHAT_COMPLETIONS_STREAM_FAILED,
-    noReplay: true,
-  });
+  const error = Object.assign(
+    new Error(
+      `${message} Usage could not be confirmed. This request was not retried.`,
+    ),
+    {
+      code: CHAT_COMPLETIONS_STREAM_FAILED,
+      noReplay: true,
+    },
+  );
   providerStreamErrors.set(
     error,
     Object.freeze({

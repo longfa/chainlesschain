@@ -7,6 +7,11 @@ import { parseArgs } from "node:util";
 import { outcomeDigest } from "../src/lib/eval/outcomes.js";
 
 export const LK_FOLLOWUP_ID = "lk-sol62-36plus9-recovery-20261130";
+const ORIGINAL_PROMPT_POLICY = "source-verified-behavioral-controls-v1";
+export const LK_CANDIDATE_PREFLIGHT_POLICY =
+  "source-verified-behavioral-controls-v2";
+export const LK_FIXTURE_READBACK_POLICY =
+  "source-verified-behavioral-controls-v3";
 export const LK_FOLLOWUP_BUDGETS = Object.freeze({
   modelTurns: 40,
   physicalRequests: 48,
@@ -25,7 +30,14 @@ export function lkFollowupBudgets(manifest, provider) {
     profile.baselineSource,
     "f23fe0c07e06866d93b1f9f89c92987c0f27040f",
   );
-  assert.equal(profile.promptPolicy, "source-verified-behavioral-controls-v1");
+  assert.ok(
+    [
+      ORIGINAL_PROMPT_POLICY,
+      LK_CANDIDATE_PREFLIGHT_POLICY,
+      LK_FIXTURE_READBACK_POLICY,
+    ].includes(profile.promptPolicy),
+    "unknown LK follow-up prompt policy",
+  );
   assert.deepEqual(profile.budgets, LK_FOLLOWUP_BUDGETS);
   assert.equal(manifest.cohort?.provider, "lk");
   assert.equal(manifest.cohort?.id, LK_FOLLOWUP_ID);
@@ -63,14 +75,32 @@ const controls = Object.freeze({
     "Pass one decoded image result, rather than the whole batch, to a single-image drawing API. Cover cancellation and late completion separately from successful rendering.",
 });
 
-export function lkFollowupGuidance(manifest, provider, taskId) {
+export function lkFollowupGuidance(manifest, provider, taskId, sampleKind) {
   if (!lkFollowupBudgets(manifest, provider)) return "";
-  return `\nFollow-up execution policy ${LK_FOLLOWUP_ID} (a separate cohort; historical results are unchanged).
+  const original = `\nFollow-up execution policy ${LK_FOLLOWUP_ID} (a separate cohort; historical results are unchanged).
 The listed source files are starting points, not a read allowlist. You may inspect read-only transitive imports and related repository implementations needed to verify the public API, including the actual owner of a behavior. Never change those files.
 Write a concise working deliverable by the midpoint of the turn budget; use the remaining turns for bounded source/fixture checks and final readback. If the implementation is correct, still deliver independent tests. Do not end with an unchanged placeholder.
 Resolve every relative import from the deliverable directory. Construct fixtures using the current API and repository helpers: preserve branded admission contexts and canonical digests; await asynchronous mocks; use the DOM window's own Event constructor; encode boundary buffers with correct base64 padding. Confirm positive controls satisfy every prerequisite before introducing a negative condition.
 Use actual exported constants and error codes. Do not guess price totals, return fields, persistence schema or error names. Keep assertions about observable behavior independent of implementation text. Bound all polling and pagination loops.
 ${controls[taskId] || "Cover every stated behavior using source-verified positive and negative controls."}`;
+  if (manifest.lkFollowup.promptPolicy === ORIGINAL_PROMPT_POLICY)
+    return original;
+  const firstRun =
+    sampleKind === "first-run"
+      ? "\nFor this independent first run, establish one working positive fixture from the source before composing the edge cases. Trace its real call path and fixture dependencies before reusing it for each rejection check."
+      : "";
+  const fixtureReadback =
+    manifest.lkFollowup.promptPolicy === LK_FIXTURE_READBACK_POLICY
+      ? "\n- After a setup operation intended to change persisted state, read it back through its authoritative API and check that the intended value actually changed before testing a cache or projection. Keep immutable identity fields fixed and use a supported state transition. For provenance tests, validate both fixtures' content and structure before introducing the one identity mismatch."
+      : "";
+  return `${original}
+
+Candidate readback before delivery:
+- Check each non-local JavaScript identifier against its import or declaration and each import against the deliverable's own directory.
+- Prove a fixture is absent from the explicit catalog or registry before using it as an unknown value. Keep one real known entry as the comparison.
+- Follow the actual call chain from the public entry. Mock the external dependency or terminal side effect and keep the behavior being asserted on that chain real.
+- Assert the actual structured error field when the API exposes one. Assert a file or record exists before reading it so a missing value fails at the intended assertion.
+- Give each negative control one deliberate change from a working fixture and assert the observable rejection or resulting state. An unrelated exception does not establish the behavior.${fixtureReadback}${firstRun}`;
 }
 
 export function createLkProjectRevision(projectCommit, plan, catalog) {

@@ -1,5 +1,10 @@
 # Changelog — ChainlessChain IDE Bridge (JetBrains)
 
+## [0.4.223] - Candidate
+
+- Show provider stream interruption and unconfirmed usage separately from the partial assistant reply.
+- Recommend CLI `0.166.175`.
+
 ## [0.4.222] - Candidate
 
 - Show which expected delivery files still need verification alongside the partial reply.

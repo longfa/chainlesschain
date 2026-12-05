@@ -92,3 +92,59 @@ test("strict parser still rejects malformed, empty, skipped and failed baseline 
     );
   }
 });
+
+test("operator diagnostics distinguish silent survival, exceptions and assertions", () => {
+  const passed = { status: "passed" };
+  const exception = {
+    status: "failed",
+    failureMessages: ["Error: ENOENT: cannot read draft"],
+  };
+  const assertion = {
+    status: "failed",
+    failureMessages: ["AssertionError: mismatch"],
+  };
+  for (const [cases, mutant, outcome, assertions, others] of [
+    [[passed], true, "behavior_change_survived", 0, 0],
+    [[exception], true, "non_assertion_failure", 0, 1],
+    [[assertion], false, "assertion_failure", 1, 0],
+    [[assertion, exception], false, "mixed_test_failures", 1, 1],
+  ]) {
+    const failed = assertions + others;
+    const result = {
+      status: failed ? 1 : 0,
+      stdout: JSON.stringify({
+        success: !failed,
+        numTotalTests: cases.length,
+        numPassedTests: cases.length - failed,
+        numFailedTests: failed,
+        numPendingTests: 0,
+        testResults: [{ assertionResults: cases }],
+      }),
+    };
+    assert.throws(
+      () => parseReviewTests(result, { mutant }),
+      (error) => {
+        const d = error.diagnostics;
+        assert.equal(
+          d.code,
+          mutant ? "MUTANT_NOT_REJECTED_BY_ASSERTION" : "CANDIDATE_REGRESSION",
+        );
+        assert.deepEqual(
+          [d.outcome, d.assertionFailures, d.nonAssertionFailures],
+          [outcome, assertions, others],
+        );
+        assert.deepEqual(
+          d.failedTests.map((t) => t.outcome),
+          cases
+            .filter((t) => t.status === "failed")
+            .map((t) =>
+              t === assertion ? "assertion_failure" : "non_assertion_failure",
+            ),
+        );
+        return true;
+      },
+    );
+    if (cases[0] === assertion)
+      assert.equal(parseReviewTests(result, { mutant: true }).failed, failed);
+  }
+});

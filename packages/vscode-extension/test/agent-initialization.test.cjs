@@ -494,7 +494,7 @@ function makeLoopConversation() {
   return { conv, provider, onEvent, posts, writes, sessions };
 }
 
-test("ChatView pauses recurring input on persistence or unknown acceptance and retains completed tool views", (t) => {
+test("ChatView pauses recurring input when session evidence or provider usage is unconfirmed", (t) => {
   t.mock.timers.enable({ apis: ["setInterval"] });
   for (const event of [
     {
@@ -521,6 +521,19 @@ test("ChatView pauses recurring input on persistence or unknown acceptance and r
       is_error: true,
       acceptance: "unknown",
       error: "Cannot verify input acceptance",
+    },
+    {
+      type: "result",
+      subtype: "error",
+      is_error: true,
+      code: "CC_CHAT_COMPLETIONS_STREAM_FAILED",
+      error_details: {
+        kind: "provider_stream",
+        code: "CC_CHAT_COMPLETIONS_STREAM_FAILED",
+        category: "upstream_failure",
+        usageSettlement: "unconfirmed",
+        noReplay: true,
+      },
     },
     { type: "session_error", code: "EPIPE", error: "Input delivery failed" },
   ]) {

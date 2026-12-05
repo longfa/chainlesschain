@@ -31,6 +31,7 @@ const { AgentChatSession } = require("./agent-session");
 const {
   boundedErrorCode,
   isSessionReviewResult,
+  isProviderStreamUsageUnknownResult,
   errorDiagnostic,
 } = require("./agent-diagnostics");
 const {
@@ -1450,6 +1451,7 @@ class ChatViewProvider {
       if (
         evt?.type === "session_error" ||
         isSessionReviewResult(evt) ||
+        isProviderStreamUsageUnknownResult(evt) ||
         (evt?.type === "result" &&
           (evt.subtype === "error_max_turns" ||
             evt.acceptance === "unknown" ||

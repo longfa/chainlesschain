@@ -42,6 +42,7 @@ import {
 } from "../src/lib/eval/stream-terminal.js";
 import {
   NATIVE_DELIVERY_FIRST_PASS_POLICY,
+  NATIVE_DELIVERY_STATIC_PREFLIGHT_POLICY,
   canContinueNativeDelivery,
   isNativeDeliveryRecoveryPolicy,
 } from "../src/lib/native-delivery-recovery.js";
@@ -63,7 +64,8 @@ export function assessNativeGeneration(
   {
     requireRecovery = Boolean(native.recoveryPolicy) &&
       (entry !== "vscode" ||
-        native.recoveryPolicy === NATIVE_DELIVERY_FIRST_PASS_POLICY),
+        native.recoveryPolicy === NATIVE_DELIVERY_FIRST_PASS_POLICY ||
+        native.recoveryPolicy === NATIVE_DELIVERY_STATIC_PREFLIGHT_POLICY),
   } = {},
 ) {
   const terminal = verifyAgentTerminal(stream, {
@@ -73,24 +75,31 @@ export function assessNativeGeneration(
   const recoveryEvents = parseAgentStream(stream).events.filter(
     (event) => event.type === "native_delivery_recovery",
   );
+  const staticContinuation = "candidate-static-preflight-continuation";
+  const continuations = recoveryEvents.filter(
+    (event) =>
+      event.kind === "unchanged-delivery-continuation" ||
+      event.kind === staticContinuation,
+  );
+  const hasStaticContinuation = continuations.some(
+    (event) => event.kind === staticContinuation,
+  );
   const recoveryVerified =
-    !requireRecovery ||
+    (!requireRecovery && !hasStaticContinuation) ||
     (isNativeDeliveryRecoveryPolicy(native.recoveryPolicy) &&
+      (!hasStaticContinuation ||
+        native.recoveryPolicy === NATIVE_DELIVERY_STATIC_PREFLIGHT_POLICY) &&
       recoveryEvents.filter(
         (event) =>
           event.kind === "policy-configured" &&
           event.policy === native.recoveryPolicy,
       ).length === 1 &&
-      recoveryEvents.filter(
-        (event) => event.kind === "unchanged-delivery-continuation",
-      ).length <= 1 &&
-      recoveryEvents
-        .filter((event) => event.kind === "unchanged-delivery-continuation")
-        .every(
-          (event) =>
-            canContinueNativeDelivery(native.recoveryPolicy, entry) &&
-            event.attempt === 1,
-        ));
+      continuations.length <= 1 &&
+      continuations.every(
+        (event) =>
+          canContinueNativeDelivery(native.recoveryPolicy, entry) &&
+          event.attempt === 1,
+      ));
   const passed =
     native.host?.passed === true &&
     native.sourceScopePassed === true &&
@@ -204,6 +213,45 @@ export async function runNativeAcceptanceStages(row, stage, installCandidates) {
   );
   installCandidates();
   row.check = await stage("check");
+  const preflight = row.check.tests?.find((test) => test.kind === "candidate");
+  if (preflight) {
+    row.candidatePreflight = { status: "passed", tests: preflight.total };
+  } else if (row.check.failure?.stage === "candidate") {
+    row.candidatePreflight = {
+      status: "failed",
+      code: row.check.failure.code,
+      tests: row.check.failure.total,
+    };
+  }
+  const diagnostic = row.check.failure;
+  // Only the operator result receives this projection. Its values contain no
+  // test names, exception messages, or descriptions of private mutations.
+  const guidance = {
+    behavior_change_survived:
+      "Add a negative control for the public behavior and assert the observable result.",
+    assertion_failure:
+      "Check the fixture and expected value against the original implementation.",
+    non_assertion_failure:
+      "Check setup and imports, then assert preconditions before dependent operations.",
+    mixed_test_failures:
+      "Inspect the failed assertions and resolve exceptions in the other failed cases.",
+  };
+  if (
+    diagnostic &&
+    ["baseline", "candidate", "mutation"].includes(diagnostic.stage) &&
+    Object.hasOwn(guidance, diagnostic.outcome) &&
+    [diagnostic.assertionFailures, diagnostic.nonAssertionFailures].every(
+      (n) => Number.isSafeInteger(n) && n >= 0,
+    )
+  ) {
+    row.operatorTestDiagnostic = {
+      stage: diagnostic.stage,
+      outcome: diagnostic.outcome,
+      assertionFailures: diagnostic.assertionFailures,
+      nonAssertionFailures: diagnostic.nonAssertionFailures,
+      guidance: guidance[diagnostic.outcome],
+    };
+  }
   row.candidateAcceptancePassed = row.check.pass === true;
   row.passed = row.generationPassed && row.candidateAcceptancePassed;
 }

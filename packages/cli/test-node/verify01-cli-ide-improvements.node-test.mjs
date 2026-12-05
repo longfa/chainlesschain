@@ -86,6 +86,33 @@ test("independent checker rejects absent recovery handshake or more than one CLI
     ).passed,
     false,
   );
+  for (const entry of ["cli", "vscode", "jetbrains"]) {
+    const staticEvent = {
+      ...continuation,
+      kind: "candidate-static-preflight-continuation",
+    };
+    for (const policy of [
+      "native-delivery-recovery-v1",
+      "native-delivery-recovery-v2",
+      "native-delivery-recovery-v3",
+    ]) {
+      const assess = (events) =>
+        assessNativeGeneration(
+          { ...native, recoveryPolicy: policy },
+          stream([...events, result]),
+          entry,
+        ).passed;
+      const config = { ...configured, policy };
+      assert.equal(
+        assess([config, staticEvent]),
+        policy === "native-delivery-recovery-v3",
+      );
+      assert.equal(assess([config, staticEvent, continuation]), false);
+      assert.equal(assess([staticEvent]), false);
+      if (policy === "native-delivery-recovery-v3")
+        assert.equal(assess([]), false);
+    }
+  }
   const legacy = { nativeDeliveryRecovery: native.recoveryPolicy };
   const selected = { ...legacy, nativeDeliveryRecoveryVscode: true };
   assert.equal(usesNativeDeliveryRecovery(legacy, "vscode"), false);

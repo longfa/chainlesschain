@@ -1,6 +1,7 @@
 package com.chainlesschain.ide;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -35,6 +36,27 @@ class ChatEventsTest {
         assertEquals(true, result.get("isError"));
         assertEquals(List.of("tests/saved.java"), result.get("savedDeliverables"));
         assertEquals(true, result.get("canPrepareContinuation"));
+    }
+
+    @Test
+    void providerStreamFailureKeepsUsageUnconfirmedWithoutRepeatingTheRequest() {
+        String code = "CC_CHAT_COMPLETIONS_STREAM_FAILED";
+        ChatEvents.TurnState state = new ChatEvents.TurnState();
+        Map<String, Object> delta = ChatEvents.mapAgentEvent(Map.of(
+                "type", "stream_event", "event", Map.of("delta", Map.of("type", "text_delta", "text", "partial"))), state);
+        assertEquals("partial", delta.get("text"));
+        assertTrue(state.sawDelta);
+        Map<String, Object> result = ChatEvents.mapAgentEvent(Map.of(
+                "type", "result", "is_error", true, "code", code, "error", "private provider response",
+                "error_details", Map.of("kind", "provider_stream", "code", code,
+                        "category", "upstream_failure", "usageSettlement", "unconfirmed", "noReplay", true)), state);
+        String diagnostic = String.valueOf(result.get("terminalDiagnostic"));
+        assertTrue(diagnostic.contains("upstream failure"));
+        assertTrue(diagnostic.contains("Usage could not be confirmed"));
+        assertTrue(diagnostic.contains("request was not retried"));
+        assertFalse(diagnostic.contains("private provider"));
+        assertNull(result.get("text"));
+        assertNull(result.get("usage"));
     }
 
     @Test

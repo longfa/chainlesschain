@@ -165,6 +165,26 @@ public final class ChatEvents {
                     part -> part.isEmpty() || ".".equals(part) || "..".equals(part));
     }
 
+    private static String providerStreamDiagnostic(Map<String, Object> event, String code) {
+        if (!"CC_CHAT_COMPLETIONS_STREAM_FAILED".equals(code)
+                || !(event.get("error_details") instanceof Map<?, ?> details)
+                || !"provider_stream".equals(details.get("kind"))
+                || !code.equals(details.get("code"))
+                || !"unconfirmed".equals(details.get("usageSettlement"))
+                || !Boolean.TRUE.equals(details.get("noReplay"))) {
+            return null;
+        }
+        String category = details.get("category") instanceof String value ? value : "";
+        String reason = switch (category) {
+            case "quota_exhausted" -> "The model provider reported that its quota is exhausted.";
+            case "rate_limited" -> "The model provider reported a rate limit.";
+            case "upstream_failure" -> "The model provider reported an upstream failure.";
+            default -> "The model provider stopped the response stream.";
+        };
+        return reason + " [" + code + "] Usage could not be confirmed. This request was not retried. "
+                + "Review the provider's usage before sending again.";
+    }
+
     private static String unverifiedDelivery(Map<String, Object> event) {
         if (!"CC_DELIVERABLE_UNVERIFIED".equals(event.get("code"))
                 || !(event.get("delivery") instanceof Map<?, ?> delivery)
@@ -417,8 +437,12 @@ public final class ChatEvents {
                 text = persistence != null ? persistence : first(evt, "error", "result");
                 if (text == null) text = "turn failed";
                 String code = str(evt, "code", "");
+                String streamDiagnostic = providerStreamDiagnostic(evt, code);
                 String deliveryDiagnostic = unverifiedDelivery(evt);
-                if (persistence == null && deliveryDiagnostic != null) {
+                if (persistence == null && streamDiagnostic != null) {
+                    m.put("terminalDiagnostic", streamDiagnostic);
+                    text = null;
+                } else if (persistence == null && deliveryDiagnostic != null) {
                     m.put("terminalDiagnostic", deliveryDiagnostic);
                     m.put("deliveryStatus", "delivery unverified");
                     text = !sawDelta && evt.get("result") instanceof String reply && !reply.isEmpty()

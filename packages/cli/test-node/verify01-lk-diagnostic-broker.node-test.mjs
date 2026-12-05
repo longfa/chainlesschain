@@ -134,6 +134,66 @@ test("LK reports an upstream error after the incomplete-stream trailer", () => {
   assert.throws(() => read(partial + trailer + upstream), /CHOICES_INVALID/);
 });
 
+test("LK delivers a sanitized in-stream failure after writing evidence and blocks replay", async (t) => {
+  const root = mkdtempSync(join(tmpdir(), "cc-lk-stream-failure-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const outputDir = join(root, "broker");
+  const code = "DIAGNOSTIC_LK_PROVIDER_ERROR";
+  const key = "offline-fixture-provider-secret";
+  const frame = (payload) => `data: ${JSON.stringify(payload)}\n\n`;
+  let calls = 0;
+  const broker = await createLkDiagnosticBroker({
+    outputDir,
+    key,
+    allowedTaskIds: ["verify-17"],
+    requestImpl: async () => {
+      calls++;
+      return {
+        status: 200,
+        raw: Buffer.from(
+          frame({
+            model: LK_BROKER.model,
+            choices: [{ index: 0, delta: { content: key } }],
+          }) + frame({ error: { type: "upstream_error", message: key } }),
+        ),
+      };
+    },
+  });
+  try {
+    broker.beginTask("verify-17");
+    const send = () =>
+      fetch(`${broker.baseUrl}/chat/completions`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${broker.childKey}`,
+        },
+        body: JSON.stringify({ ...request, stream: true }),
+      });
+    const first = await send();
+    assert.equal(first.status, 200);
+    assert.match(first.headers.get("content-type"), /^text\/event-stream/u);
+    assert.equal(
+      await first.text(),
+      frame({ error: { type: "upstream_error" } }),
+    );
+    const receipt = JSON.parse(
+      readFileSync(join(outputDir, "request-1.receipt.json"), "utf8"),
+    );
+    assert.equal(receipt.errorCode, code);
+    assert.equal(receipt.response.status, 200);
+    assert.equal(receipt.providerStreamError, "upstream_error");
+    assert.equal(receipt.usage, null);
+    assert.equal(broker.taskStatus("verify-17").passed, false);
+    const second = await send();
+    assert.equal(second.status, 403);
+    assert.deepEqual(await second.json(), { error: { message: code } });
+    assert.equal(calls, 1);
+  } finally {
+    await broker.close();
+  }
+});
+
 test("LK checks separately reported reasoning against the total and output limit", () => {
   // Terminal usage from the first Linux VS Code journey in Actions run 45363579053.
   const usage = {

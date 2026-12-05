@@ -5,6 +5,8 @@ import {
 
 export const NATIVE_DELIVERY_RECOVERY_POLICY = "native-delivery-recovery-v1";
 export const NATIVE_DELIVERY_FIRST_PASS_POLICY = "native-delivery-recovery-v2";
+export const NATIVE_DELIVERY_STATIC_PREFLIGHT_POLICY =
+  "native-delivery-recovery-v3";
 export const NATIVE_DELIVERY_RECOVERY_ENTRIES = Object.freeze([
   "cli",
   "jetbrains",
@@ -14,12 +16,14 @@ export const NATIVE_DELIVERY_RECOVERY_ENTRIES = Object.freeze([
 export function isNativeDeliveryRecoveryPolicy(policy) {
   return (
     policy === NATIVE_DELIVERY_RECOVERY_POLICY ||
-    policy === NATIVE_DELIVERY_FIRST_PASS_POLICY
+    policy === NATIVE_DELIVERY_FIRST_PASS_POLICY ||
+    policy === NATIVE_DELIVERY_STATIC_PREFLIGHT_POLICY
   );
 }
 
 export function canContinueNativeDelivery(policy, entry) {
-  return policy === NATIVE_DELIVERY_FIRST_PASS_POLICY
+  return policy === NATIVE_DELIVERY_FIRST_PASS_POLICY ||
+    policy === NATIVE_DELIVERY_STATIC_PREFLIGHT_POLICY
     ? NATIVE_DELIVERY_RECOVERY_ENTRIES.includes(entry)
     : policy === NATIVE_DELIVERY_RECOVERY_POLICY && entry === "cli";
 }
@@ -113,11 +117,30 @@ export async function createNativeDeliveryRecovery(options, env = process.env) {
       const receipt = await verifyDelivery(cwd, before, {
         signal: options.signal,
       });
-      const firstPass = policy === NATIVE_DELIVERY_FIRST_PASS_POLICY;
+      const firstPass = policy !== NATIVE_DELIVERY_RECOVERY_POLICY;
       const pending = receipt.files.filter(
         ({ status }) => status === "unchanged",
       );
-      if (!pending.length) return null;
+      if (!pending.length) {
+        if (policy !== NATIVE_DELIVERY_STATIC_PREFLIGHT_POLICY) return null;
+        const { inspectNativeCandidate } =
+          await import("./native-candidate-static-preflight.js");
+        const issues = await inspectNativeCandidate(
+          cwd,
+          receipt.files,
+          options.signal,
+        );
+        if (!issues.length || options.signal?.aborted) return null;
+        continued = true;
+        return {
+          kind: "candidate-static-preflight-continuation",
+          attempt: 1,
+          remainingModelTurns: remaining,
+          files: receipt.files,
+          issues,
+          prompt: `Static readback found potential syntax or missing declaration/import issues in the expected test files: ${JSON.stringify(issues)}. Check the indicated lines and correct confirmed issues using the existing tools and write scope, then finish this same task. Tests have not run.`,
+        };
+      }
       continued = true;
       return {
         kind: "unchanged-delivery-continuation",

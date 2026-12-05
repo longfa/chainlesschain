@@ -842,7 +842,8 @@ export async function createBoundedDiagnosticBroker(options, profile) {
     }
     pending = true;
     let row = null,
-      captured = null;
+      captured = null,
+      streamError = null;
     try {
       const chunks = [];
       let bytes = 0;
@@ -975,7 +976,13 @@ export async function createBoundedDiagnosticBroker(options, profile) {
               ? error.message
               : "DIAGNOSTIC_INVALID_RESPONSE_USAGE_UNKNOWN";
       }
-      if (row) row.errorCode = poisoned || active.errorCode;
+      if (row) {
+        row.errorCode = poisoned || active.errorCode;
+        if (row.responseMode === "sse" && captured?.status === 200) {
+          streamError = profile.safeStreamError?.(error);
+          if (streamError) row.providerStreamError = streamError;
+        }
+      }
     } finally {
       try {
         if (row) {
@@ -1004,7 +1011,12 @@ export async function createBoundedDiagnosticBroker(options, profile) {
       pending = false;
       // Never expose a successful terminal to the product until both raw
       // response and complete receipt have been durably written.
-      if (poisoned || active?.errorCode)
+      if (streamError && poisoned === row?.errorCode && !res.destroyed) {
+        res.writeHead(200, { "Content-Type": "text/event-stream" });
+        res.end(
+          `data: ${JSON.stringify({ error: { type: streamError } })}\n\n`,
+        );
+      } else if (poisoned || active?.errorCode)
         rejectLocal(poisoned || active.errorCode);
       else if (!res.destroyed) {
         res.writeHead(200, {

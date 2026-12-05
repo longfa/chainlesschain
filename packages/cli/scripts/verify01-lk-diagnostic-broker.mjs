@@ -196,6 +196,11 @@ export function lkDiagnosticStreamUsage(raw, body) {
       continue;
     }
     const event = parseDiagnosticJson(data);
+    if ([event?.error?.type, event?.error?.code].includes("upstream_error")) {
+      throw Object.assign(new Error("DIAGNOSTIC_LK_PROVIDER_ERROR"), {
+        providerStreamType: "upstream_error",
+      });
+    }
     check(event && !Object.hasOwn(event, "error"), "PROVIDER_ERROR");
     check(!awaitingProviderError, "CHOICES_INVALID");
     if (event.model !== undefined) {
@@ -287,6 +292,8 @@ export async function createLkDiagnosticBroker(options) {
       requestFixedDiagnosticEndpoint(body, key, config, policy),
     body: lkDiagnosticBody,
     sseUsage: lkDiagnosticStreamUsage,
+    safeStreamError: (error) =>
+      error.providerStreamType === "upstream_error" ? "upstream_error" : null,
     jsonUsage: lkDiagnosticJsonUsage,
     estimateField: "tokenOnlyEstimateUsd",
     billedField: "actualBilledCostUsd",
