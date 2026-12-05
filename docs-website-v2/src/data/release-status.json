@@ -27,17 +27,17 @@
   "openVsxDownloadsMilestone": "70,000+",
   "openVsxDownloadsDisplayZh": "7 万+",
   "openVsxDownloadsDisplayEn": "70K+",
-  "jetBrainsMarketplaceVersion": "0.4.222",
+  "jetBrainsMarketplaceVersion": "0.4.223",
   "sourceJetBrainsVersion": "0.4.223",
   "vsCodeReleaseCommit": "8673199f997a8699e057c6c2634c5546e442bb21",
   "lastFullyGatedVsCodeVersion": "0.37.211",
-  "lastFullyGatedJetBrainsVersion": "0.4.222",
+  "lastFullyGatedJetBrainsVersion": "0.4.223",
   "sessionCoreVersion": "0.3.27",
   "contextMemoryKernelVersion": "0.1.12",
   "personalDataHubVersion": "0.4.66",
   "coreDbVersion": "0.1.5",
-  "jetBrainsRecommendedCliVersion": "0.166.174",
-  "jetBrainsReleaseCommit": "d066d5656400f0d45563eb1eec8f52d7c6886c26",
+  "jetBrainsRecommendedCliVersion": "0.166.175",
+  "jetBrainsReleaseCommit": "8673199f997a8699e057c6c2634c5546e442bb21",
   "unpublishedCliVersions": [
     "0.166.23",
     "0.166.27",
@@ -55,8 +55,8 @@
     "0.166.134",
     "0.166.137"
   ],
-  "jetBrainsCandidateStatus": "JetBrains 0.4.223 is undergoing further host verification.",
-  "jetBrainsCandidateStatusZh": "JetBrains 0.4.223 正在做宿主复验。",
+  "jetBrainsCandidateStatus": "JetBrains 0.4.223 is listed and its public download has been verified.",
+  "jetBrainsCandidateStatusZh": "JetBrains 0.4.223 已上架并通过商店下载核验。",
   "sourceSessionCoreVersion": "0.3.27",
   "sourcePersonalDataHubVersion": "0.4.66",
   "productVersion": "v5.0.3.145",
@@ -74,7 +74,7 @@
   "remainingUnaccepted": 4,
   "releaseEvidence": "https://github.com/longfa/chainlesschain/actions/runs/47501202511",
   "taskEvidence": "https://github.com/chainlesschain/chainlesschain/blob/df9295e33ad04aec0aa74cab4dd242766d5556a4/docs/research/cli/verify01-36-plus-9-task-list.md",
-  "sourceSnapshotStatus": "CLI 0.166.175 and Open VSX 0.37.211 are available and paired. JetBrains Marketplace lists 0.4.222 with recommended CLI 0.166.174. JetBrains 0.4.223 is undergoing further verification.",
+  "sourceSnapshotStatus": "CLI 0.166.175, Open VSX 0.37.211, and JetBrains 0.4.223 are publicly available. Both extensions recommend CLI 0.166.175.",
   "currentReleaseModelTaskRetest": "OFFLINE_REGRESSION_ONLY",
   "verify01PaidRetest": {
     "cliVersion": "0.166.174",
@@ -141,7 +141,7 @@
       "receiptUrl": "https://github.com/chainlesschain/chainlesschain/blob/08ffc589ec0f0c7ad5af87eb54c5efcce739a2f9/docs/research/cli/evidence/release108-public/publication.json"
     }
   },
-  "jetBrainsUpdateId": 1232330,
+  "jetBrainsUpdateId": 1232700,
   "historicalTaskRetestRelease": "0.166.138",
   "upgradeGuide": "https://docs.chainlesschain.com/chainlesschain/cli-ide-update-2026-12-05-175.html",
   "recoveryGuide": "https://docs.chainlesschain.com/chainlesschain/agent-input-and-recovery.html",
@@ -939,7 +939,7 @@
       "zipEntryContentsIdentical": true
     }
   },
-  "jetBrainsPublicRecommendedCliVersion": "0.166.174",
+  "jetBrainsPublicRecommendedCliVersion": "0.166.175",
   "jetBrainsCandidatePublicationStatus": "public-verified",
   "release167Channels": {
     "cli": {

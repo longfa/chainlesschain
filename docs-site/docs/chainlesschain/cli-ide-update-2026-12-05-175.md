@@ -2,9 +2,9 @@
 
 ## 概述
 
-CLI **0.166.175** 和 Open VSX **0.37.211** 已发布并配对。JetBrains 公开版为 **0.4.222**，推荐 CLI **0.166.174**。JetBrains **0.4.223** 正在复验。
+CLI **0.166.175**、Open VSX **0.37.211** 和 JetBrains **0.4.223** 已公开。两个插件都推荐 CLI 0.166.175。
 
-[npm](https://www.npmjs.com/package/chainlesschain/v/0.166.175) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.211) · [JetBrains 下载](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1232330)
+[npm](https://www.npmjs.com/package/chainlesschain/v/0.166.175) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.211) · [JetBrains 下载](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1232700)
 
 ## 使用示例
 
@@ -38,7 +38,7 @@ CLI 与插件通过 JSON 行协议交换运行状态。交付预检按文件内�
 
 公开 CLI 0.166.174 的 36+9 评测首次严格通过 35/45，独立首次运行通过 5/9。八项候选测试修复在断网 Docker 回放中全部通过。0.166.175 的下一轮完整首过结果待实测。
 
-两套 npm 门禁的 Linux、Windows 和 macOS 作业均通过。 [npm 发布](https://github.com/longfa/chainlesschain/actions/runs/47499252810) · [npm 独立回读](https://github.com/longfa/chainlesschain/actions/runs/47501202511) · [Open VSX 发布](https://github.com/longfa/chainlesschain/actions/runs/47501415812) · [JetBrains 候选验证](https://github.com/longfa/chainlesschain/actions/runs/47501415511)
+两套 npm 门禁的 Linux、Windows 和 macOS 作业均通过。 [npm 发布](https://github.com/longfa/chainlesschain/actions/runs/47499252810) · [npm 独立回读](https://github.com/longfa/chainlesschain/actions/runs/47501202511) · [Open VSX 发布](https://github.com/longfa/chainlesschain/actions/runs/47501415812) · [JetBrains 发布](https://github.com/longfa/chainlesschain/actions/runs/47501415511)
 
 ## 安全考虑
 

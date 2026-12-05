@@ -112,9 +112,9 @@ sudo apt install ./chainlesschain-desktop-vue_5.0.3-alpha.145_amd64.deb
 | IDE                | 配套插件版本          | 商店入口                                                                              |
 | ------------------ | --------------------- | ------------------------------------------------------------------------------------- |
 | VS Code 兼容编辑器 | Open VSX **0.37.211** | [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.211) |
-| JetBrains          | **0.4.222**           | [公开下载](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1232330)   |
+| JetBrains          | **0.4.223**           | [公开下载](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1232700)   |
 
-CLI **0.166.175**、Open VSX **0.37.211** 和 JetBrains **0.4.222** 已公开。Open VSX 推荐此 CLI。JetBrains 0.4.222 推荐 CLI 0.166.174。升级后重启宿主，通过 Doctor 核对 CLI 路径。 [IDE 指南](./ide-plugin)
+CLI **0.166.175**、Open VSX **0.37.211** 和 JetBrains **0.4.223** 已公开。两个插件都推荐此 CLI。升级后重启宿主，通过 Doctor 核对 CLI 路径。 [IDE 指南](./ide-plugin)
 
 ## 移动端安装
 
