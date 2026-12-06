@@ -1,5 +1,10 @@
 # Changelog — ChainlessChain IDE Bridge (JetBrains)
 
+## [0.4.226] - Candidate
+
+- Refresh the Sessions Workbench projection on the action's background thread so the new state can reach the UI without a second dispatch to the thread pool.
+- Recommend CLI 0.166.177 for opted-in verification with saved-test corrections.
+
 ## [0.4.225] - Candidate
 
 - Recommend CLI 0.166.177 to preserve saved-test correction instructions through the last available turn in opted-in verification sessions.
