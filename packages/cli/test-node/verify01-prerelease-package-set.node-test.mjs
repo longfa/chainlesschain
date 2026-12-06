@@ -5,7 +5,6 @@ import os from "node:os";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import yaml from "js-yaml";
 import {
   prereleasePackageBinding,
   verifyPrereleaseArtifactMetadata,
@@ -379,15 +378,29 @@ test("the actual candidate download command expands the manifest on Windows and 
     ),
     "utf8",
   );
-  const { jobs } = yaml.load(workflow, { schema: yaml.JSON_SCHEMA });
-  const step = jobs.generate.steps.find(
-    ({ name }) =>
-      name ===
-      "Download and verify explicitly selected prerelease CLI and IDE packages",
+  // The campaign validator installs only the operator workspace dependencies.
+  // Scope the assertion to this step and its folded command, up to the next step.
+  const lines = workflow.split(/\r?\n/u);
+  const start = lines.indexOf(
+    "      - name: Download and verify explicitly selected prerelease CLI and IDE packages",
   );
-  assert.ok(step, "the prerelease download step is present");
-  assert.equal(step.shell, "bash");
-  const run = step.run
+  assert.notEqual(start, -1, "the prerelease download step is present");
+  const end = lines.findIndex(
+    (line, index) => index > start && line.startsWith("      - "),
+  );
+  assert.notEqual(
+    end,
+    -1,
+    "the next workflow step bounds the download command",
+  );
+  const step = lines.slice(start + 1, end);
+  assert.ok(step.includes("        shell: bash"));
+  const command = step.indexOf("        run: >-");
+  assert.notEqual(command, -1, "the download command uses a folded scalar");
+  const run = step
+    .slice(command + 1)
+    .map((line) => line.trim())
+    .join(" ")
     .replace(
       "node packages/cli/scripts/verify01-prerelease-package-set.mjs",
       "node argv-probe.cjs",
@@ -425,7 +438,7 @@ test("the actual candidate download command expands the manifest on Windows and 
       timeout: 15000,
     });
   };
-  const actual = execute(step.shell);
+  const actual = execute("bash");
   assert.equal(actual.status, 0, actual.stderr);
   const args = JSON.parse(actual.stdout);
   assert.equal(args[0], manifest);
