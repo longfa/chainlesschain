@@ -1,5 +1,9 @@
 # Changelog — ChainlessChain IDE Bridge (VS Code)
 
+## [0.37.213] - Candidate
+
+- Recommend CLI 0.166.177 to preserve saved-test correction instructions through the last available turn in opted-in verification sessions.
+
 ## [0.37.212] - Candidate
 
 - Recommend CLI 0.166.176 for opted-in verification with saved-test diagnostics and one bounded correction.

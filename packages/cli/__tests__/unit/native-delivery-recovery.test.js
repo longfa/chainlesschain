@@ -513,6 +513,35 @@ it("does not continue a changed delivery or opt in a historical execution", asyn
   ).toBe(false);
 });
 
+it("keeps a syntax repair active on the last VS Code turn", async () => {
+  vi.stubEnv(
+    "CC_VERIFY01_RECOVERY_POLICY",
+    NATIVE_DELIVERY_EXECUTION_PREFLIGHT_POLICY,
+  );
+  vi.stubEnv("CC_VERIFY01_RECOVERY_ENTRY", "vscode");
+  vi.stubEnv("CC_VERIFY01_CANDIDATE_PREFLIGHT_DIR", workspace);
+  const file = "candidate.test.js";
+  vi.stubEnv("CC_FORMAL_QUALITY_EVAL_ALLOWED_FILES", JSON.stringify([file]));
+  fs.writeFileSync(path.join(workspace, file), "// placeholder\n");
+  const broken = "it('probe', () => {\n";
+  replies = [
+    write(file, broken),
+    write(file, broken),
+    { role: "assistant", content: "Incomplete." },
+  ];
+  const { events } = await drive(3);
+  expect(requests).toHaveLength(3);
+  expect(events.filter(({ kind }) => kind?.endsWith("-continuation"))).toEqual([
+    expect.objectContaining({
+      kind: "candidate-static-preflight-continuation",
+      remainingModelTurns: 2,
+    }),
+  ]);
+  expect(JSON.stringify(requests[2])).not.toContain(
+    "Stop exploration and summarize",
+  );
+});
+
 it.each(["cli", "vscode", "jetbrains"])(
   "%s receives an isolated execution diagnostic with two turns left",
   async (entry) => {
@@ -579,6 +608,9 @@ it.each(["cli", "vscode", "jetbrains"])(
         }),
       ]);
       expect(JSON.stringify(requests[1])).not.toContain(response.stdout);
+      expect(JSON.stringify(requests[2])).not.toContain(
+        "Stop exploration and summarize",
+      );
       expect(fs.readFileSync(path.join(workspace, file), "utf8")).toBe(
         repaired,
       );

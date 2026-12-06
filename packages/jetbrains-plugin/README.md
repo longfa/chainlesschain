@@ -2,7 +2,7 @@
 
 ## Release compatibility
 
-Plugin **0.4.224** recommends `chainlesschain@0.166.176`. Install it with `npm i -g chainlesschain@0.166.176 --registry https://registry.npmjs.org`, restart the IDE, and run Doctor. The paired CLI offers saved-test diagnostics and one bounded correction in opted-in verification sessions. [Marketplace versions](https://plugins.jetbrains.com/plugin/32208-chainlesschain-ide/versions)
+Plugin **0.4.225** recommends `chainlesschain@0.166.177`. Install it with `npm i -g chainlesschain@0.166.177 --registry https://registry.npmjs.org`, restart the IDE, and run Doctor. When an opted-in verification session reports a saved-test issue, the paired CLI keeps the correction instruction active through the final model turn. [Marketplace versions](https://plugins.jetbrains.com/plugin/32208-chainlesschain-ide/versions)
 
 ## Current Marketplace release
 

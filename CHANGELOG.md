@@ -11,6 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed - cc CLI 0.166.177 and IDE pairing (candidate, 2026-12-06)
+
+- Preserve the test correction instruction through the final available model turn in opted-in VERIFY01 sessions.
+- Back off on JetBrains test preparation failures caused by Maven classpath rate limiting.
+- Pair CLI 0.166.177 with Open VSX 0.37.213 and JetBrains 0.4.225.
+
 ### Fixed - cc CLI 0.166.176 and IDE pairing (candidate, 2026-12-05)
 
 - Detect CommonJS imports of Vitest in saved candidate tests before delivery.

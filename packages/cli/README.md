@@ -1,6 +1,12 @@
 # chainlesschain CLI
 
-## Current release
+## CLI 0.166.177 and IDE pairing
+
+This package is **0.166.177**. Install with `npm i -g chainlesschain@0.166.177 --registry https://registry.npmjs.org`, restart the host, and run `cc doctor`. The matching IDE versions are Open VSX **0.37.213** and JetBrains **0.4.225**. The IDE releases follow npm publication. [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.177)
+
+When opted-in VERIFY01 sessions receive a candidate test diagnosis, the remaining model turns retain the correction instruction. The existing model and request budgets still apply. Release limits are **NOT_PAID_READY**, **NOT_ADMITTED**, and automatic promotion **HOLD**. [Trigger and evaluation evidence](https://github.com/longfa/chainlesschain/tree/main/docs/research/cli/verify01-lk-public176-20261206)
+
+## Public CLI 0.166.176
 
 CLI **0.166.176**, Open VSX **0.37.212**, and JetBrains **0.4.224** are publicly available. Both extensions recommend CLI 0.166.176. Install with `npm i -g chainlesschain@0.166.176 --registry https://registry.npmjs.org`, restart the host, and run `cc doctor`. [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.176) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.212) · [JetBrains download](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1233021) · [Upgrade notes](https://docs.chainlesschain.com/chainlesschain/cli-ide-update-2026-12-06-176.html)
 

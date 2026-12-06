@@ -1,7 +1,7 @@
 <idea-plugin>
     <id>com.chainlesschain.ide</id>
     <name>ChainlessChain IDE Bridge</name>
-  <version>0.4.224</version>
+  <version>0.4.225</version>
     <vendor url="https://github.com/chainlesschain/chainlesschain">ChainlessChain</vendor>
 
     <description><![CDATA[
@@ -65,8 +65,8 @@
          overrides this element). Do NOT hand-edit — edit CHANGELOG.md instead.
          The content below is only a fallback if the gradle render fails. -->
     <change-notes><![CDATA[
-        <b>0.4.224</b> pairs with CLI 0.166.176 for saved-test diagnostics and
-        one correction within the configured budget in opted-in verification sessions.
+        <b>0.4.225</b> pairs with CLI 0.166.177. In opted-in verification sessions,
+        the final available turn stays focused on correcting a reported test issue.
         <br/><br/>
         <b>0.4.29 / 0.4.30</b> — fix: <b>"Configure LLM" now pre-fills your config</b>
         — no more re-typing model+key. The wizard pre-fills your current model, base

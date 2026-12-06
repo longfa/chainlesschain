@@ -3,6 +3,19 @@
   "releases": [
     {
       "productVersion": null,
+      "cliVersion": "0.166.177",
+      "cliVersions": ["0.166.177"],
+      "date": "2026-12-06",
+      "title": "",
+      "sections": [
+        {
+          "heading": "Fixed - cc CLI 0.166.177 and IDE pairing (candidate, 2026-12-06)",
+          "body": "- Preserve the test correction instruction through the final available model turn in opted-in VERIFY01 sessions.\n- Back off on JetBrains test preparation failures caused by Maven classpath rate limiting.\n- Pair CLI 0.166.177 with Open VSX 0.37.213 and JetBrains 0.4.225."
+        }
+      ]
+    },
+    {
+      "productVersion": null,
       "cliVersion": "0.166.176",
       "cliVersions": ["0.166.176"],
       "date": "2026-12-05",

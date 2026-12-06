@@ -117,7 +117,7 @@ export async function createNativeDeliveryRecovery(options, env = process.env) {
     options.fileMutationScope.allowedPaths,
     options.signal,
   );
-  let continued = false;
+  let continuationKind = null;
   let executionRequested = false;
   const deliveryCheckpoint = createDeliveryCheckpoint(
     cwd,
@@ -125,7 +125,11 @@ export async function createNativeDeliveryRecovery(options, env = process.env) {
     options.signal,
   );
   async function continuation(remaining, completeOnly = false) {
-    if (!canContinueNativeDelivery(policy, entry) || continued || remaining < 1)
+    if (
+      !canContinueNativeDelivery(policy, entry) ||
+      continuationKind ||
+      remaining < 1
+    )
       return null;
     const receipt = await verifyDelivery(cwd, before, {
       signal: options.signal,
@@ -174,9 +178,9 @@ export async function createNativeDeliveryRecovery(options, env = process.env) {
           )
         )
           return null;
-        continued = true;
+        continuationKind = CANDIDATE_PREFLIGHT_CONTINUATION;
         return {
-          kind: CANDIDATE_PREFLIGHT_CONTINUATION,
+          kind: continuationKind,
           attempt: 1,
           remainingModelTurns: remaining,
           files: receipt.files,
@@ -184,9 +188,9 @@ export async function createNativeDeliveryRecovery(options, env = process.env) {
           prompt: candidatePreflightPrompt(issue),
         };
       }
-      continued = true;
+      continuationKind = "candidate-static-preflight-continuation";
       return {
-        kind: "candidate-static-preflight-continuation",
+        kind: continuationKind,
         attempt: 1,
         remainingModelTurns: remaining,
         files: receipt.files,
@@ -194,9 +198,9 @@ export async function createNativeDeliveryRecovery(options, env = process.env) {
         prompt: `Static readback found potential syntax, declaration, or test loading issues in the expected test files: ${JSON.stringify(issues)}. For vitest-commonjs-require, use an ESM import or dynamic import of Vitest. Check the indicated lines and correct confirmed issues using the existing tools and write scope, then finish this same task. Tests have not run.`,
       };
     }
-    continued = true;
+    continuationKind = "unchanged-delivery-continuation";
     return {
-      kind: "unchanged-delivery-continuation",
+      kind: continuationKind,
       attempt: 1,
       remainingModelTurns: remaining,
       files: receipt.files,
@@ -209,6 +213,11 @@ export async function createNativeDeliveryRecovery(options, env = process.env) {
     policy,
     before,
     async checkpoint(remaining, consecutiveReadOnlyRounds) {
+      if (
+        continuationKind &&
+        continuationKind !== "unchanged-delivery-continuation"
+      )
+        return null;
       // Check a completed draft while a write and final reply still fit.
       if (executionPreflight && !executionRequested && remaining === 2) {
         const repair = await continuation(remaining, true);
