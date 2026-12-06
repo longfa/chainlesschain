@@ -2,7 +2,7 @@
 
 CLI **0.166.177** 与 Open VSX **0.37.213** 已公开。JetBrains 当前公开版 **0.4.224** 推荐 CLI **0.166.176**。候选 **0.4.226** 正在验证，推荐 CLI **0.166.177**。 [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.177) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.213) · [JetBrains](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1233021)
 
-`native-delivery-recovery.js` 在剩余四轮和两轮时核对已声明的交付文件。只从已保存且摘要相符的候选读取诊断。已经发出候选修正指令时，后续通用收尾提醒不会覆盖它。
+显式启用 VERIFY01 时，`native-delivery-recovery.js` 在剩余四轮和两轮时核对已声明的交付文件。只从已保存且摘要相符的候选读取诊断。已经发出候选修正指令时，后续通用收尾提醒不会覆盖它。
 
 `native-candidate-static-preflight.js` 识别 Vitest 的标准全局变量，并为普通回调内的 `await` 提供具体诊断。配置隔离环境的 Linux 宿主沿用一次候选执行检查，继续校验候选文件摘要，使用固定镜像、断网容器和只读工作区。Windows 与 macOS 使用静态检查，独立验收依据冻结项目运行行为对照。
 
