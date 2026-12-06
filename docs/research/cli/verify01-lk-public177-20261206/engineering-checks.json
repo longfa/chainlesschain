@@ -35,6 +35,29 @@
       "cause": "The candidate called AgentRouter dispatch without the required authenticated composition. Preflight reported a generic execution failure, then the model spent the remaining four rounds reading and never updated the diagnosed file.",
       "replay": "Both delivered tests fail on the frozen project at the authentic admission prerequisite. The regression reproduces the late read-only sequence and tests the retry checkpoint with both one and two prior read-only turns.",
       "change": "Report the fixed prerequisite category in the candidate diagnostic. After two unchanged read-only turns, keep targeted reads and scoped edits available while pausing broad searches for the repair turn."
+    },
+    {
+      "sample": "verify-33",
+      "stage": "generation",
+      "job": "https://github.com/longfa/chainlesschain/actions/runs/47663797452/job/146145302502",
+      "delivery": "https://github.com/longfa/chainlesschain/actions/runs/47663797452/artifacts/15997240448",
+      "deliveryDigest": "sha256:044588547a2e9ea06c9348262518902d1103f4a68c16c2b34f8d37fa1854bbca",
+      "cause": "The candidate counted messages in the entire document, including the rendered JavaScript source. It also omitted the active tab and the matching draft-save acknowledgement required to complete attachment preview. The agent spent the four remaining model turns reading after isolated preflight reported the first assertion failure.",
+      "replay": "On the frozen Linux checker, baseline passed 18 of 18. The original candidate failed all six assertions. The engineering candidate reads the visible transcript, completes the host message exchange and checks the exact byte limit and the one-byte overflow in the host message. It passed all seven checks and rejected reset-byte-budget-for-each-image with one failing assertion.",
+      "repairedCandidateDigest": "sha256:e59a6829de6513ceeec4d7e0f115eb3651af3539cec273ac77086644c88ca325",
+      "change": "The shared CLI repair checkpoint now limits repeated broad searches after an execution diagnostic, with the existing write scope and model budget. The trigger sequence reaches the new checkpoint two turns before the limit. The engineering candidate replay does not measure the next version's live behavior."
+    }
+  ],
+  "localAcceptanceReplays": [
+    {
+      "sample": "first-run-win32-jetbrains",
+      "task": "verify-03",
+      "delivery": "https://github.com/longfa/chainlesschain/actions/runs/47663797452/artifacts/15995536664",
+      "candidateDigest": "sha256:f0ed7c99f4f54370608f647e2488e6adcffee89b4b93b6df0617d0f830564855",
+      "repairedCandidateDigest": "sha256:6aff6482265d3a48a9def85b3b4d3ef58d3081b5c80da59612cd662da1aebd52",
+      "cause": "The candidate treated catalog-listed Haiku and Sonnet releases as unknown and expected a generic Opus match for the more specific Opus 4.8 entry.",
+      "replay": "The frozen baseline passed 34 of 34. The original candidate passed two of five. The engineering candidate proves its unknown fixtures are absent from the exact catalog and expects the longest applicable known match. It passed five of five and rejected the planned unknown-opus-inherits-legacy-price control.",
+      "status": "Local reproduction. The campaign's independent acceptance verdict is pending."
     }
   ],
   "regressionChecks": {
