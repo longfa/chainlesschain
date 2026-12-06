@@ -105,8 +105,8 @@ const items = english
     </p>
     <p class="mt-3 text-sm text-muted">
       {english
-        ? `Paid VERIFY01 retest on CLI ${paidRetest.cliVersion}: all ${paidRetest.total} tasks ran on their planned operating systems. ${paidRetest.strictAccepted}/${paidRetest.total} passed strict acceptance on the first attempt, versus ${paidRetest.previousFirstAttemptAccepted}/${paidRetest.total}. Independent first runs passed ${paidRetest.firstRunAccepted}/${paidRetest.firstRunTotal}. Among the ${paidRetest.matchedHostTotal} samples with the same OS, architecture and entry point, final passes changed from ${paidRetest.matchedHostPreviousAccepted} to ${paidRetest.matchedHostAccepted}.`
-        : `公开 CLI ${paidRetest.cliVersion} 的 36+9 付费复测覆盖原计划操作系统上的全部 ${paidRetest.total} 项。首次严格通过 ${paidRetest.strictAccepted}/${paidRetest.total}，上一轮为 ${paidRetest.previousFirstAttemptAccepted}/${paidRetest.total}。独立首次运行通过 ${paidRetest.firstRunAccepted}/${paidRetest.firstRunTotal}。系统、架构和入口一致的 ${paidRetest.matchedHostTotal} 项中，最终通过数从 ${paidRetest.matchedHostPreviousAccepted} 变为 ${paidRetest.matchedHostAccepted}。`}
+        ? `Paid VERIFY01 retest on CLI ${paidRetest.cliVersion}: five macOS JetBrains samples ran on Windows. ${paidRetest.strictAccepted}/${paidRetest.total} passed strict acceptance on the first attempt, versus ${paidRetest.previousFirstAttemptAccepted}/${paidRetest.total}. Independent first runs passed ${paidRetest.firstRunAccepted}/${paidRetest.firstRunTotal}. Among the ${paidRetest.matchedHostTotal} samples with the same OS, architecture and entry point, final passes changed from ${paidRetest.matchedHostPreviousAccepted} to ${paidRetest.matchedHostAccepted}.`
+        : `公开 CLI ${paidRetest.cliVersion} 的 36+9 付费复测中有五个 macOS JetBrains 样本由 Windows 执行。首次严格通过 ${paidRetest.strictAccepted}/${paidRetest.total}，上一轮为 ${paidRetest.previousFirstAttemptAccepted}/${paidRetest.total}。独立首次运行通过 ${paidRetest.firstRunAccepted}/${paidRetest.firstRunTotal}。系统、架构和入口一致的 ${paidRetest.matchedHostTotal} 项中，最终通过数从 ${paidRetest.matchedHostPreviousAccepted} 变为 ${paidRetest.matchedHostAccepted}。`}
       <a class="text-ember hover:underline" href={paidRetest.reportUrl}>{english ? "Sample results ↗" : "逐项结果 ↗"}</a>
     </p>
     <p class="mt-3 text-sm text-muted">
@@ -116,8 +116,8 @@ const items = english
       <a class="text-ember hover:underline" href={prereleaseRetest.evidence}>{english ? "Prerelease evidence ↗" : "预发布评测记录 ↗"}</a>
     </p>
     <p class="mt-3 text-sm text-muted">
-      {english ? "Opted-in VERIFY01 runs detect Vitest load errors before delivery. A configured Linux host can run isolated candidate tests and offer one correction." : "显式启用的 VERIFY01 增加 Vitest 加载检查，配置了隔离环境的 Linux 宿主可在交付前运行候选测试并反馈一次修正。"}
-      <a class="text-ember hover:underline" href="https://github.com/longfa/chainlesschain/blob/e8d73d54d98e7d77b46ba70e6332f370d7657f33/docs/research/cli/verify01-lk-public175-20261205/next-release.md">{english ? "Failure analysis ↗" : "失败复盘 ↗"}</a>
+      {english ? "Opted-in VERIFY01 sessions check saved tests earlier, recognize Vitest globals, and retain an active diagnosis through the final turn." : "显式启用 VERIFY01 时，CLI 提前检查候选测试，识别 Vitest 全局变量，并向最后一轮保留诊断和修正指令。"}
+      <a class="text-ember hover:underline" href="https://github.com/longfa/chainlesschain/tree/c28a493045937c9d485fa32dedd49f29bdea3b56/docs/research/cli/verify01-lk-public176-20261206">{english ? "Failure analysis ↗" : "失败复盘 ↗"}</a>
     </p>
     <p class="mt-3 text-sm text-muted">
       {english

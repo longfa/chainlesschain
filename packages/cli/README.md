@@ -1,10 +1,12 @@
 # chainlesschain CLI
 
-## CLI 0.166.177 and IDE pairing
+## Public CLI 0.166.177 and IDE pairing
 
-This package is **0.166.177**. Install with `npm i -g chainlesschain@0.166.177 --registry https://registry.npmjs.org`, restart the host, and run `cc doctor`. The matching IDE versions are Open VSX **0.37.213** and JetBrains **0.4.225**. The IDE releases follow npm publication. [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.177)
+CLI **0.166.177** and Open VSX **0.37.213** are public. Public JetBrains **0.4.224** recommends CLI **0.166.176**. Candidate **0.4.226** recommends CLI **0.166.177** and is undergoing validation. Install with `npm i -g chainlesschain@0.166.177 --registry https://registry.npmjs.org`, restart the host, and run `cc doctor`. [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.177) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.213) · [JetBrains public download](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1233021) · [Upgrade notes](https://docs.chainlesschain.com/chainlesschain/cli-ide-update-2026-12-06-177.html)
 
-In opted-in VERIFY01 sessions, the CLI checks a saved test candidate with four model turns remaining and checks drafts saved later with two turns remaining. A candidate diagnosis stays active through the final turn. The existing model and request budgets still apply. Release limits are **NOT_PAID_READY**, **NOT_ADMITTED**, and automatic promotion **HOLD**. [Trigger and evaluation evidence](https://github.com/longfa/chainlesschain/tree/main/docs/research/cli/verify01-lk-public176-20261206)
+Opted-in VERIFY01 sessions check saved tests earlier, recognize Vitest globals, and retain an active diagnosis through the final turn. CLI CI and CLI Strict Sandbox passed on Linux and Windows for the exact release commit. The npm gate records the macOS runner capacity deferral for CLI CI and CLI Strict Sandbox. Release limits are **NOT_PAID_READY**, **NOT_ADMITTED**, and **HOLD** for automatic promotion. [Publication evidence](../../docs/research/cli/evidence/release177-public/public-readback.json)
+
+Public CLI 0.166.176 scored **24/45** on its first strict attempt, including **1/9** independent first runs. Five macOS JetBrains samples ran on a Windows substitute. All 21 repaired samples passed the original acceptance rules on replay. [Sample results](https://github.com/longfa/chainlesschain/tree/c28a493045937c9d485fa32dedd49f29bdea3b56/docs/research/cli/verify01-lk-public176-20261206)
 
 ## Public CLI 0.166.176
 

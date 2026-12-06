@@ -1,0 +1,117 @@
+{
+  "observedAt": "2026-12-06T13:16:03.754Z",
+  "cli": {
+    "status": "verified-public",
+    "version": "0.166.177",
+    "source": "c28a493045937c9d485fa32dedd49f29bdea3b56",
+    "tag": "v-npm-0-166-177",
+    "publishRun": 47646478822,
+    "independentReadbackRun": 47648395791,
+    "gates": [
+      {
+        "workflow": "cli-ci.yml",
+        "name": "CLI CI",
+        "sha": "c28a493045937c9d485fa32dedd49f29bdea3b56",
+        "runId": 47636408007,
+        "runUrl": "https://github.com/longfa/chainlesschain/actions/runs/47636408007",
+        "conclusion": "success",
+        "platforms": ["linux", "windows"],
+        "deferredPlatforms": ["macos"],
+        "deferredJobs": [
+          "test-macos",
+          "Test-only PM exploration recovery three-OS aggregate"
+        ]
+      },
+      {
+        "workflow": "cli-strict-sandbox.yml",
+        "name": "CLI Strict Sandbox",
+        "sha": "c28a493045937c9d485fa32dedd49f29bdea3b56",
+        "runId": 47636411537,
+        "runUrl": "https://github.com/longfa/chainlesschain/actions/runs/47636411537",
+        "conclusion": "success",
+        "platforms": ["linux", "windows"],
+        "deferredPlatforms": ["macos"],
+        "deferredJobs": ["macOS native capability (macos-15)"]
+      }
+    ],
+    "archiveSha256": "a9611f2f4c5a28b2c07b7d33bd636554a9cac963006d8b715acf121126aa2908",
+    "archiveBytes": 9734401,
+    "integrity": "sha512-XdpkBiDJiZF0STol7fyHo4Vrr5aR0H2f1TpQlUI+vXJNydioEmiaIiZps2HVKXXfuJB0wNosivW3w5Gm13V9CA==",
+    "windowsInstall": {
+      "version": "0.166.177",
+      "registry": "https://registry.npmjs.org",
+      "commit": "c28a493045937c9d485fa32dedd49f29bdea3b56",
+      "platform": "win32",
+      "architecture": "x64",
+      "nodeVersion": "v22.20.0",
+      "executedAlias": "cc --version",
+      "installedReportedVersion": "0.166.177",
+      "checkedDirectPins": {
+        "@chainlesschain/context-memory-kernel": "0.1.12",
+        "@chainlesschain/core-config": "0.1.2",
+        "@chainlesschain/core-db": "0.1.5",
+        "@chainlesschain/core-env": "0.1.2",
+        "@chainlesschain/core-infra": "0.1.1",
+        "@chainlesschain/core-mtc": "0.2.3",
+        "@chainlesschain/core-multisig": "0.1.4",
+        "@chainlesschain/personal-data-hub": "0.4.66",
+        "@chainlesschain/session-core": "0.3.27",
+        "@chainlesschain/shared-logger": "0.1.1"
+      },
+      "installSeconds": 39
+    }
+  },
+  "openVsx": {
+    "channel": "open-vsx",
+    "version": "0.37.213",
+    "recommendedCli": "0.166.177",
+    "source": "c28a493045937c9d485fa32dedd49f29bdea3b56",
+    "workflow": "https://github.com/longfa/chainlesschain/actions/runs/47648561417",
+    "artifactId": 15986679645,
+    "artifactName": "chainlesschain-ide-vscode-candidate",
+    "artifactDigest": "sha256:c9267cea585d1ac985d71928de35f52e5f69bd289d09b52db840aa3919a3cbf1",
+    "publishRun": 47648561417,
+    "publishJob": "https://github.com/longfa/chainlesschain/actions/runs/47648561417/job/146082543586",
+    "tag": "ide-vscode-v0.37.213",
+    "public": {
+      "channel": "open-vsx",
+      "endpoint": "https://open-vsx.org/api/chainlesschain/chainlesschain-ide",
+      "status": "ready",
+      "version": "0.37.213",
+      "latest": "0.37.213",
+      "downloadable": true,
+      "listed": true,
+      "registryArchiveSha256": "6e2e51c84574547f49c56baecd5d4f7eb69ac2c1617bcfaecb7d1bdb916689d2",
+      "localArchiveSha256": "6e2e51c84574547f49c56baecd5d4f7eb69ac2c1617bcfaecb7d1bdb916689d2",
+      "contentSha256": "738fad1a74972bd32fa98734db72b44f9ff21667d9b54a7b1eb428c177c263b1"
+    }
+  },
+  "jetBrains": {
+    "status": "candidate-in-validation",
+    "version": "0.4.226",
+    "source": "497adfc31176fed40b019e19b0e6a02b0799ad0b",
+    "recommendedCli": "0.166.177",
+    "workflow": "https://github.com/longfa/chainlesschain/actions/runs/47652300567",
+    "latestPublic": {
+      "version": "0.4.224",
+      "recommendedCli": "0.166.176",
+      "updateId": 1233021,
+      "downloadUrl": "https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1233021",
+      "approved": true,
+      "listed": true,
+      "matchedEntries": 636,
+      "officialArchiveSha256": "65249df59423643ef25c3cd41436a8eff983495381951463944ae076829a579e",
+      "publicArchiveSha256": "7941c61abc8aaa3493e867b50153c150acc1a87d576d62cc201416b84528f1ee"
+    },
+    "precedingFailure": {
+      "attempt": 1,
+      "job": 146079285009,
+      "name": "macOS Intel 2025.2 Workbench needs_input P95",
+      "p95Ms": 2347,
+      "thresholdMs": 2000,
+      "sampleCount": 100,
+      "artifact": 15988392619,
+      "run": 47648561928
+    }
+  }
+}
