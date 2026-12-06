@@ -35,7 +35,8 @@ for site in docs design www; do
   test "$html_count" -ge "$minimum"
   if [ "$site" = www ]; then
     grep -Fq 'v5.0.3.145' "$dist/index.html"
-    grep -Fq '7 万+' "$dist/index.html"
+    grep -Fq '8 万+' "$dist/index.html"
+    grep -Fq '80K+' "$dist/en/index.html"
   fi
   if find "$dist" ! -type f ! -type d -print -quit | grep -q .; then
     echo "Build output contains a link or special file: $site" >&2
@@ -134,7 +135,12 @@ while IFS=$'\t' read -r site sha html files; do
   case "$site" in
     docs) required="$stage/chainlesschain/cli-ide-update-2026-12-06-177.html"; test -f "$stage/chainlesschain/agent-input-and-recovery.html" ;;
     design) required="$stage/release-runtime-update-2026-12-06-177.html" ;;
-    www) required="$stage/index.html"; grep -Fq 'v5.0.3.145' "$required"; grep -Fq '7 万+' "$required" ;;
+    www)
+      required="$stage/index.html"
+      grep -Fq 'v5.0.3.145' "$required"
+      grep -Fq '8 万+' "$required"
+      grep -Fq '80K+' "$stage/en/index.html"
+      ;;
   esac
   for value in 0.166.177 0.37.213 0.4.226 VERIFY01 NOT_PAID_READY; do
     grep -Fq "$value" "$required"
@@ -173,7 +179,7 @@ for site in docs design www; do
   done
 done
 grep -Fq 'v5.0.3.145' "$prefix-origin-www.html"
-grep -Fq '7 万+' "$prefix-origin-www.html"
+grep -Fq '8 万+' "$prefix-origin-www.html"
 trap - EXIT
 echo "DEPLOYED_ALL $stamp"
 REMOTE
