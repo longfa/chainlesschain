@@ -60,7 +60,7 @@ export default defineConfig({
           { text: "厂家管理系统", link: "/manufacturer/overview" },
           {
             text: "当前安装与升级",
-            link: "/chainlesschain/cli-ide-update-2026-12-05-175",
+            link: "/chainlesschain/cli-ide-update-2026-12-06-176",
           },
         ],
       },
@@ -1456,8 +1456,8 @@ export default defineConfig({
                   link: "/chainlesschain/cli-ide-update-2026-11-10-146",
                 },
                 {
-                  text: "12-05 .174 交付收尾与停止诊断",
-                  link: "/design/release-runtime-update-2026-12-05-175",
+                  text: "12-06 .176 候选测试预检",
+                  link: "/design/release-runtime-update-2026-12-06-176",
                 },
                 {
                   text: "11-30 .168 交付核对与终态诊断",
@@ -1690,8 +1690,8 @@ export default defineConfig({
               collapsed: true,
               items: [
                 {
-                  text: "12-05 .174 交付收尾与停止诊断",
-                  link: "/design/release-runtime-update-2026-12-05-175",
+                  text: "12-06 .176 候选测试预检",
+                  link: "/design/release-runtime-update-2026-12-06-176",
                 },
                 {
                   text: "11-30 .168 交付核对与终态诊断",

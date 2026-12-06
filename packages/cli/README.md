@@ -2,9 +2,11 @@
 
 ## Current release
 
-This package is **0.166.176**. Install with `npm i -g chainlesschain@0.166.176 --registry https://registry.npmjs.org`, restart the host, and run `cc doctor`. The matching IDE versions are Open VSX **0.37.212** and JetBrains **0.4.224**. The IDE releases follow npm publication. [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.176)
+CLI **0.166.176**, Open VSX **0.37.212**, and JetBrains **0.4.224** are publicly available. Both extensions recommend CLI 0.166.176. Install with `npm i -g chainlesschain@0.166.176 --registry https://registry.npmjs.org`, restart the host, and run `cc doctor`. [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.176) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.212) · [JetBrains download](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1233021) · [Upgrade notes](https://docs.chainlesschain.com/chainlesschain/cli-ide-update-2026-12-06-176.html)
 
-Opted-in VERIFY01 runs detect CommonJS imports of Vitest before delivery. A configured Linux host can run candidate tests in an isolated offline container and allow one correction within the existing budget. Independent acceptance still determines the strict result. Release limits remain **NOT_PAID_READY**, **NOT_ADMITTED**, and automatic promotion **HOLD**. This version has no new paid 45-task result.
+Opted-in VERIFY01 runs detect Vitest load errors before delivery. A configured Linux host can run isolated candidate tests and offer one correction. The exact-commit CLI CI and Strict Sandbox checks passed on Linux and Windows. The npm gate records the macOS capacity deferral for CLI CI and CLI Strict Sandbox. Release limits are **NOT_PAID_READY**, **NOT_ADMITTED**, and automatic promotion **HOLD**. [Publication evidence](../../docs/research/cli/evidence/release176-public/public-readback.json)
+
+The paid 0.166.175 campaign passed **28/45** on the first attempt, including **7/9** independent first runs. The paid 0.166.176 prerelease campaign passed **28/45**, including **3/9** independent first runs. Offline preflight detected 9 of 10 regressions. [Failure analysis](https://github.com/longfa/chainlesschain/blob/e8d73d54d98e7d77b46ba70e6332f370d7657f33/docs/research/cli/verify01-lk-public175-20261205/README.md)
 
 ## CLI 0.166.175 and IDE compatibility
 

@@ -1,43 +1,43 @@
 {
-  "checkedAt": "2026-12-05",
-  "recommendedCliVersion": "0.166.175",
-  "npmLatestCliVersion": "0.166.175",
-  "sourceMainCliVersion": "0.166.175",
-  "cliReleaseTag": "v-npm-0-166-175",
-  "cliReleaseCommit": "8673199f997a8699e057c6c2634c5546e442bb21",
-  "npmLatestReleaseTag": "v-npm-0-166-175",
-  "npmLatestReleaseCommit": "8673199f997a8699e057c6c2634c5546e442bb21",
-  "npmLatestGateStatus": "The exact-commit CLI CI and Strict Sandbox checks passed on Linux, Windows and macOS.",
+  "checkedAt": "2026-12-06",
+  "recommendedCliVersion": "0.166.176",
+  "npmLatestCliVersion": "0.166.176",
+  "sourceMainCliVersion": "0.166.176",
+  "cliReleaseTag": "v-npm-0-166-176",
+  "cliReleaseCommit": "e8d73d54d98e7d77b46ba70e6332f370d7657f33",
+  "npmLatestReleaseTag": "v-npm-0-166-176",
+  "npmLatestReleaseCommit": "e8d73d54d98e7d77b46ba70e6332f370d7657f33",
+  "npmLatestGateStatus": "The exact-commit CLI CI and Strict Sandbox checks passed on Linux and Windows. The npm gate records the macOS capacity deferral for CLI CI and CLI Strict Sandbox.",
   "cliReleaseGateConclusion": "success",
-  "sourceCandidateCommit": "8673199f997a8699e057c6c2634c5546e442bb21",
-  "sourceHeadCommit": "8673199f997a8699e057c6c2634c5546e442bb21",
+  "sourceCandidateCommit": "e8d73d54d98e7d77b46ba70e6332f370d7657f33",
+  "sourceHeadCommit": "463bfa423dd8a402ef262e605f792b6bda3ccbf8",
   "documentedDesktopCommit": "93917e15d6fd65a4a0147f2e5b5aace1bc87294a",
   "postReleaseDesktopGovernanceCommit": "3fa3a4b258bbcb60b23b4298cec375661ad6f410",
-  "sourceMainStatus": "CLI and IDEs report unconfirmed usage after a provider stream stops. VS Code pauses recurring sends, and opted-in VERIFY01 runs check saved tests before delivery.",
+  "sourceMainStatus": "Opted-in VERIFY01 runs detect Vitest load errors before delivery. A configured Linux host can run isolated candidate tests and offer one correction.",
   "agentSdkVersion": "0.2.18",
   "pythonAgentSdkVersion": "0.2.9",
   "agentProtocolVersion": "0.1.13",
-  "openVsxVersion": "0.37.211",
-  "sourceVsCodeVersion": "0.37.211",
-  "vsCodeCandidateVersion": "0.37.211",
-  "vsCodeCandidateCommit": "8673199f997a8699e057c6c2634c5546e442bb21",
-  "vsCodeCandidateStatus": "Open VSX 0.37.211 is public and recommends CLI 0.166.175.",
-  "developmentCheckedAt": "2026-12-05",
-  "openVsxRecommendedCliVersion": "0.166.175",
+  "openVsxVersion": "0.37.212",
+  "sourceVsCodeVersion": "0.37.212",
+  "vsCodeCandidateVersion": "0.37.212",
+  "vsCodeCandidateCommit": "e8d73d54d98e7d77b46ba70e6332f370d7657f33",
+  "vsCodeCandidateStatus": "Open VSX 0.37.212 is public and recommends CLI 0.166.176.",
+  "developmentCheckedAt": "2026-12-06",
+  "openVsxRecommendedCliVersion": "0.166.176",
   "openVsxDownloadsMilestone": "70,000+",
   "openVsxDownloadsDisplayZh": "7 万+",
   "openVsxDownloadsDisplayEn": "70K+",
-  "jetBrainsMarketplaceVersion": "0.4.223",
-  "sourceJetBrainsVersion": "0.4.223",
-  "vsCodeReleaseCommit": "8673199f997a8699e057c6c2634c5546e442bb21",
-  "lastFullyGatedVsCodeVersion": "0.37.211",
-  "lastFullyGatedJetBrainsVersion": "0.4.223",
+  "jetBrainsMarketplaceVersion": "0.4.224",
+  "sourceJetBrainsVersion": "0.4.224",
+  "vsCodeReleaseCommit": "e8d73d54d98e7d77b46ba70e6332f370d7657f33",
+  "lastFullyGatedVsCodeVersion": "0.37.212",
+  "lastFullyGatedJetBrainsVersion": "0.4.224",
   "sessionCoreVersion": "0.3.27",
   "contextMemoryKernelVersion": "0.1.12",
   "personalDataHubVersion": "0.4.66",
   "coreDbVersion": "0.1.5",
-  "jetBrainsRecommendedCliVersion": "0.166.175",
-  "jetBrainsReleaseCommit": "8673199f997a8699e057c6c2634c5546e442bb21",
+  "jetBrainsRecommendedCliVersion": "0.166.176",
+  "jetBrainsReleaseCommit": "6a66f1afd814ac54b0232342a722f818587ba052",
   "unpublishedCliVersions": [
     "0.166.23",
     "0.166.27",
@@ -55,16 +55,16 @@
     "0.166.134",
     "0.166.137"
   ],
-  "jetBrainsCandidateStatus": "JetBrains 0.4.223 is listed and its public download has been verified.",
-  "jetBrainsCandidateStatusZh": "JetBrains 0.4.223 已上架并通过商店下载核验。",
+  "jetBrainsCandidateStatus": "JetBrains 0.4.224 is listed and its public download has been verified.",
+  "jetBrainsCandidateStatusZh": "JetBrains 0.4.224 已上架并通过商店下载核验。",
   "sourceSessionCoreVersion": "0.3.27",
   "sourcePersonalDataHubVersion": "0.4.66",
   "productVersion": "v5.0.3.145",
   "sourceContextMemoryKernelVersion": "0.1.12",
   "productReleaseWorkflowStatus": "Historical verified product v5.0.3.145 at source 93917e15d6fd65a4a0147f2e5b5aace1bc87294a. Original GitHub release and sampled Windows/Android download URLs returned 404 on 2026-11-19. No new native installer release or current availability is claimed.",
-  "jetBrainsCandidateVersion": "0.4.223",
-  "jetBrainsCandidateRecommendedCliVersion": "0.166.175",
-  "jetBrainsCandidateCommit": "8673199f997a8699e057c6c2634c5546e442bb21",
+  "jetBrainsCandidateVersion": "0.4.224",
+  "jetBrainsCandidateRecommendedCliVersion": "0.166.176",
+  "jetBrainsCandidateCommit": "6a66f1afd814ac54b0232342a722f818587ba052",
   "jetBrainsPublicationStatus": "public-verified",
   "taskRetestStatus": "COMPLETE_VERIFIED_HISTORICAL_PUBLIC140_CORRECTED_ROUND",
   "taskRetestRecords": 45,
@@ -72,22 +72,22 @@
   "cumulativeAcceptedDeliveries": 41,
   "totalTaskSamples": 45,
   "remainingUnaccepted": 4,
-  "releaseEvidence": "https://github.com/longfa/chainlesschain/actions/runs/47501202511",
+  "releaseEvidence": "https://github.com/longfa/chainlesschain/actions/runs/47617510558",
   "taskEvidence": "https://github.com/chainlesschain/chainlesschain/blob/df9295e33ad04aec0aa74cab4dd242766d5556a4/docs/research/cli/verify01-36-plus-9-task-list.md",
-  "sourceSnapshotStatus": "CLI 0.166.175, Open VSX 0.37.211, and JetBrains 0.4.223 are publicly available. Both extensions recommend CLI 0.166.175.",
+  "sourceSnapshotStatus": "CLI 0.166.176, Open VSX 0.37.212, and JetBrains 0.4.224 are publicly available. Both extensions recommend CLI 0.166.176.",
   "currentReleaseModelTaskRetest": "OFFLINE_REGRESSION_ONLY",
   "verify01PaidRetest": {
-    "cliVersion": "0.166.174",
+    "cliVersion": "0.166.175",
     "total": 45,
-    "generated": 43,
-    "strictAccepted": 35,
-    "firstRunAccepted": 5,
+    "generated": 44,
+    "strictAccepted": 28,
+    "firstRunAccepted": 7,
     "firstRunTotal": 9,
-    "previousFirstAttemptAccepted": 24,
-    "matchedHostPreviousAccepted": 20,
-    "matchedHostAccepted": 29,
-    "matchedHostTotal": 35,
-    "reportUrl": "https://github.com/longfa/chainlesschain/blob/0e1c7df0ae023d5b739754643a26a89ad4343679/docs/research/cli/verify01-lk-public174-20261205/README.md"
+    "previousFirstAttemptAccepted": 35,
+    "matchedHostPreviousAccepted": 35,
+    "matchedHostAccepted": 28,
+    "matchedHostTotal": 45,
+    "reportUrl": "https://github.com/longfa/chainlesschain/blob/e8d73d54d98e7d77b46ba70e6332f370d7657f33/docs/research/cli/verify01-lk-public175-20261205/README.md"
   },
   "currentReleaseLimits": {
     "paidReadiness": "NOT_PAID_READY",
@@ -141,11 +141,11 @@
       "receiptUrl": "https://github.com/chainlesschain/chainlesschain/blob/08ffc589ec0f0c7ad5af87eb54c5efcce739a2f9/docs/research/cli/evidence/release108-public/publication.json"
     }
   },
-  "jetBrainsUpdateId": 1232700,
+  "jetBrainsUpdateId": 1233021,
   "historicalTaskRetestRelease": "0.166.138",
-  "upgradeGuide": "https://docs.chainlesschain.com/chainlesschain/cli-ide-update-2026-12-05-175.html",
+  "upgradeGuide": "https://docs.chainlesschain.com/chainlesschain/cli-ide-update-2026-12-06-176.html",
   "recoveryGuide": "https://docs.chainlesschain.com/chainlesschain/agent-input-and-recovery.html",
-  "runtimeDesign": "https://design.chainlesschain.com/release-runtime-update-2026-12-05-175.html",
+  "runtimeDesign": "https://design.chainlesschain.com/release-runtime-update-2026-12-06-176.html",
   "release117Channels": {
     "cli": {
       "version": "0.166.117",
@@ -520,10 +520,7 @@
     "usageCompleteRequests": "80/80",
     "knownTokenOnlyEstimateUsd": 2.6309597,
     "actualBilledCostUsd": null,
-    "authorFailures": [
-      "verify-08",
-      "verify-36"
-    ],
+    "authorFailures": ["verify-08", "verify-36"],
     "failureTerminal": "error_max_turns (20/20); independent review not reached",
     "microsoftMarketplace": "deferred-unpublished",
     "historicalAcceptanceInventory": "41/45 retained cross-version historical acceptance. Public .138 accepted 2/4 selected samples; do not add this result to the historical inventory or present it as a full 45-task cohort. Engineering, release and documentation checks add no model acceptance."
@@ -595,9 +592,7 @@
   "taskRetestRelease": "0.166.140",
   "taskRetestProvider": "volcengine",
   "taskRetestRunId": 41638188839,
-  "taskRetestNewAcceptedSampleIds": [
-    "verify-04"
-  ],
+  "taskRetestNewAcceptedSampleIds": ["verify-04"],
   "taskRetestNewAcceptedScope": "New to historical union35->36, not this round total or new .141 acceptance",
   "taskInventoryProvider": "openai",
   "taskInventoryScope": "original-frozen-project-historical-acceptance",
@@ -623,9 +618,7 @@
       "generationPassed": 39,
       "strictAccepted": 24,
       "total": 45,
-      "newToHistoricalUnion": [
-        "verify-04"
-      ]
+      "newToHistoricalUnion": ["verify-04"]
     }
   },
   "release141Channels": {
@@ -939,17 +932,14 @@
       "zipEntryContentsIdentical": true
     }
   },
-  "jetBrainsPublicRecommendedCliVersion": "0.166.175",
+  "jetBrainsPublicRecommendedCliVersion": "0.166.176",
   "jetBrainsCandidatePublicationStatus": "public-verified",
   "release167Channels": {
     "cli": {
       "version": "0.166.167",
       "sourceSha": "d50c557204cd0a390037f81129ef99beccd0a67c",
       "status": "public-verified",
-      "gateRuns": [
-        46212661724,
-        46212661646
-      ],
+      "gateRuns": [46212661724, 46212661646],
       "publicationRun": 46220283123,
       "readbackRun": 46222395221
     },
@@ -1002,5 +992,14 @@
       "updateId": 1230917,
       "contentEntriesMatched": 634
     }
+  },
+  "verify01PrereleaseRetest": {
+    "cliVersion": "0.166.176",
+    "completed": 45,
+    "total": 45,
+    "strictAccepted": 28,
+    "firstRunsCompleted": 9,
+    "firstRunsStrictAccepted": 3,
+    "evidence": "https://github.com/longfa/chainlesschain/blob/main/docs/research/cli/evidence/release176-public/public-readback.json"
   }
 }

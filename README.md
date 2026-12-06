@@ -2,11 +2,11 @@
 
 ## 当前 CLI / IDE 公开版本
 
-CLI **0.166.175**、Open VSX **0.37.211** 和 JetBrains **0.4.223** 已公开。两个插件都推荐 CLI 0.166.175。运行 `npm i -g chainlesschain@0.166.175 --registry https://registry.npmjs.org`，重启宿主后执行 `cc doctor`。 [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.175) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.211) · [JetBrains 下载](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1232700) · [升级说明](docs-site/docs/chainlesschain/cli-ide-update-2026-12-05-175.md)
+CLI **0.166.176**、Open VSX **0.37.212** 和 JetBrains **0.4.224** 已公开。两个插件都推荐 CLI 0.166.176。运行 `npm i -g chainlesschain@0.166.176 --registry https://registry.npmjs.org`，重启宿主后执行 `cc doctor`。 [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.176) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.212) · [JetBrains 下载](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1233021) · [升级说明](docs-site/docs/chainlesschain/cli-ide-update-2026-12-06-176.md)
 
-供应商响应流中断时，CLI 和 IDE 提示用量未确认，VS Code 会暂停循环发送。VERIFY01 增加测试交付前预检。发行限制为 `NOT_PAID_READY`、`NOT_ADMITTED` 和自动晋升 `HOLD`。 [运行时设计](docs/design/release-runtime-update-2026-12-05-175.md) · [发布证据](docs/research/cli/evidence/release175-public/publication.json)
+显式启用的 VERIFY01 增加 Vitest 加载检查，配置了隔离环境的 Linux 宿主可在交付前运行候选测试并反馈一次修正。两套 CLI 发布门禁均在相同提交上通过 Linux 和 Windows 检查。npm 发布凭证记录了 CLI CI、CLI Strict Sandbox 因 runner 容量延后的 macOS 检查。发行限制为 `NOT_PAID_READY`、`NOT_ADMITTED` 和自动晋升 `HOLD`。 [运行时设计](docs/design/release-runtime-update-2026-12-06-176.md) · [发布证据](docs/research/cli/evidence/release176-public/public-readback.json)
 
-0.166.174 的 36+9 历史首次严格通过 **35/45**，其中独立首次运行通过 **5/9**。新版八项测试修复已通过离线回放，完整付费首过率待实测。 [失败复盘](https://github.com/longfa/chainlesschain/blob/8673199f997a8699e057c6c2634c5546e442bb21/docs/research/cli/verify01-lk-public174-20261205/next-release.md)
+0.166.175 的 36+9 首次严格通过 **28/45**，独立首次运行通过 **7/9**。0.166.176 的付费预发布评测严格通过 **28/45**，其中独立首次运行通过 **3/9**。离线预检识别 10 个回退样本中的 9 个。 [失败复盘](https://github.com/longfa/chainlesschain/blob/e8d73d54d98e7d77b46ba70e6332f370d7657f33/docs/research/cli/verify01-lk-public175-20261205/README.md)
 
 ## CLI 0.166.170 的公开配对
 
