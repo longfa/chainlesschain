@@ -12,6 +12,8 @@ export const LK_CANDIDATE_PREFLIGHT_POLICY =
   "source-verified-behavioral-controls-v2";
 export const LK_FIXTURE_READBACK_POLICY =
   "source-verified-behavioral-controls-v3";
+export const LK_PUBLIC_ASSERTION_POLICY =
+  "source-verified-behavioral-controls-v4";
 export const LK_FOLLOWUP_BUDGETS = Object.freeze({
   modelTurns: 40,
   physicalRequests: 48,
@@ -45,6 +47,7 @@ export function lkFollowupBudgets(manifest, provider) {
       ORIGINAL_PROMPT_POLICY,
       LK_CANDIDATE_PREFLIGHT_POLICY,
       LK_FIXTURE_READBACK_POLICY,
+      ...(extended ? [LK_PUBLIC_ASSERTION_POLICY] : []),
     ].includes(profile.promptPolicy),
     "unknown LK follow-up prompt policy",
   );
@@ -99,15 +102,24 @@ ${controls[taskId] || "Cover every stated behavior using source-verified positiv
     sampleKind === "first-run"
       ? "\nFor this independent first run, establish one working positive fixture from the source before composing the edge cases. Trace its real call path and fixture dependencies before reusing it for each rejection check."
       : "";
+  const publicAssertions =
+    manifest.lkFollowup.promptPolicy === LK_PUBLIC_ASSERTION_POLICY;
+  const requirementReadback = publicAssertions
+    ? "\nBefore writing, map each public acceptance requirement to the public operation and observable assertion that will exercise it. Before delivery, locate each call and assertion in the saved candidate. Add the missing case when the candidate covers only setup or a related operation."
+    : "";
+  const catalogReadback = publicAssertions
+    ? "Use a verified literal entry as the known control. Assert that each proposed unknown key is absent under the catalog's actual lookup and normalization before checking the resulting behavior. Keep expected outcomes independent of the function under test."
+    : "Prove a fixture is absent from the explicit catalog or registry before using it as an unknown value. Keep one real known entry as the comparison.";
   const fixtureReadback =
+    publicAssertions ||
     manifest.lkFollowup.promptPolicy === LK_FIXTURE_READBACK_POLICY
       ? "\n- After a setup operation intended to change persisted state, read it back through its authoritative API and check that the intended value actually changed before testing a cache or projection. Keep immutable identity fields fixed and use a supported state transition. For provenance tests, validate both fixtures' content and structure before introducing the one identity mismatch."
       : "";
-  return `${original}
+  return `${original}${requirementReadback}
 
 Candidate readback before delivery:
 - Check each non-local JavaScript identifier against its import or declaration and each import against the deliverable's own directory.
-- Prove a fixture is absent from the explicit catalog or registry before using it as an unknown value. Keep one real known entry as the comparison.
+- ${catalogReadback}
 - Follow the actual call chain from the public entry. Mock the external dependency or terminal side effect and keep the behavior being asserted on that chain real.
 - Assert the actual structured error field when the API exposes one. Assert a file or record exists before reading it so a missing value fails at the intended assertion.
 - Give each negative control one deliberate change from a working fixture and assert the observable rejection or resulting state. An unrelated exception does not establish the behavior.${fixtureReadback}${firstRun}`;

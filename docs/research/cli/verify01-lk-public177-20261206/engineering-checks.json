@@ -61,8 +61,24 @@
       "cause": "The candidate treated catalog-listed Haiku and Sonnet releases as unknown and expected a generic Opus match for the more specific Opus 4.8 entry.",
       "replay": "The frozen baseline passed 34 of 34. The original candidate passed two of five. The engineering candidate proves its unknown fixtures are absent from the exact catalog and expects the longest applicable known match. It passed five of five and rejected the planned unknown-opus-inherits-legacy-price control.",
       "status": "Local reproduction. The campaign's independent acceptance verdict is pending."
+    },
+    {
+      "sample": "verify-11",
+      "delivery": "https://github.com/longfa/chainlesschain/actions/runs/47663797452/artifacts/15994651902",
+      "deliveryDigest": "sha256:e869243261adc3a293b95c3749d55dff023c3dd64675b6ddd3307bf7cbb9ac86",
+      "repairedCandidateDigest": "sha256:97c8069f7bb442177f4027014d2ab7dee4aebbbbc05be3975859e1d851a8c394",
+      "repairedCheckDigest": "sha256:aac4f44eb4a6d4d1a3e96511c768f036c6eb02432861194a7d25e117f525cefd",
+      "cause": "The candidate exercised cross-session ownership during settlement. It only restored a snapshot under its original session, which left the cross-session recovery control undetected.",
+      "replay": "The frozen baseline passed 17 of 17. The original candidate passed its two tests but missed a behavioral control. The engineering candidate restores one snapshot under the expected session and repeats the restore with only the session changed. Both original independent controls were rejected.",
+      "status": "Local reproduction. The campaign's independent acceptance verdict is pending."
     }
   ],
+  "nextPromptPolicy": {
+    "id": "source-verified-behavioral-controls-v4",
+    "profile": "lk-sol62-36plus9-output10240-v1",
+    "change": "Map each public acceptance requirement to a public operation and observable assertion. Check these calls and assertions in the saved file. For unknown catalog fixtures, verify absence under the real lookup rules before testing fallback behavior.",
+    "validation": "The prior prompt policies remain available. The new policy uses the same model-turn, request, context and deadline limits as the 10240-output profile. Its effect on live scores still requires a controlled run."
+  },
   "regressionChecks": {
     "agentLoopAndOperatorMailbox": 44,
     "nativeCampaignAndIdeDiagnostics": 31,

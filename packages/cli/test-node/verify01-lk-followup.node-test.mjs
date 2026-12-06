@@ -9,8 +9,11 @@ import {
 } from "../scripts/verify01-native-execution-budgets.mjs";
 import {
   LK_CANDIDATE_PREFLIGHT_POLICY,
+  LK_EXTENDED_OUTPUT_BUDGETS,
+  LK_EXTENDED_OUTPUT_ID,
   LK_FIXTURE_READBACK_POLICY,
   LK_FOLLOWUP_BUDGETS,
+  LK_PUBLIC_ASSERTION_POLICY,
   lkFollowupGuidance,
 } from "../scripts/verify01-lk-followup.mjs";
 import { nativeProviderProfile } from "../scripts/verify01-native-provider-profile.mjs";
@@ -124,6 +127,47 @@ test("next LK guidance adds a source readback without changing historical prompt
   assert.match(fixture, /authoritative API/);
   assert.match(fixture, /immutable identity fields/);
   assert.doesNotMatch(fixture, /failedMutation|find:|replace:|\bstartedAt\b/u);
+});
+
+test("opt-in LK assertions exercise each public operation and verify unknown fixture membership", () => {
+  const next = structuredClone(manifest);
+  next.lkFollowup.promptPolicy = LK_PUBLIC_ASSERTION_POLICY;
+  assert.throws(() => nativeExecutionBudgets(next, "lk"), /prompt policy/);
+
+  next.lkFollowup.id = LK_EXTENDED_OUTPUT_ID;
+  next.cohort.id = LK_EXTENDED_OUTPUT_ID;
+  next.lkFollowup.budgets = LK_EXTENDED_OUTPUT_BUDGETS;
+  next.diagnosticExecution = { contextWindowTokens: 32768 };
+  assert.deepEqual(
+    nativeExecutionBudgets(next, "lk"),
+    LK_EXTENDED_OUTPUT_BUDGETS,
+  );
+  const prompt = lkFollowupGuidance(next, "lk", "verify-03", "first-run");
+  assert.match(
+    prompt,
+    /map each public acceptance requirement to the public operation and observable assertion/,
+  );
+  assert.match(prompt, /locate each call and assertion in the saved candidate/);
+  assert.match(
+    prompt,
+    /unknown key is absent under the catalog's actual lookup and normalization/,
+  );
+  assert.match(prompt, /authoritative API/);
+  assert.match(prompt, /independent first run/);
+  assert.doesNotMatch(
+    prompt,
+    /failedMutation|recover-same-question-from-other-session|find:|replace:/u,
+  );
+
+  next.lkFollowup.promptPolicy = LK_FIXTURE_READBACK_POLICY;
+  assert.deepEqual(
+    nativeExecutionBudgets(next, "lk"),
+    LK_EXTENDED_OUTPUT_BUDGETS,
+  );
+  assert.doesNotMatch(
+    lkFollowupGuidance(next, "lk", "verify-03", "first-run"),
+    /map each public acceptance requirement/,
+  );
 });
 
 test("expanded LK round isolates every sample within the per-job deadline", () => {
