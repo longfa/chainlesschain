@@ -4830,8 +4830,33 @@ class ChatViewProvider {
       ].includes(m.type)
     ) {
       const conv = this._convs.get(m.convId);
-      if (!this._draftStore || !conv || m.draftKey !== this._draftKey(conv))
-        return false;
+      if (!conv || m.draftKey !== this._draftKey(conv)) return false;
+      if (!this._draftStore) {
+        if (
+          m.type !== "draftUpdate" ||
+          !Array.isArray(m.images) ||
+          !m.webviewInstance ||
+          m.webviewInstance !== this._draftWebviewInstance ||
+          !Number.isSafeInteger(m.revision) ||
+          m.revision < 1
+        )
+          return false;
+        const receipt = {
+          kind: "draftImagesChecked",
+          webviewInstance: m.webviewInstance,
+          convId: conv.id,
+          draftKey: conv.draftKey,
+          revision: m.revision,
+        };
+        try {
+          require("./image-attachments").validateImageBatch(m.images);
+        } catch (error) {
+          this._post({ ...receipt, ok: false, text: error.message });
+          return false;
+        }
+        this._post({ ...receipt, ok: true });
+        return true;
+      }
       const key = conv.draftKey;
       const operation = async () => {
         const assertCurrent = () => {

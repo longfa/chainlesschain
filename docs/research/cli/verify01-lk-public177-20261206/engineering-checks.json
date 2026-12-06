@@ -45,7 +45,10 @@
       "cause": "The candidate counted messages in the entire document, including the rendered JavaScript source. It also omitted the active tab and the matching draft-save acknowledgement required to complete attachment preview. The agent spent the four remaining model turns reading after isolated preflight reported the first assertion failure.",
       "replay": "On the frozen Linux checker, baseline passed 18 of 18. The original candidate failed all six assertions. The engineering candidate reads the visible transcript, completes the host message exchange and checks the exact byte limit and the one-byte overflow in the host message. It passed all seven checks and rejected reset-byte-budget-for-each-image with one failing assertion.",
       "repairedCandidateDigest": "sha256:e59a6829de6513ceeec4d7e0f115eb3651af3539cec273ac77086644c88ca325",
-      "change": "The shared CLI repair checkpoint now limits repeated broad searches after an execution diagnostic, with the existing write scope and model budget. The trigger sequence reaches the new checkpoint two turns before the limit. The engineering candidate replay does not measure the next version's live behavior."
+      "originalCheckDigest": "sha256:1df422c4c59f001994ffd572d68d44098a44b06a49706d4c3ec80e36e663c570",
+      "repairedCheckDigest": "sha256:c371e3a322613570c791d5453ae36c692e1fe1390315a18376552787324a87c1",
+      "change": "The shared CLI repair checkpoint now limits repeated broad searches after an execution diagnostic, with the existing write scope and model budget. The trigger sequence reaches the new checkpoint two turns before the limit. The engineering candidate replay does not measure the next version's live behavior.",
+      "relatedProductFinding": "With no workspace storage URI, the VS Code chat composer waited for a stored-draft reply before starting image preview. The host now validates the same image batch in memory and confirms it for the current composer and revision. The regression covers invalid images, stale replies, successful preview and send in a window with draft storage disabled."
     }
   ],
   "localAcceptanceReplays": [
@@ -63,6 +66,8 @@
   "regressionChecks": {
     "agentLoopAndOperatorMailbox": 44,
     "nativeCampaignAndIdeDiagnostics": 31,
-    "brokerAndExecutionProfiles": 47
+    "brokerAndExecutionProfiles": 47,
+    "vscodeDraftAndImageAttachments": 72,
+    "vscodeDomRelayAndDecodeBudget": 39
   }
 }

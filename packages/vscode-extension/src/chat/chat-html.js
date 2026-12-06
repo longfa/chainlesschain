@@ -864,7 +864,11 @@ function buildChatHtml({ cspSource, nonce, l10n, hostDomToken = null }) {
   attach.parentNode.insertBefore(draftPanel, attach);
   function sendDraftUpdate(id, draft, imagesChanged) {
     clearTimeout(draft.timer);
-    if (!draft.storage || !draft.key) return;
+    if (!draft.key) return;
+    if (!draft.storage) {
+      if (imagesChanged && draft.images.length) vscode.postMessage({ type: "draftUpdate", webviewInstance: draftWebviewInstance, convId: id, draftKey: draft.key, revision: draft.imageRevision, images: draft.images });
+      return;
+    }
     vscode.postMessage({ type: "draftUpdate", webviewInstance: draftWebviewInstance, convId: id, draftKey: draft.key, revision: draft.revision, text: draft.text, ...(imagesChanged ? { images: draft.images } : {}) });
   }
   function queueDraft(id, draft, imagesChanged = false) {
@@ -1540,6 +1544,16 @@ function buildChatHtml({ cspSource, nonce, l10n, hostDomToken = null }) {
     // switch: the default branch only handles unknown kinds, not every case.
     acceptAgentSignal();
     switch (m.kind) {
+      case "draftImagesChecked": {
+        const draft = composerDrafts[m.convId];
+        if (!draft || draft.storage || m.webviewInstance !== draftWebviewInstance || m.draftKey !== draft.key || m.revision !== draft.imageRevision) break;
+        draft.imagesVerified = m.ok === true;
+        if (m.convId === activeTabId) {
+          if (!draft.imagesVerified) addImageError(m.text || "Image validation failed.");
+          renderAttach();
+        }
+        break;
+      }
       case "draftSaved":
       case "draftSaveError":
       case "draftLoadError":

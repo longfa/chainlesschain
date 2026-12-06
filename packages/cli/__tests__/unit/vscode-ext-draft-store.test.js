@@ -1140,7 +1140,7 @@ describe("host durable input lifecycle", () => {
   });
 });
 
-function webview(backup, { withoutRandomUUID = false } = {}) {
+function webview(backup, { withoutRandomUUID = false, html } = {}) {
   const window = new Window({
     settings: {
       enableJavaScriptEvaluation: true,
@@ -1182,7 +1182,7 @@ function webview(backup, { withoutRandomUUID = false } = {}) {
     },
   });
   window.document.write(
-    buildChatHtml({ nonce: "n", cspSource: "vscode-resource:" }),
+    html ?? buildChatHtml({ nonce: "n", cspSource: "vscode-resource:" }),
   );
   const emit = (data) =>
     window.dispatchEvent(new window.MessageEvent("message", { data }));
@@ -1214,6 +1214,75 @@ function webview(backup, { withoutRandomUUID = false } = {}) {
   };
 }
 describe("composer recovery in the generated Webview", () => {
+  it("validates and sends attachments without workspace draft storage", async () => {
+    const h = host(undefined);
+    h.provider.vscode.l10n = { t: (value) => value };
+    const ui = webview(undefined, {
+      html: h.provider._buildChatHtml(h.provider.view),
+    });
+    try {
+      await h.provider._handleMessage(ui.page);
+      const tabs = h.messages.find((m) => m.kind === "tabs");
+      expect(tabs.tabs[0].draftStorage).toBe(false);
+      ui.emit(tabs);
+      ui.window.FileReader = class {
+        readAsDataURL() {
+          this.result = image.data;
+          this.onload();
+        }
+      };
+      const paste = new ui.window.Event("paste", { cancelable: true });
+      Object.defineProperty(paste, "clipboardData", {
+        value: {
+          items: [
+            {
+              type: "image/png",
+              getAsFile: () => ({ type: "image/png", size: 70 }),
+            },
+          ],
+        },
+      });
+      ui.input.dispatchEvent(paste);
+      await until(() => ui.posted.some((m) => m.type === "draftUpdate"));
+      const request = ui.posted.find((m) => m.type === "draftUpdate");
+      expect(ui.decoders).toHaveLength(0);
+      await h.provider._handleMessage({
+        ...request,
+        images: [{ data: "data:image/png;base64,AAAA" }],
+      });
+      const rejected = h.messages.at(-1);
+      expect(rejected).toMatchObject({ kind: "draftImagesChecked", ok: false });
+      ui.emit(rejected);
+      expect(ui.decoders).toHaveLength(0);
+      await h.provider._handleMessage(request);
+      const accepted = h.messages.at(-1);
+      expect(accepted).toMatchObject({ kind: "draftImagesChecked", ok: true });
+      ui.emit({ ...accepted, revision: accepted.revision - 1 });
+      expect(ui.decoders).toHaveLength(0);
+      ui.emit(accepted);
+      expect(ui.decoders).toHaveLength(1);
+      ui.decoders[0].onmessage({
+        data: {
+          results: [
+            {
+              decodedWidth: 1,
+              decodedHeight: 1,
+              thumbnails: [{ bitmap: { close() {} }, duration: 100 }],
+            },
+          ],
+        },
+      });
+      await until(() => ui.window.document.querySelector("#attach canvas"));
+      ui.window.document.getElementById("send").click();
+      expect(ui.posted.filter((m) => m.type === "send")).toEqual([
+        expect.objectContaining({ images: [expect.objectContaining(image)] }),
+      ]);
+      expect(h.messages.some((m) => m.kind === "draftSaved")).toBe(false);
+    } finally {
+      await ui.window.happyDOM.abort();
+    }
+  });
+
   it.each(["reset", "resume", "close-last", "close-to-unloaded"])(
     "allows text sends after %s changes the active draft",
     async (action) => {
