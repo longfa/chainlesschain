@@ -379,6 +379,13 @@ export function inspectNativeScope(before, after, expectedFiles) {
   };
 }
 
+function setNativeBrokerCapability(environment, providerProfile, capability) {
+  environment[providerProfile.keyEnvironment] = capability;
+  // A child connecting to the operator's broker has an explicit credential
+  // for that endpoint. Only the broker receives the upstream account key.
+  if (!providerProfile.policy.childBaseUrl) environment.CC_API_KEY = capability;
+}
+
 export function nativeEnvironment(
   root,
   profileHome,
@@ -418,8 +425,8 @@ export function nativeEnvironment(
     CC_FORMAL_QUALITY_EVAL_ISOLATION_ROOT: root,
     CC_FORMAL_QUALITY_EVAL_ALLOWED_FILES: JSON.stringify(expectedFiles),
     CC_VERIFY01_DELIVERY_RECEIPTS: "1",
-    [providerProfile.keyEnvironment]: capability,
   };
+  setNativeBrokerCapability(env, providerProfile, capability);
   for (const name of [
     "SystemRoot",
     "ComSpec",
@@ -1449,7 +1456,7 @@ export async function runNativeCampaign(options) {
       });
       capability = broker.childKey;
       secrets.push(capability);
-      environment[providerProfile.keyEnvironment] = capability;
+      setNativeBrokerCapability(environment, providerProfile, capability);
       const childBaseUrl =
         providerProfile.policy.childBaseUrl || broker.baseUrl;
       if (providerProfile.provider === "openai") {

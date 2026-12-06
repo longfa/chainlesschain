@@ -12,6 +12,7 @@ import {
   assertNativePrereleaseProject,
 } from "../scripts/verify01-native-provider-profile.mjs";
 import { nativeEnvironment } from "../scripts/verify01-native-task-campaign.mjs";
+import { resolveLlmConnection } from "../src/lib/llm-connection-resolution.js";
 import { inspectModelTrace } from "../scripts/verify01-volcengine-task-diagnostic.mjs";
 import { DIAGNOSTIC } from "../scripts/verify01-volcengine-task-diagnostic.mjs";
 import { loadNativeProjectRevision } from "../scripts/verify01-project-revision.mjs";
@@ -284,6 +285,7 @@ test("isolated OpenAI children receive only their broker capability in the corre
     );
     assert.equal(env.OPENAI_API_KEY, "scoped-offline-capability");
     assert.equal(env.VOLCENGINE_API_KEY, undefined);
+    assert.equal(env.CC_API_KEY, undefined);
     assert.equal(env.CC_FORMAL_QUALITY_EVAL_PROVIDER, "openai");
     assert.equal(
       env.CC_FORMAL_QUALITY_EVAL_ALLOWED_FILES,
@@ -291,6 +293,39 @@ test("isolated OpenAI children receive only their broker capability in the corre
     );
     assert.equal(env.CHAINLESSCHAIN_HOME, profile);
     assert.equal(env.CC_MAX_RETRIES, "0");
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("a native child can use its explicit capability at the operator broker", () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "cc-broker-env-"));
+  try {
+    const home = path.join(root, "home");
+    const profile = path.join(home, ".chainlesschain");
+    fs.mkdirSync(profile, { recursive: true });
+    const capability = "scoped-offline-capability";
+    const env = nativeEnvironment(
+      root,
+      home,
+      profile,
+      [],
+      capability,
+      "volcengine",
+    );
+    const options = {
+      provider: "volcengine",
+      baseUrl: "http://127.0.0.1:3100/v1",
+    };
+    assert.equal(env.VOLCENGINE_API_KEY, capability);
+    assert.equal(env.OPENAI_API_KEY, undefined);
+    assert.equal(resolveLlmConnection(options, [], { env }).apiKey, capability);
+    assert.equal(
+      resolveLlmConnection(options, [], {
+        env: { VOLCENGINE_API_KEY: capability },
+      }).apiKey,
+      null,
+    );
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
