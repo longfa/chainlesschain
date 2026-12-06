@@ -84,6 +84,8 @@ final class WindowsOwnerOnlyAclTest {
         assertTrue(directoryScript.get().contains("$security.SetOwner($sid)"));
         assertTrue(directoryScript.get().contains("SetAccessRuleProtection($true, $false)"));
         assertTrue(directoryScript.get().contains("CreateDirectory($target, $security)"));
+        assertTrue(directoryScript.get().contains("Set-OwnerOnlyAcl $target $sid"));
+        assertTrue(directoryScript.get().contains("$verified = Read-OwnerAccessAcl"));
         assertTrue(fileScript.get().contains("$security.SetOwner($sid)"));
         assertTrue(fileScript.get().contains("SetAccessRuleProtection($true, $false)"));
         assertTrue(fileScript.get().contains("[System.IO.FileMode]::CreateNew"));
