@@ -32,6 +32,45 @@ const pkg = fileURLToPath(new URL("../", import.meta.url));
 const digest = (bytes) =>
   "sha256:" + createHash("sha256").update(bytes).digest("hex");
 
+export async function prepareNativeUi({
+  launchPreparation,
+  deadline,
+  outputDir,
+  wait = delay,
+}) {
+  const labels = ["prepare", "prepare-retry", "prepare-retry-2"];
+  for (const [index, label] of labels.entries()) {
+    const preparation = launchPreparation(label);
+    const stage = index
+      ? "native UI preparation retry"
+      : "native UI preparation";
+    try {
+      await requireSuccess(preparation, deadline, stage);
+      return;
+    } catch (error) {
+      const code = preparation.child.exitCode;
+      const log = path.join(outputDir, `${label}.log`);
+      const delayMs = (index + 1) * 30000;
+      if (
+        index === labels.length - 1 ||
+        error.cleanupUnconfirmed ||
+        !preparation.closed ||
+        !Number.isInteger(code) ||
+        code === 0 ||
+        preparation.child.signalCode !== null ||
+        error.message !== `${stage} exited ${code}/null` ||
+        Date.now() + delayMs >= deadline ||
+        (fs.statSync(log, { throwIfNoEntry: false })?.size ?? Infinity) >
+          512 * 1024 ||
+        !isGradlePreparationRateLimit(fs.readFileSync(log, "utf8"))
+      )
+        throw error;
+      await wait(delayMs);
+      if (Date.now() >= deadline) throw error;
+    }
+  }
+}
+
 export function jetBrainsCheckpointFailureCode({
   ok,
   stdout = "",
@@ -503,34 +542,14 @@ export async function runJetBrainsNativeTask({
   try {
     await assertPortFree({ port: 8082 });
     const prepareArgs = ["buildPlugin", "compileUiTestJava", ...base];
-    const preparation = launch(prepareArgs, "prepare", buildEnv);
-    try {
-      await requireSuccess(preparation, deadline, "native UI preparation");
-    } catch (error) {
-      const code = preparation.child.exitCode;
-      const log = path.join(outputDir, "prepare.log");
-      const delayMs = 2000;
-      if (
-        error.cleanupUnconfirmed ||
-        !preparation.closed ||
-        !Number.isInteger(code) ||
-        code === 0 ||
-        error.message !== `native UI preparation exited ${code}/null` ||
-        Date.now() + delayMs >= deadline ||
-        (fs.statSync(log, { throwIfNoEntry: false })?.size ?? Infinity) >
-          512 * 1024 ||
-        !isGradlePreparationRateLimit(fs.readFileSync(log, "utf8"))
-      )
-        throw error;
-      await delay(delayMs);
-      if (Date.now() >= deadline) throw error;
-      result.preparationRetry = true;
-      await requireSuccess(
-        launch(prepareArgs, "prepare-retry", buildEnv),
-        deadline,
-        "native UI preparation retry",
-      );
-    }
+    await prepareNativeUi({
+      launchPreparation: (label) => {
+        if (label !== "prepare") result.preparationRetry = true;
+        return launch(prepareArgs, label, buildEnv);
+      },
+      deadline,
+      outputDir,
+    });
     await requireSuccess(
       launch(
         [

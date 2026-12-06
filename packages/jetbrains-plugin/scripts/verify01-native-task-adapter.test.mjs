@@ -5,7 +5,53 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import test from "node:test";
-import { adapterArgv } from "./verify01-native-task-adapter.mjs";
+import {
+  adapterArgv,
+  prepareNativeUi,
+} from "./verify01-native-task-adapter.mjs";
+
+test("native preparation backs off only for classpath 429s within the original deadline", async (t) => {
+  const outputDir = fs.mkdtempSync(path.join(os.tmpdir(), "cc-native-gradle-"));
+  t.after(() => fs.rmSync(outputDir, { recursive: true, force: true }));
+  const rateLimit = [
+    "A problem occurred configuring root project 'plugin'.",
+    "> Could not resolve all artifacts for configuration ':classpath'.",
+    "   > Could not GET 'https://repo.maven.apache.org/maven2/example.pom'. Received status code 429 from server: Too Many Requests",
+  ].join("\n");
+  for (const [logs, budget, expectedDelays, passes] of [
+    [[rateLimit, rateLimit, ""], 120000, [30000, 60000], true],
+    [[rateLimit, rateLimit, rateLimit], 120000, [30000, 60000], false],
+    [[rateLimit, rateLimit + "\n> Task :compileJava"], 120000, [30000], false],
+    [[rateLimit, rateLimit], 50000, [30000], false],
+    [[rateLimit], 20000, [], false],
+  ]) {
+    const delays = [];
+    const labels = [];
+    const runPreparation = prepareNativeUi({
+      deadline: Date.now() + budget,
+      outputDir,
+      wait: async (ms) => delays.push(ms),
+      launchPreparation(label) {
+        const log = logs[labels.length];
+        labels.push(label);
+        fs.writeFileSync(path.join(outputDir, label + ".log"), log);
+        const code = log ? 1 : 0;
+        return {
+          closed: true,
+          child: { exitCode: code, signalCode: null },
+          done: Promise.resolve({ code, signal: null }),
+        };
+      },
+    });
+    if (passes) await runPreparation;
+    else await assert.rejects(runPreparation, /exited 1\/null/);
+    assert.deepEqual(delays, expectedDelays);
+    assert.deepEqual(
+      labels,
+      ["prepare", "prepare-retry", "prepare-retry-2"].slice(0, logs.length),
+    );
+  }
+});
 
 function run(t, body, capture = {}, preload = "", reviewChanges = false) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "cc-stderr-test-"));
