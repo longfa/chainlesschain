@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { createHash } from "node:crypto";
 import {
   nativeExecutionBudgets,
   DEFAULT_NATIVE_BUDGETS,
@@ -15,9 +16,14 @@ import {
   LK_FIXTURE_READBACK_POLICY,
   LK_FOLLOWUP_BUDGETS,
   LK_PUBLIC_ASSERTION_POLICY,
+  LK_WIDER_CONTEXT_BUDGETS,
+  LK_WIDER_CONTEXT_ID,
   lkFollowupGuidance,
 } from "../scripts/verify01-lk-followup.mjs";
-import { nativeProviderProfile } from "../scripts/verify01-native-provider-profile.mjs";
+import {
+  assertNativeProviderIdentity,
+  nativeProviderProfile,
+} from "../scripts/verify01-native-provider-profile.mjs";
 import {
   createLkDiagnosticBroker,
   LK_BROKER,
@@ -151,6 +157,24 @@ test("opt-in LK assertions exercise each public operation and verify unknown fix
   );
   aligned.diagnosticExecution.contextWindowTokens = 65536;
   assert.throws(() => nativeExecutionBudgets(aligned, "lk"));
+  const wider = structuredClone(next);
+  wider.lkFollowup.id = wider.cohort.id = LK_WIDER_CONTEXT_ID;
+  wider.diagnosticExecution.contextWindowTokens = 40960;
+  assert.deepEqual(
+    nativeExecutionBudgets(wider, "lk"),
+    LK_WIDER_CONTEXT_BUDGETS,
+  );
+  assert.equal(
+    nativeProviderProfile("lk", {
+      budgets: nativeExecutionBudgets(wider, "lk"),
+    }).policy.contextWindowTokens,
+    40960,
+  );
+  wider.diagnosticExecution.contextWindowTokens = 32768;
+  assert.throws(() => nativeExecutionBudgets(wider, "lk"));
+  next.diagnosticExecution.contextWindowTokens = 40960;
+  assert.throws(() => nativeExecutionBudgets(next, "lk"));
+  next.diagnosticExecution.contextWindowTokens = 32768;
   const prompt = lkFollowupGuidance(next, "lk", "verify-03", "first-run");
   assert.match(
     prompt,
@@ -180,6 +204,74 @@ test("opt-in LK assertions exercise each public operation and verify unknown fix
   assert.doesNotMatch(
     lkFollowupGuidance(next, "lk", "verify-03", "first-run"),
     /map each public acceptance requirement/,
+  );
+});
+
+test("independent acceptance binds the wider LK policy to its package manifest", () => {
+  const next = structuredClone(manifest);
+  next.lkFollowup.id = next.cohort.id = LK_WIDER_CONTEXT_ID;
+  next.lkFollowup.budgets = LK_EXTENDED_OUTPUT_BUDGETS;
+  next.diagnosticExecution = { contextWindowTokens: 40960 };
+  const hash = (value) =>
+    `sha256:${createHash("sha256").update(value).digest("hex")}`;
+  const bytes = Buffer.from(JSON.stringify(next));
+  const packages = {
+    bytes,
+    versions: next.versions,
+    packageSetDigest: hash(bytes),
+  };
+  const budgets = nativeExecutionBudgets(next, "lk");
+  const profile = nativeProviderProfile("lk", { budgets });
+  const legacy = nativeProviderProfile("lk", {
+    budgets: LK_EXTENDED_OUTPUT_BUDGETS,
+  });
+  const sourceSha = "b".repeat(40);
+  const planDigest = hash("frozen plan");
+  const delivery = (policy) => {
+    const modelTransport = {
+      provider: "lk",
+      runtimeProvider: "custom",
+      model: profile.model,
+      endpoint: policy.endpoint,
+      policyDigest: hash(JSON.stringify(policy)),
+      defaultThinkingPreserved: true,
+      formalSample: false,
+    };
+    const identity = {
+      sourceSha,
+      taskPlanDigest: planDigest,
+      versions: packages.versions,
+      packageSetDigest: packages.packageSetDigest,
+      modelTransport,
+    };
+    return {
+      executionSourceCommit: sourceSha,
+      planDigest,
+      cohortKind: profile.cohortKind,
+      versions: packages.versions,
+      packageSetDigest: packages.packageSetDigest,
+      modelTransport,
+      executionBudgets: budgets,
+      executionIdentityDigest: hash(JSON.stringify(identity)),
+    };
+  };
+  assert.doesNotThrow(() =>
+    assertNativeProviderIdentity(
+      delivery(profile.policy),
+      "lk",
+      sourceSha,
+      packages,
+    ),
+  );
+  assert.throws(
+    () =>
+      assertNativeProviderIdentity(
+        delivery(legacy.policy),
+        "lk",
+        sourceSha,
+        packages,
+      ),
+    /policyDigest/u,
   );
 });
 

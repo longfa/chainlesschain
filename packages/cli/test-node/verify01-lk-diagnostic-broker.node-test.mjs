@@ -317,6 +317,7 @@ test("verify-13 preserves real usage and applies the selected LK cohort ceiling"
     LK_EXTENDED_OUTPUT_BUDGETS,
     LK_EXTENDED_OUTPUT_ID,
     LK_FOLLOWUP_ID,
+    LK_WIDER_CONTEXT_ID,
     lkFollowupBudgets,
   } = await import("../scripts/verify01-lk-followup.mjs");
   const providerUsage = {
@@ -366,6 +367,27 @@ test("verify-13 preserves real usage and applies the selected LK cohort ceiling"
       { ...providerUsage, prompt_tokens: 24000, total_tokens: 32787 },
       "DIAGNOSTIC_LK_CONTEXT_LIMIT_EXCEEDED",
     ],
+    [
+      LK_WIDER_CONTEXT_ID,
+      LK_EXTENDED_OUTPUT_BUDGETS,
+      undefined,
+      { ...providerUsage, prompt_tokens: 32173, total_tokens: 40960 },
+      null,
+    ],
+    [
+      LK_WIDER_CONTEXT_ID,
+      LK_EXTENDED_OUTPUT_BUDGETS,
+      undefined,
+      { ...providerUsage, prompt_tokens: 32174, total_tokens: 40961 },
+      "DIAGNOSTIC_LK_CONTEXT_LIMIT_EXCEEDED",
+    ],
+    [
+      LK_WIDER_CONTEXT_ID,
+      LK_EXTENDED_OUTPUT_BUDGETS,
+      undefined,
+      { ...providerUsage, completion_tokens: 10241, total_tokens: 31365 },
+      "DIAGNOSTIC_LK_OUTPUT_LIMIT_EXCEEDED",
+    ],
   ]) {
     const manifest = {
       lkFollowup: {
@@ -375,7 +397,9 @@ test("verify-13 preserves real usage and applies the selected LK cohort ceiling"
         baselineSource: "f23fe0c07e06866d93b1f9f89c92987c0f27040f",
         promptPolicy: "source-verified-behavioral-controls-v3",
       },
-      diagnosticExecution: { contextWindowTokens: 32768 },
+      diagnosticExecution: {
+        contextWindowTokens: id === LK_WIDER_CONTEXT_ID ? 40960 : 32768,
+      },
       cohort: {
         id,
         provider: "lk",

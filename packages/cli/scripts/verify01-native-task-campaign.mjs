@@ -25,6 +25,7 @@ import { runtimeRepairBinding } from "./verify01-volcengine-historical-retry.mjs
 import {
   lkAgentPlanningFlags,
   lkFollowupGuidance,
+  lkPlanningContextWindow,
 } from "./verify01-lk-followup.mjs";
 import { parseAgentStream } from "../src/lib/eval/stream-terminal.js";
 import {
@@ -134,20 +135,25 @@ export function usesNativeDeliveryRecovery(manifest, entry) {
   );
 }
 
-/** Keep the released CLI's diagnostic planning window equal to the prior cohort. */
+/** Apply the diagnostic window bound to this public release cohort. */
 export function nativePublicPlanningContext(manifest) {
   if (manifest?.diagnosticExecution === undefined) return {};
   assert.ok(manifest.publicGeneratorProof, "explicit public proof required");
   assert.deepEqual(Object.keys(manifest.diagnosticExecution), [
     "contextWindowTokens",
   ]);
-  assert.equal(manifest.diagnosticExecution.contextWindowTokens, 32768);
+  const contextWindowTokens =
+    lkPlanningContextWindow(manifest.lkFollowup?.id) ?? 32768;
+  assert.equal(
+    manifest.diagnosticExecution.contextWindowTokens,
+    contextWindowTokens,
+  );
   const version = manifest.versions?.cli?.match(/^0\.166\.(\d+)$/u);
   assert.ok(
     version && Number(version[1]) >= 137,
     "CLI context option required",
   );
-  return { contextWindowTokens: 32768 };
+  return { contextWindowTokens };
 }
 
 export function verifyNativePrereleaseInstall(

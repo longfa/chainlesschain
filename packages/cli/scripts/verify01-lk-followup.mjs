@@ -24,10 +24,23 @@ export const LK_FOLLOWUP_BUDGETS = Object.freeze({
 
 export const LK_EXTENDED_OUTPUT_ID = "lk-sol62-36plus9-output10240-v1";
 export const LK_ALIGNED_OUTPUT_ID = "lk-sol62-36plus9-output10240-aligned-v1";
+export const LK_WIDER_CONTEXT_ID =
+  "lk-sol62-36plus9-context40960-output10240-aligned-v1";
 export const LK_EXTENDED_OUTPUT_BUDGETS = Object.freeze({
   ...LK_FOLLOWUP_BUDGETS,
   outputTokens: 10240,
 });
+export const LK_WIDER_CONTEXT_BUDGETS = Object.freeze({
+  ...LK_EXTENDED_OUTPUT_BUDGETS,
+  contextWindowTokens: 40960,
+});
+
+export function lkPlanningContextWindow(profileId) {
+  if (profileId === LK_WIDER_CONTEXT_ID)
+    return LK_WIDER_CONTEXT_BUDGETS.contextWindowTokens;
+  if (profileId === LK_ALIGNED_OUTPUT_ID) return 32768;
+  return undefined;
+}
 
 /** Only the aligned cohort explicitly reserves the broker's window and output cap in the installed CLI. */
 export function lkAgentPlanningFlags(profileId) {
@@ -36,14 +49,11 @@ export function lkAgentPlanningFlags(profileId) {
     [LK_FOLLOWUP_ID, LK_EXTENDED_OUTPUT_ID].includes(profileId)
   )
     return [];
-  assert.equal(
-    profileId,
-    LK_ALIGNED_OUTPUT_ID,
-    "unknown LK agent planning profile",
-  );
+  const contextWindowTokens = lkPlanningContextWindow(profileId);
+  assert.ok(contextWindowTokens, "unknown LK agent planning profile");
   return [
     "--context-window",
-    "32768",
+    String(contextWindowTokens),
     "--max-output-tokens",
     String(LK_EXTENDED_OUTPUT_BUDGETS.outputTokens),
   ];
@@ -53,11 +63,14 @@ export function lkFollowupBudgets(manifest, provider) {
   const profile = manifest?.lkFollowup;
   if (profile === undefined) return null;
   assert.equal(provider, "lk", "LK follow-up is LK-only");
-  const extended = [LK_EXTENDED_OUTPUT_ID, LK_ALIGNED_OUTPUT_ID].includes(
-    profile.id,
-  );
+  const alignedWindow = lkPlanningContextWindow(profile.id);
+  const extended =
+    profile.id === LK_EXTENDED_OUTPUT_ID || alignedWindow !== undefined;
   if (extended)
-    assert.equal(manifest.diagnosticExecution?.contextWindowTokens, 32768);
+    assert.equal(
+      manifest.diagnosticExecution?.contextWindowTokens,
+      alignedWindow ?? 32768,
+    );
   else assert.equal(profile.id, LK_FOLLOWUP_ID);
   const budgets = extended ? LK_EXTENDED_OUTPUT_BUDGETS : LK_FOLLOWUP_BUDGETS;
   assert.equal(profile.baselineRunId, 46228995428);
@@ -85,7 +98,10 @@ export function lkFollowupBudgets(manifest, provider) {
     "volcengineGenerationRecovery",
   ])
     assert.equal(manifest[field], undefined, "conflicting execution profile");
-  return budgets;
+  // Older manifests and their execution identities retain their original budgets.
+  return profile.id === LK_WIDER_CONTEXT_ID
+    ? LK_WIDER_CONTEXT_BUDGETS
+    : budgets;
 }
 
 const controls = Object.freeze({

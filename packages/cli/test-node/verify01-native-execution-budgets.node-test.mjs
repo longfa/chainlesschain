@@ -1,6 +1,7 @@
 import {
   LK_ALIGNED_OUTPUT_ID,
   LK_EXTENDED_OUTPUT_ID,
+  LK_WIDER_CONTEXT_ID,
 } from "../scripts/verify01-lk-followup.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -617,7 +618,7 @@ test("CLI and both IDE launch paths carry the explicitly expanded turn count whi
   );
 });
 
-test("only the aligned LK cohort forwards the broker budgets through every agent entry", (t) => {
+test("the aligned LK cohorts forward their broker budgets through every agent entry", (t) => {
   const { root } = fixture(t);
   const cliPath = path.join(root, "echo-agent-argv.cjs");
   fs.writeFileSync(
@@ -633,25 +634,21 @@ test("only the aligned LK cohort forwards the broker budgets through every agent
     baseUrl: "http://localhost",
     prompt: "fixture",
   };
-  const expected = [
-    "--context-window",
-    "32768",
-    "--max-output-tokens",
-    "10240",
-  ];
-  for (const lkProfileId of [
-    undefined,
-    LK_EXTENDED_OUTPUT_ID,
-    LK_ALIGNED_OUTPUT_ID,
+  for (const [lkProfileId, window] of [
+    [undefined, null],
+    [LK_EXTENDED_OUTPUT_ID, null],
+    [LK_ALIGNED_OUTPUT_ID, "32768"],
+    [LK_WIDER_CONTEXT_ID, "40960"],
   ]) {
     const options = { ...settings, lkProfileId };
     const check = (args) => {
-      for (const [i, flag] of expected.entries()) {
-        if (i % 2) continue;
+      for (const [flag, expected] of [
+        ["--context-window", window],
+        ["--max-output-tokens", window && "10240"],
+      ]) {
         const keys = args.filter((arg) => arg === flag);
-        assert.equal(keys.length, lkProfileId === LK_ALIGNED_OUTPUT_ID ? 1 : 0);
-        if (keys.length)
-          assert.equal(args[args.indexOf(flag) + 1], expected[i + 1]);
+        assert.equal(keys.length, expected ? 1 : 0);
+        if (keys.length) assert.equal(args[args.indexOf(flag) + 1], expected);
       }
       assert.equal(args[args.indexOf("--max-turns") + 1], "40");
     };
