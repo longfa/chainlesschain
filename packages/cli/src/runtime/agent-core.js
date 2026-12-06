@@ -16175,9 +16175,11 @@ export async function* agentLoop(messages, options) {
       budget.remaining() === 1 &&
       consecutiveDeliveryReadRounds >= 6 &&
       !readFileLoopGuard.hasEditRecoveryReads;
+    const lastCandidateCorrectionTurn =
+      budget.remaining() === 1 && nativeDeliveryRecovery?.correctionPending;
     let deliverySynthesisRequired = false;
     if (
-      (fileReadsStalled || lastDeliveryTurn) &&
+      (fileReadsStalled || lastDeliveryTurn || lastCandidateCorrectionTurn) &&
       deliveryBefore &&
       hasFileContentChanges &&
       !prActionTask &&
@@ -16191,9 +16193,17 @@ export async function* agentLoop(messages, options) {
         signal,
       }).catch(() => null);
       throwIfAborted(signal);
-      deliverySynthesisRequired = receipt?.status === "verified";
+      deliverySynthesisRequired =
+        receipt?.status === "verified" &&
+        (!lastCandidateCorrectionTurn ||
+          (await nativeDeliveryRecovery.confirmCorrection(receipt)));
+      throwIfAborted(signal);
     }
-    if (fileReadsStalled && !deliverySynthesisRequired) {
+    if (
+      fileReadsStalled &&
+      !deliverySynthesisRequired &&
+      !lastCandidateCorrectionTurn
+    ) {
       await _awaitBackgroundUsageSettlement(
         backgroundSubAgents,
         backgroundUsageFailureState,
@@ -17000,6 +17010,9 @@ export async function* agentLoop(messages, options) {
       };
     }
     const pausedTools = new Set([
+      ...(checkpoint?.kind === "candidate-repair-focus"
+        ? ["search_files", "list_dir"]
+        : []),
       ...(readToolRecoveryPaused ? ["read_file"] : []),
       ...(taskRecoveryTurn ? taskRecoveryTools : []),
       ...remoteRecoveryTools,

@@ -34,6 +34,10 @@ export function candidatePreflightIssue(response, files) {
     code: response.code,
     path: response.path,
     ...(response.line === undefined ? {} : { line: response.line }),
+    ...(response.code === "CANDIDATE_EXECUTION_FAILED" &&
+    response.reason === "authenticated-dispatch-required"
+      ? { reason: response.reason }
+      : {}),
     ...(typeof response.difference === "string" &&
     /^expected (?:true|false|null|undefined|-?\d+(?:\.\d+)?) to (?:be|equal) (?:true|false|null|undefined|-?\d+(?:\.\d+)?)$/u.test(
       response.difference,
@@ -45,7 +49,7 @@ export function candidatePreflightIssue(response, files) {
 }
 
 /** The operator owns this per-sample directory outside the agent workspace. */
-export async function requestCandidatePreflight(directory, files, signal) {
+async function requestVerdict(directory, files, signal) {
   const deadline = Date.now() + CANDIDATE_PREFLIGHT_TIMEOUT_MS;
   const id = randomUUID();
   const request = {
@@ -73,7 +77,10 @@ export async function requestCandidatePreflight(directory, files, signal) {
         });
         if (response.length > 4096) return null;
         const result = JSON.parse(response);
-        return result.id === id ? candidatePreflightIssue(result, files) : null;
+        if (result.id !== id) return null;
+        return result.status === "passed"
+          ? { passed: true }
+          : { issue: candidatePreflightIssue(result, files) };
       } catch (error) {
         if (error.code !== "ENOENT") return null;
       }
@@ -85,6 +92,22 @@ export async function requestCandidatePreflight(directory, files, signal) {
   return null;
 }
 
+export async function requestCandidatePreflight(directory, files, signal) {
+  return (await requestVerdict(directory, files, signal))?.issue ?? null;
+}
+
+export async function confirmCandidateCorrection(directory, files, signal) {
+  // Older operators never create this second mailbox. Their behavior stays unchanged.
+  return (
+    (await requestVerdict(path.join(directory, "correction"), files, signal))
+      ?.passed === true
+  );
+}
+
 export function candidatePreflightPrompt(issue) {
-  return `${diagnostics[issue.code]} Diagnostic: ${JSON.stringify(issue)}. Check the indicated file and fix confirmed test issues once within the same write scope and remaining budget. Independent acceptance has not run.`;
+  const hint =
+    issue.reason === "authenticated-dispatch-required"
+      ? " AgentRouter.dispatch requires an authenticated composition. For an admission-only case inspect the non-dispatching admission API. For dispatch behavior inspect its required inputs and use the project's isolated test fixtures."
+      : "";
+  return `${diagnostics[issue.code]}${hint} Diagnostic: ${JSON.stringify(issue)}. Check the indicated file and fix confirmed test issues once within the same write scope and remaining budget. Independent acceptance has not run.`;
 }

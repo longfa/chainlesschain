@@ -119,6 +119,10 @@ export async function createNativeDeliveryRecovery(options, env = process.env) {
   );
   let continuationKind = null;
   let executionRequested = false;
+  let rejectedFile;
+  let repairIssuedWithTurns;
+  let repairLocation;
+  let correctionChecked = false;
   const deliveryCheckpoint = createDeliveryCheckpoint(
     cwd,
     before,
@@ -178,6 +182,9 @@ export async function createNativeDeliveryRecovery(options, env = process.env) {
           )
         )
           return null;
+        rejectedFile = current.files.find((file) => file.path === issue.path);
+        repairIssuedWithTurns = remaining;
+        repairLocation = issue;
         continuationKind = CANDIDATE_PREFLIGHT_CONTINUATION;
         return {
           kind: continuationKind,
@@ -212,7 +219,65 @@ export async function createNativeDeliveryRecovery(options, env = process.env) {
   return {
     policy,
     before,
+    get correctionPending() {
+      return Boolean(rejectedFile);
+    },
+    async confirmCorrection(receipt) {
+      const revised = receipt.files.find(
+        (file) => file.path === rejectedFile?.path,
+      );
+      if (
+        correctionChecked ||
+        !revised ||
+        revised.digest === rejectedFile.digest
+      )
+        return false;
+      correctionChecked = true;
+      const { confirmCandidateCorrection } =
+        await import("./native-candidate-execution-preflight.js");
+      if (
+        !(await confirmCandidateCorrection(
+          preflightDirectory,
+          receipt.files,
+          options.signal,
+        ))
+      )
+        return false;
+      const current = await verifyDelivery(cwd, before, {
+        signal: options.signal,
+      });
+      return (
+        current.status === "verified" &&
+        current.files.every(
+          (file, index) => file.digest === receipt.files[index].digest,
+        )
+      );
+    },
     async checkpoint(remaining, consecutiveReadOnlyRounds) {
+      if (
+        rejectedFile &&
+        remaining === 2 &&
+        repairIssuedWithTurns - remaining >= 2 &&
+        consecutiveReadOnlyRounds >= 2
+      ) {
+        const current = await verifyDelivery(cwd, before, {
+          signal: options.signal,
+        });
+        if (
+          current.status === "verified" &&
+          current.files.some(
+            (file) =>
+              file.path === rejectedFile.path &&
+              file.digest === rejectedFile.digest,
+          )
+        ) {
+          return {
+            kind: "candidate-repair-focus",
+            remainingModelTurns: remaining,
+            prompt: `The diagnosed candidate has not changed after two read-only turns. Diagnostic: ${JSON.stringify(repairLocation)}. Use the retained source evidence and targeted file reads to correct the confirmed issue now. Broad searches and directory listings are paused for this request. If the repair is unresolved, report it accurately.`,
+          };
+        }
+      }
       if (
         continuationKind &&
         continuationKind !== "unchanged-delivery-continuation"

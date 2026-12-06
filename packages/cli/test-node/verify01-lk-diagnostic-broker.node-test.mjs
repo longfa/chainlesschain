@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import {
   LK_BROKER,
   createLkDiagnosticBroker,
@@ -309,4 +309,159 @@ test("LK isolates local connections and records provider usage with unknown bill
   );
   assert.equal(receipt.includes(realKey), false);
   assert.equal(receipt.includes(broker.childKey), false);
+});
+
+test("verify-13 preserves real usage and applies the selected LK cohort ceiling", async (t) => {
+  const {
+    LK_FOLLOWUP_BUDGETS,
+    LK_EXTENDED_OUTPUT_BUDGETS,
+    LK_EXTENDED_OUTPUT_ID,
+    LK_FOLLOWUP_ID,
+    lkFollowupBudgets,
+  } = await import("../scripts/verify01-lk-followup.mjs");
+  const providerUsage = {
+    prompt_tokens: 21124,
+    completion_tokens: 8787,
+    total_tokens: 29911,
+    completion_tokens_details: { reasoning_tokens: 7819 },
+  };
+  const tool = {
+    id: "call-1",
+    type: "function",
+    function: { name: "write_file", arguments: "{}" },
+  };
+  for (const [id, budgets, explicitLimit, usage, errorCode] of [
+    [
+      LK_FOLLOWUP_ID,
+      LK_FOLLOWUP_BUDGETS,
+      undefined,
+      providerUsage,
+      "DIAGNOSTIC_LK_OUTPUT_LIMIT_EXCEEDED",
+    ],
+    [
+      LK_EXTENDED_OUTPUT_ID,
+      LK_EXTENDED_OUTPUT_BUDGETS,
+      undefined,
+      providerUsage,
+      null,
+    ],
+    [
+      LK_EXTENDED_OUTPUT_ID,
+      LK_EXTENDED_OUTPUT_BUDGETS,
+      8192,
+      providerUsage,
+      "DIAGNOSTIC_LK_OUTPUT_LIMIT_EXCEEDED",
+    ],
+    [
+      LK_EXTENDED_OUTPUT_ID,
+      LK_EXTENDED_OUTPUT_BUDGETS,
+      undefined,
+      { ...providerUsage, total_tokens: 29912 },
+      "DIAGNOSTIC_LK_USAGE_INCONSISTENT",
+    ],
+    [
+      LK_EXTENDED_OUTPUT_ID,
+      LK_EXTENDED_OUTPUT_BUDGETS,
+      undefined,
+      { ...providerUsage, prompt_tokens: 24000, total_tokens: 32787 },
+      "DIAGNOSTIC_LK_CONTEXT_LIMIT_EXCEEDED",
+    ],
+  ]) {
+    const manifest = {
+      lkFollowup: {
+        id,
+        budgets,
+        baselineRunId: 46228995428,
+        baselineSource: "f23fe0c07e06866d93b1f9f89c92987c0f27040f",
+        promptPolicy: "source-verified-behavioral-controls-v3",
+      },
+      diagnosticExecution: { contextWindowTokens: 32768 },
+      cohort: {
+        id,
+        provider: "lk",
+        model: LK_BROKER.model,
+        historicalScoresUnchanged: true,
+      },
+    };
+    assert.throws(() =>
+      lkFollowupBudgets(
+        {
+          ...manifest,
+          lkFollowup: {
+            ...manifest.lkFollowup,
+            budgets: { ...budgets, physicalRequests: 49 },
+          },
+        },
+        "lk",
+      ),
+    );
+    const temporaryRoot = realpathSync(tmpdir());
+    const root = mkdtempSync(join(temporaryRoot, "cc-lk-cap-replay-"));
+    assert.equal(dirname(root), temporaryRoot);
+    const outputDir = join(root, "receipts");
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    const broker = await createLkDiagnosticBroker({
+      outputDir,
+      key: "local-fixture",
+      allowedTaskIds: ["verify-13"],
+      executionBudgets: lkFollowupBudgets(manifest, "lk"),
+      requestImpl: async (body) => {
+        assert.equal(body.max_tokens, explicitLimit ?? budgets.outputTokens);
+        return {
+          status: 200,
+          raw: Buffer.from(
+            JSON.stringify({
+              model: LK_BROKER.model,
+              usage,
+              choices: [
+                {
+                  index: 0,
+                  finish_reason: "tool_calls",
+                  message: {
+                    role: "assistant",
+                    content: null,
+                    tool_calls: [tool],
+                  },
+                },
+              ],
+            }),
+          ),
+        };
+      },
+    });
+    let summary;
+    try {
+      broker.beginTask("verify-13");
+      const reply = await fetch(broker.baseUrl + "/chat/completions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + broker.childKey,
+        },
+        body: JSON.stringify({
+          ...request,
+          max_tokens: explicitLimit,
+          tools: [{ type: "function", function: { name: "write_file" } }],
+        }),
+      });
+      const payload = await reply.json();
+      assert.equal(reply.status, errorCode ? 403 : 200);
+      if (errorCode)
+        assert.deepEqual(payload, { error: { message: errorCode } });
+      else assert.deepEqual(payload.choices[0].message.tool_calls, [tool]);
+      assert.equal(broker.taskStatus("verify-13").passed, !errorCode);
+    } finally {
+      summary = await broker.close();
+    }
+    const known = errorCode !== "DIAGNOSTIC_LK_USAGE_INCONSISTENT";
+    const receipt = JSON.parse(
+      readFileSync(join(outputDir, "request-1.receipt.json")),
+    );
+    assert.deepEqual(receipt.usage, known ? usage : null);
+    assert.equal(receipt.errorCode, errorCode);
+    assert.equal(summary.poisoned, errorCode);
+    assert.equal(summary.usageCompleteRequests, known ? 1 : 0);
+    assert.equal(summary.physicalRequestsStarted, 1);
+    assert.equal(summary.actualBilledCostUsd, null);
+  }
 });

@@ -130,6 +130,53 @@ test("a stale candidate preflight reply cannot trigger a repair", async (t) => {
   );
 });
 
+test("dispatch precondition diagnostic admits only a fixed reason and matching implementation frame", () => {
+  const file = "packages/cli/__tests__/verify-followup-05.test.js";
+  const first =
+    "Error: AgentRouter model dispatch requires an authenticated evolution composition";
+  const frame =
+    "    at AgentRouter.dispatch (/workspace/packages/cli/src/lib/agent-router.js:276:21)";
+  const diagnostic = (line, stack) =>
+    candidateExecutionDiagnostic(
+      {
+        pass: false,
+        failure: {
+          stage: "candidate",
+          code: "CANDIDATE_REGRESSION",
+          failedTests: [
+            {
+              outcome: "non_assertion_failure",
+              messages: [
+                [
+                  line,
+                  stack,
+                  `    at /workspace/${file}:62:37`,
+                  "untrusted detail",
+                ].join("\n"),
+              ],
+            },
+          ],
+        },
+      },
+      [file],
+    );
+  const exact = diagnostic(first, frame);
+  assert.equal(exact.reason, "authenticated-dispatch-required");
+  assert.equal(exact.line, 62);
+  assert.equal(JSON.stringify(exact).includes("untrusted detail"), false);
+  assert.equal(diagnostic(first + " suffix", frame).reason, undefined);
+  assert.equal(
+    diagnostic(first, "    at someCandidate (/workspace/test.js:1:1)").reason,
+    undefined,
+  );
+  assert.equal(
+    candidatePreflightIssue({ ...exact, reason: "untrusted detail" }, [
+      { path: file },
+    ]).reason,
+    undefined,
+  );
+});
+
 test("execution diagnostics are bounded to the original candidate and require operator evidence", () => {
   const file = "packages/cli/__tests__/example.test.js";
   const issue = candidateExecutionDiagnostic(
@@ -198,6 +245,35 @@ test("execution diagnostics are bounded to the original candidate and require op
   };
   const events = stream([config, repair, result]);
   assert.equal(assessNativeGeneration(native, events, "vscode").passed, true);
+  const currentIssue = {
+    status: "candidate-failed",
+    code: "CANDIDATE_EXECUTION_FAILED",
+    path: file,
+    line: 62,
+    reason: "authenticated-dispatch-required",
+  };
+  const legacyIssue = { code: currentIssue.code, path: file, line: 62 };
+  const currentNative = { ...native, candidatePreflight: currentIssue };
+  assert.equal(
+    assessNativeGeneration(
+      currentNative,
+      stream([config, { ...repair, issues: [legacyIssue] }, result]),
+      "vscode",
+    ).passed,
+    true,
+  );
+  assert.equal(
+    assessNativeGeneration(
+      currentNative,
+      stream([
+        config,
+        { ...repair, issues: [{ ...legacyIssue, reason: "mismatched" }] },
+        result,
+      ]),
+      "vscode",
+    ).passed,
+    false,
+  );
   assert.equal(
     assessNativeGeneration(
       { ...native, candidatePreflight: undefined },

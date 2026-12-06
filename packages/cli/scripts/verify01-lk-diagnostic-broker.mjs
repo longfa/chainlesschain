@@ -1,7 +1,10 @@
 /** LK transport for the native VERIFY01 diagnostic cohort. */
 import { LK_CHANNEL } from "../src/lib/llm-channel-presets.js";
 import assert from "node:assert/strict";
-import { LK_FOLLOWUP_BUDGETS } from "./verify01-lk-followup.mjs";
+import {
+  LK_FOLLOWUP_BUDGETS,
+  LK_EXTENDED_OUTPUT_BUDGETS,
+} from "./verify01-lk-followup.mjs";
 import {
   createBoundedDiagnosticBroker,
   parseDiagnosticJson,
@@ -48,6 +51,7 @@ const count = (value) => Number.isSafeInteger(value) && value >= 0;
 export function lkDiagnosticBody(
   input,
   { allowTextOnlyRequests = false, budgetCheckpoint = false } = {},
+  maximumAnswerTokens = LK_BROKER.maximumAnswerTokens,
 ) {
   check(input?.model === LK_BROKER.model, "MODEL_MISMATCH");
   check(
@@ -113,13 +117,13 @@ export function lkDiagnosticBody(
     stream,
     ...(stream ? { stream_options: { include_usage: true } } : {}),
     max_tokens: Math.min(
-      input.max_tokens ?? LK_BROKER.maximumAnswerTokens,
-      LK_BROKER.maximumAnswerTokens,
+      input.max_tokens ?? maximumAnswerTokens,
+      maximumAnswerTokens,
     ),
   };
 }
 
-function validateUsage(usage, finish, countLimit) {
+function validateUsage(usage, finish) {
   check(["stop", "tool_calls", "length"].includes(finish), "FINISH_UNKNOWN");
   check(
     usage &&
@@ -139,11 +143,11 @@ function validateUsage(usage, finish, countLimit) {
   const separateReasoning =
     reasoning > 0 && outputTokens - usage.completion_tokens === reasoning;
   check(includesReasoning || separateReasoning, "USAGE_INCONSISTENT");
-  check(outputTokens <= countLimit, "OUTPUT_LIMIT_EXCEEDED");
+
   return { usage, finish };
 }
 
-export function lkDiagnosticJsonUsage(raw, body) {
+function readJsonUsage(raw) {
   const response = parseDiagnosticJson(raw);
   check(
     response?.model === LK_BROKER.model && !Object.hasOwn(response, "error"),
@@ -172,10 +176,10 @@ export function lkDiagnosticJsonUsage(raw, body) {
     choice.finish_reason !== "tool_calls" || message.tool_calls?.length > 0,
     "MISSING_OUTPUT_TOOL",
   );
-  return validateUsage(response.usage, choice.finish_reason, body.max_tokens);
+  return validateUsage(response.usage, choice.finish_reason);
 }
 
-export function lkDiagnosticStreamUsage(raw, body) {
+function readStreamUsage(raw) {
   let usage,
     finish,
     done = false,
@@ -263,19 +267,45 @@ export function lkDiagnosticStreamUsage(raw, body) {
     "OUTPUT_TOOL_FORBIDDEN",
   );
   check(finish !== "tool_calls" || toolNames.size > 0, "MISSING_OUTPUT_TOOL");
-  return validateUsage(usage, finish, body.max_tokens);
+  return validateUsage(usage, finish);
+}
+
+function checkOutputLimit(row, body, contextWindowTokens) {
+  const outputTokens = row.usage.total_tokens - row.usage.prompt_tokens;
+  check(outputTokens <= body.max_tokens, "OUTPUT_LIMIT_EXCEEDED");
+  if (contextWindowTokens !== undefined)
+    check(
+      row.usage.total_tokens <= contextWindowTokens,
+      "CONTEXT_LIMIT_EXCEEDED",
+    );
+}
+
+export function lkDiagnosticJsonUsage(raw, body) {
+  const result = readJsonUsage(raw);
+  checkOutputLimit(result, body);
+  return result;
+}
+
+export function lkDiagnosticStreamUsage(raw, body) {
+  const result = readStreamUsage(raw);
+  checkOutputLimit(result, body);
+  return result;
 }
 
 export function lkDiagnosticPolicy(budgets) {
   if (budgets?.modelTurns !== 40) return LK_BROKER;
+  const extended =
+    budgets.outputTokens === LK_EXTENDED_OUTPUT_BUDGETS.outputTokens;
   assert.deepEqual(
     budgets,
-    LK_FOLLOWUP_BUDGETS,
+    extended ? LK_EXTENDED_OUTPUT_BUDGETS : LK_FOLLOWUP_BUDGETS,
     "unsupported LK budget profile",
   );
   return Object.freeze({
     ...LK_BROKER,
     maximumRequestsPerTask: budgets.physicalRequests,
+    maximumAnswerTokens: budgets.outputTokens,
+    ...(extended ? { contextWindowTokens: 32768 } : {}),
   });
 }
 
@@ -290,11 +320,14 @@ export async function createLkDiagnosticBroker(options) {
     basePath: "/v1",
     request: (body, key, config) =>
       requestFixedDiagnosticEndpoint(body, key, config, policy),
-    body: lkDiagnosticBody,
-    sseUsage: lkDiagnosticStreamUsage,
+    body: (input, options) =>
+      lkDiagnosticBody(input, options, policy.maximumAnswerTokens),
+    sseUsage: readStreamUsage,
+    checkUsagePolicy: (row, body) =>
+      checkOutputLimit(row, body, policy.contextWindowTokens),
     safeStreamError: (error) =>
       error.providerStreamType === "upstream_error" ? "upstream_error" : null,
-    jsonUsage: lkDiagnosticJsonUsage,
+    jsonUsage: readJsonUsage,
     estimateField: "tokenOnlyEstimateUsd",
     billedField: "actualBilledCostUsd",
     defaultThinkingPreserved: true,

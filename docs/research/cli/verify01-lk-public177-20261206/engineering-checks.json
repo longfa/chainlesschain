@@ -1,0 +1,45 @@
+{
+  "scope": "Offline reproductions and regression checks for confirmed failures in the public 0.166.177 cohort",
+  "campaign": "https://github.com/longfa/chainlesschain/actions/runs/47663797452",
+  "source": "b0f6d4b9e54611ea84b2e2cf342831deedc15fb6",
+  "frozenProject": "a4ad6c7274bcb2e52260e0808785e1ea71c616af",
+  "planDigest": "sha256:7095d1ad79732fa885768fdb4d3f2aba98c71001e721d469a899d87b29f5e062",
+  "offlineModelRequests": 0,
+  "confirmedFailures": [
+    {
+      "sample": "first-run-linux-cli",
+      "stage": "generation",
+      "job": "https://github.com/longfa/chainlesschain/actions/runs/47663797452/job/146137967264",
+      "delivery": "https://github.com/longfa/chainlesschain/actions/runs/47663797452/artifacts/15994739572",
+      "deliveryDigest": "sha256:7fdbdfe1a7c1280daf1fe693f6aed67261ba789ed789fead05dde2677e17c33b",
+      "cause": "The model corrected the rejected pricing assertion and saved the candidate. The last model turn could still call a search tool and was exhausted before a final response.",
+      "replay": "The delivered candidate passed all three tests on the frozen project and rejected both behavioral controls. The agent-loop regression reproduces the last five model turns.",
+      "change": "Check the corrected file digests against a second isolated execution verdict. Reserve the last model turn for synthesis when the verdict confirms the exact saved candidate."
+    },
+    {
+      "sample": "verify-13",
+      "stage": "generation",
+      "job": "https://github.com/longfa/chainlesschain/actions/runs/47663797452/job/146138817231",
+      "delivery": "https://github.com/longfa/chainlesschain/actions/runs/47663797452/artifacts/15995493647",
+      "deliveryDigest": "sha256:abb61900e6b23a6a18712c1b603483f72148bd422abd5f035d36d17c5a29ef02",
+      "cause": "The sixth response contained 8787 output tokens including 7819 reasoning tokens against the 8192-token request ceiling. The broker blocked the tool call and discarded the known usage from its receipt.",
+      "replay": "The 8192-token profile rejects the reproduced response and records its known usage. The explicit 10240-token profile accepts the same response within the 32768-token context. An explicit smaller request limit still takes effect.",
+      "change": "Persist validated provider usage before applying output limits. Offer a separately identified 10240-token LK evaluation profile with the existing turn, request and context bounds."
+    },
+    {
+      "sample": "first-run-linux-vscode",
+      "stage": "generation",
+      "job": "https://github.com/longfa/chainlesschain/actions/runs/47663797452/job/146141619261",
+      "delivery": "https://github.com/longfa/chainlesschain/actions/runs/47663797452/artifacts/15996331616",
+      "deliveryDigest": "sha256:e67f604c615a6fc4efbd081f14920589cae089c07930f3f87cf72021a3000f49",
+      "cause": "The candidate called AgentRouter dispatch without the required authenticated composition. Preflight reported a generic execution failure, then the model spent the remaining four rounds reading and never updated the diagnosed file.",
+      "replay": "Both delivered tests fail on the frozen project at the authentic admission prerequisite. The regression reproduces the late read-only sequence and tests the retry checkpoint with both one and two prior read-only turns.",
+      "change": "Report the fixed prerequisite category in the candidate diagnostic. After two unchanged read-only turns, keep targeted reads and scoped edits available while pausing broad searches for the repair turn."
+    }
+  ],
+  "regressionChecks": {
+    "agentLoopAndOperatorMailbox": 44,
+    "nativeCampaignAndIdeDiagnostics": 31,
+    "brokerAndExecutionProfiles": 47
+  }
+}

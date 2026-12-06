@@ -64,6 +64,14 @@ export function candidateExecutionDiagnostic(receipt, files) {
     path: location?.[1] ?? files[0],
     ...(location ? { line: Number(location[2]) } : {}),
     ...(literalDifference ? { difference: literalDifference } : {}),
+    ...(diagnosticCode === "CANDIDATE_EXECUTION_FAILED" &&
+    message.split("\n", 1)[0].trimEnd() ===
+      "Error: AgentRouter model dispatch requires an authenticated evolution composition" &&
+    /^\s*at AgentRouter\.dispatch \(\/workspace\/packages\/cli\/src\/lib\/agent-router\.js:\d+:\d+\)/mu.test(
+      message,
+    )
+      ? { reason: "authenticated-dispatch-required" }
+      : {}),
   };
   const issue = candidatePreflightIssue(
     candidate,
@@ -155,6 +163,9 @@ export function startNativeCandidatePreflight({
   const mailbox = path.join(directory, "mailbox");
   let operation;
   let response;
+  let correction;
+  let closed = false;
+  let originalFiles;
   let timer;
   let cleanupUnconfirmed = false;
   try {
@@ -176,16 +187,17 @@ export function startNativeCandidatePreflight({
       `candidate preflight dependency setup failed: ${setup.detail}`,
     );
     fs.mkdirSync(mailbox, { mode: 0o700 });
-    const requestPath = path.join(mailbox, "request.json");
     const specPath = path.join(directory, "spec.json");
     fs.writeFileSync(specPath, JSON.stringify(spec), {
       flag: "wx",
       mode: 0o600,
     });
-    const check = async () => {
-      response = unreadable;
+    const check = async (box, recheck) => {
+      let verdict = unreadable;
       let requestId;
+      let requestFiles;
       try {
+        const requestPath = path.join(box, "request.json");
         const stat = fs.lstatSync(requestPath);
         assert.ok(stat.isFile() && stat.nlink === 1 && stat.size <= 32768);
         const request = JSON.parse(fs.readFileSync(requestPath, "utf8"));
@@ -194,7 +206,22 @@ export function startNativeCandidatePreflight({
           /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u,
         );
         requestId = request.id;
+        if (recheck) {
+          const index = files.indexOf(response.path);
+          assert.ok(
+            index >= 0 &&
+              request.files[index]?.digest !== originalFiles[index].digest,
+          );
+          // The candidate ran in an exited container with /workspace mounted readonly.
+          // Only unlink the exact deliverables originally created with wx by this operator.
+          for (const file of files) fs.unlinkSync(path.join(frozen, file));
+        }
         await copyPreflightCandidates(workspace, frozen, files, request.files);
+        requestFiles = request.files.map(({ path, digest }) => ({
+          path,
+          digest,
+        }));
+        if (!recheck) originalFiles = requestFiles;
         const checkDeadline = Math.min(
           deadline,
           Date.now() + CANDIDATE_PREFLIGHT_TIMEOUT_MS - 10000,
@@ -217,30 +244,48 @@ export function startNativeCandidatePreflight({
         }
         const verified = JSON.parse(result.stdout);
         if (verified.cleanupUnconfirmed) cleanupUnconfirmed = true;
-        response = verified.diagnostic;
+        if (!cleanupUnconfirmed) verdict = verified.diagnostic;
       } catch {
         // Stale content or an unavailable runner cannot issue a candidate verdict.
       } finally {
-        const staging = path.join(mailbox, "response.pending");
+        if (recheck) {
+          correction = { ...verdict, files: requestFiles };
+        } else {
+          response = verdict;
+          if (
+            !closed &&
+            response.status === "candidate-failed" &&
+            !cleanupUnconfirmed
+          ) {
+            const next = path.join(mailbox, "correction");
+            fs.mkdirSync(next, { mode: 0o700 });
+            listen(next, true);
+          }
+        }
+        const staging = path.join(box, "response.pending");
         fs.writeFileSync(
           staging,
-          JSON.stringify({ id: requestId, ...response }),
+          JSON.stringify({ id: requestId, ...verdict }),
           {
             flag: "wx",
             mode: 0o600,
           },
         );
-        fs.renameSync(staging, path.join(mailbox, "response.json"));
+        fs.renameSync(staging, path.join(box, "response.json"));
       }
     };
-    timer = setInterval(() => {
-      if (operation || !fs.existsSync(requestPath)) return;
-      clearInterval(timer);
-      operation = check().catch(() => {
-        response = unreadable;
-      });
-    }, 100);
-    timer.unref();
+    function listen(box, recheck) {
+      timer = setInterval(() => {
+        if (!fs.existsSync(path.join(box, "request.json"))) return;
+        clearInterval(timer);
+        operation = check(box, recheck).catch(() => {
+          if (recheck) correction = unreadable;
+          else response = unreadable;
+        });
+      }, 100);
+      timer.unref();
+    }
+    listen(mailbox, false);
   } catch (error) {
     if (!cleanupUnconfirmed)
       fs.rmSync(directory, { recursive: true, force: true });
@@ -250,6 +295,7 @@ export function startNativeCandidatePreflight({
   return {
     mailbox,
     async close() {
+      closed = true;
       clearInterval(timer);
       await operation;
       if (cleanupUnconfirmed)
@@ -257,7 +303,9 @@ export function startNativeCandidatePreflight({
           "candidate preflight container cleanup was not confirmed",
         );
       fs.rmSync(directory, { recursive: true, force: true });
-      return response ?? { status: "not-requested" };
+      return correction
+        ? { ...response, correction }
+        : (response ?? { status: "not-requested" });
     },
   };
 }

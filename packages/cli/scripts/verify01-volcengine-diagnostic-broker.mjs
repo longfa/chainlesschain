@@ -909,6 +909,8 @@ export async function createBoundedDiagnosticBroker(options, profile) {
           effective,
         ),
       );
+      // Record validated provider usage even when a policy violation blocks delivery.
+      profile.checkUsagePolicy?.(row, effective);
       if (tokenBudgetEnabled) {
         check(
           row.usage.prompt_tokens <= row.tokenReservation.inputTokenUpperBound,

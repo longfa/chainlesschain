@@ -20,11 +20,21 @@ export const LK_FOLLOWUP_BUDGETS = Object.freeze({
   firstRunDeadlineMs: 3600000,
 });
 
+export const LK_EXTENDED_OUTPUT_ID = "lk-sol62-36plus9-output10240-v1";
+export const LK_EXTENDED_OUTPUT_BUDGETS = Object.freeze({
+  ...LK_FOLLOWUP_BUDGETS,
+  outputTokens: 10240,
+});
+
 export function lkFollowupBudgets(manifest, provider) {
   const profile = manifest?.lkFollowup;
   if (profile === undefined) return null;
   assert.equal(provider, "lk", "LK follow-up is LK-only");
-  assert.equal(profile.id, LK_FOLLOWUP_ID);
+  const extended = profile.id === LK_EXTENDED_OUTPUT_ID;
+  if (extended)
+    assert.equal(manifest.diagnosticExecution?.contextWindowTokens, 32768);
+  else assert.equal(profile.id, LK_FOLLOWUP_ID);
+  const budgets = extended ? LK_EXTENDED_OUTPUT_BUDGETS : LK_FOLLOWUP_BUDGETS;
   assert.equal(profile.baselineRunId, 46228995428);
   assert.equal(
     profile.baselineSource,
@@ -38,9 +48,9 @@ export function lkFollowupBudgets(manifest, provider) {
     ].includes(profile.promptPolicy),
     "unknown LK follow-up prompt policy",
   );
-  assert.deepEqual(profile.budgets, LK_FOLLOWUP_BUDGETS);
+  assert.deepEqual(profile.budgets, budgets);
   assert.equal(manifest.cohort?.provider, "lk");
-  assert.equal(manifest.cohort?.id, LK_FOLLOWUP_ID);
+  assert.equal(manifest.cohort?.id, profile.id);
   assert.equal(manifest.cohort?.model, "gpt-6.2-sol");
   assert.equal(manifest.cohort?.historicalScoresUnchanged, true);
   for (const field of [
@@ -49,7 +59,7 @@ export function lkFollowupBudgets(manifest, provider) {
     "volcengineGenerationRecovery",
   ])
     assert.equal(manifest[field], undefined, "conflicting execution profile");
-  return LK_FOLLOWUP_BUDGETS;
+  return budgets;
 }
 
 const controls = Object.freeze({
@@ -77,7 +87,7 @@ const controls = Object.freeze({
 
 export function lkFollowupGuidance(manifest, provider, taskId, sampleKind) {
   if (!lkFollowupBudgets(manifest, provider)) return "";
-  const original = `\nFollow-up execution policy ${LK_FOLLOWUP_ID} (a separate cohort; historical results are unchanged).
+  const original = `\nFollow-up execution policy ${manifest.lkFollowup.id} (a separate cohort; historical results are unchanged).
 The listed source files are starting points, not a read allowlist. You may inspect read-only transitive imports and related repository implementations needed to verify the public API, including the actual owner of a behavior. Never change those files.
 Write a concise working deliverable by the midpoint of the turn budget; use the remaining turns for bounded source/fixture checks and final readback. If the implementation is correct, still deliver independent tests. Do not end with an unchanged placeholder.
 Resolve every relative import from the deliverable directory. Construct fixtures using the current API and repository helpers: preserve branded admission contexts and canonical digests; await asynchronous mocks; use the DOM window's own Event constructor; encode boundary buffers with correct base64 padding. Confirm positive controls satisfy every prerequisite before introducing a negative condition.

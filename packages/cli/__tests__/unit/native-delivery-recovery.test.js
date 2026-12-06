@@ -94,7 +94,9 @@ const write = (file = "test.js", content = "// independent candidate\n") => ({
     },
   ],
 });
-async function drive(maxIterations = 4) {
+async function drive(maxIterations = 4, priorTurns = 0) {
+  const iterationBudget = new IterationBudget({ limit: maxIterations });
+  for (let turn = 0; turn < priorTurns; turn++) iterationBudget.consume();
   const messages = [{ role: "user", content: "Write independent tests." }];
   const events = [];
   for await (const event of agentLoop(messages, {
@@ -108,7 +110,7 @@ async function drive(maxIterations = 4) {
     contextMemorySkipPlanning: true,
     autoCompact: false,
     runnableProviderFallback: false,
-    iterationBudget: new IterationBudget({ limit: maxIterations }),
+    iterationBudget,
   }))
     events.push(event);
   return { events, messages };
@@ -547,6 +549,188 @@ it.each([2, 4])(
     expect(JSON.stringify(requests.at(-1))).not.toContain(
       "Stop exploration and summarize",
     );
+  },
+);
+
+it.each([
+  "passed",
+  "candidate-failed",
+  "unavailable",
+  "stale",
+  "unchanged",
+  "changed-after-check",
+])(
+  "preserves the final repair turn unless corrected bytes pass (%s)",
+  async (verdict) => {
+    vi.stubEnv(
+      "CC_VERIFY01_RECOVERY_POLICY",
+      NATIVE_DELIVERY_EXECUTION_PREFLIGHT_POLICY,
+    );
+    const mailbox = fs.mkdtempSync(path.join(workspace, "operator-"));
+    const correction = path.join(mailbox, "correction");
+    fs.mkdirSync(correction);
+    vi.stubEnv("CC_VERIFY01_CANDIDATE_PREFLIGHT_DIR", mailbox);
+    const file = "candidate.test.js";
+    vi.stubEnv("CC_FORMAL_QUALITY_EVAL_ALLOWED_FILES", JSON.stringify([file]));
+    fs.writeFileSync(path.join(workspace, file), "// placeholder\n");
+    const candidate = 'it("checks the value", () => expect(3).toBe(2));\n';
+    const repaired = candidate.replace("toBe(2)", "toBe(3)");
+    const read = {
+      role: "assistant",
+      content: "",
+      tool_calls: [
+        {
+          id: "read",
+          type: "function",
+          function: {
+            name: "read_file",
+            arguments: JSON.stringify({ path: file }),
+          },
+        },
+      ],
+    };
+    const seen = new Map();
+    const timer = setInterval(() => {
+      for (const dir of [mailbox, correction]) {
+        const req = path.join(dir, "request.json");
+        if (seen.has(dir) || !fs.existsSync(req)) continue;
+        const request = JSON.parse(fs.readFileSync(req, "utf8"));
+        seen.set(dir, request);
+        if (dir === correction && verdict === "changed-after-check")
+          fs.writeFileSync(path.join(workspace, file), candidate);
+        const failed = dir === mailbox || verdict === "candidate-failed";
+        fs.writeFileSync(
+          path.join(dir, "response.json"),
+          JSON.stringify({
+            id:
+              dir === correction && verdict === "stale" ? "stale" : request.id,
+            ...(failed
+              ? {
+                  status: "candidate-failed",
+                  code: "CANDIDATE_ASSERTION_FAILED",
+                  path: file,
+                }
+              : {
+                  status: verdict === "unavailable" ? "unavailable" : "passed",
+                }),
+          }),
+        );
+      }
+    }, 10);
+    replies = [
+      write(file, candidate),
+      read,
+      write(file, repaired + "// interim\n"),
+      write(file, verdict === "unchanged" ? candidate : repaired),
+      (request) =>
+        request.tools?.length
+          ? read
+          : { role: "assistant", content: "Saved the correction." },
+    ];
+    try {
+      const { events } = await drive(40, 35);
+      expect(requests).toHaveLength(5);
+      if (verdict === "unchanged") expect(seen.has(correction)).toBe(false);
+      else
+        expect(seen.get(correction)?.files).toEqual([
+          {
+            path: file,
+            digest:
+              "sha256:" + createHash("sha256").update(repaired).digest("hex"),
+          },
+        ]);
+      expect(
+        events.filter(
+          (e) => e.kind === "candidate-execution-preflight-continuation",
+        ),
+      ).toEqual([expect.objectContaining({ remainingModelTurns: 4 })]);
+      expect(Boolean(requests.at(-1).tools?.length)).toBe(verdict !== "passed");
+      if (verdict === "passed")
+        expect(events).toContainEqual(
+          expect.objectContaining({ type: "run-ended", reason: "complete" }),
+        );
+    } finally {
+      clearInterval(timer);
+    }
+  },
+);
+
+it.each([true, false])(
+  "focuses the diagnosed file after two read-only turns (%s)",
+  async (twoReadOnlyTurns) => {
+    vi.stubEnv("CC_VERIFY01_RECOVERY_ENTRY", "vscode");
+    vi.stubEnv(
+      "CC_VERIFY01_RECOVERY_POLICY",
+      NATIVE_DELIVERY_EXECUTION_PREFLIGHT_POLICY,
+    );
+    const mailbox = fs.mkdtempSync(path.join(workspace, "operator-"));
+    vi.stubEnv("CC_VERIFY01_CANDIDATE_PREFLIGHT_DIR", mailbox);
+    const file = "candidate.test.js";
+    vi.stubEnv("CC_FORMAL_QUALITY_EVAL_ALLOWED_FILES", JSON.stringify([file]));
+    fs.writeFileSync(path.join(workspace, file), "// placeholder\n");
+    const candidate = 'it("checks dispatch", () => expect(3).toBe(2));\n';
+    const read = {
+      role: "assistant",
+      content: "",
+      tool_calls: [
+        {
+          id: "read",
+          type: "function",
+          function: {
+            name: "read_file",
+            arguments: JSON.stringify({ path: file }),
+          },
+        },
+      ],
+    };
+    const timer = setInterval(() => {
+      const request = path.join(mailbox, "request.json"),
+        reply = path.join(mailbox, "response.json");
+      if (!fs.existsSync(request) || fs.existsSync(reply)) return;
+      fs.writeFileSync(
+        reply,
+        JSON.stringify({
+          id: JSON.parse(fs.readFileSync(request, "utf8")).id,
+          status: "candidate-failed",
+          path: file,
+          line: 62,
+          code: "CANDIDATE_EXECUTION_FAILED",
+          reason: "authenticated-dispatch-required",
+        }),
+      );
+    }, 10);
+    replies = [
+      write(file, candidate),
+      twoReadOnlyTurns ? read : write(file, candidate),
+      read,
+      write(file, candidate.replace("toBe(2)", "toBe(3)")),
+      { role: "assistant", content: "Saved." },
+    ];
+    try {
+      const { events } = await drive(40, 35);
+      const tools = requests[3].tools.map((tool) => tool.function.name);
+      expect(tools).toEqual(
+        expect.arrayContaining([
+          "read_file",
+          "write_file",
+          "edit_file",
+          "edit_file_hashed",
+        ]),
+      );
+      expect(tools.includes("search_files")).toBe(!twoReadOnlyTurns);
+      expect(tools.includes("list_dir")).toBe(!twoReadOnlyTurns);
+      expect(
+        events
+          .filter((e) => e.kind === "candidate-repair-focus")
+          .map((e) => e.remainingModelTurns),
+      ).toEqual(twoReadOnlyTurns ? [2] : []);
+      expect(
+        events.filter((e) => e.kind?.endsWith("-continuation")),
+      ).toHaveLength(1);
+      expect(requests).toHaveLength(5);
+    } finally {
+      clearInterval(timer);
+    }
   },
 );
 
