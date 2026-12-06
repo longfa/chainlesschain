@@ -2,7 +2,7 @@
 
 ## 概述
 
-CLI **0.166.178** 与 Open VSX **0.37.214** 已公开。JetBrains **0.4.228** 已上传，等待商店审核。当前公开版 **0.4.226** 推荐 CLI **0.166.177**。 两个新版插件都推荐 CLI **0.166.178**。
+CLI **0.166.178** 与 Open VSX **0.37.214** 已公开。JetBrains **0.4.228** 已上架并通过下载核验。 两个新版插件都推荐 CLI **0.166.178**。
 
 ## 使用示例
 
@@ -11,7 +11,7 @@ npm i -g chainlesschain@0.166.178 --registry https://registry.npmjs.org
 cc doctor
 ```
 
-安装后重启编辑器或终端宿主。Windows 全新安装验证返回 `0.166.178`，并核对了直接依赖版本。 [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.178) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.214) · [JetBrains 官方制品](https://github.com/longfa/chainlesschain/actions/runs/47697127200#artifacts)
+安装后重启编辑器或终端宿主。Windows 全新安装验证返回 `0.166.178`，并核对了直接依赖版本。 [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.178) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.214) · [JetBrains 公开下载](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1233227)
 
 ## 核心特性
 

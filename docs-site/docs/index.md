@@ -74,7 +74,7 @@ features:
     link: /chainlesschain/desktop-model-governance
   - icon: 🧑‍💻
     title: CLI 和 IDE 配套版本
-    details: "Open VSX 0.37.214 推荐 CLI 0.166.178。JetBrains 0.4.228 已上传，等待商店审核。当前公开版 0.4.226 推荐 CLI 0.166.177。 使用 /model 切换下一轮模型。"
+    details: "Open VSX 0.37.214 推荐 CLI 0.166.178。JetBrains 0.4.228 已上架并通过下载核验。 使用 /model 切换下一轮模型。"
     link: /chainlesschain/cli-ide-update-2026-12-07-178
   - icon: 🔐
     title: 安全优先
@@ -102,7 +102,7 @@ features:
 
 ## 当前公开版本（2026-12-07）
 
-CLI **0.166.178** 与 Open VSX **0.37.214** 已公开。JetBrains **0.4.228** 已上传，等待商店审核。当前公开版 **0.4.226** 推荐 CLI **0.166.177**。 两个新版插件都推荐 CLI **0.166.178**。 显式启用 VERIFY01 后，CLI 复核修正后的候选文件并保留最后一轮交付。隐式供应商凭据按注册端点解析。VS Code 支持在空工作区预览并发送图片附件。
+CLI **0.166.178** 与 Open VSX **0.37.214** 已公开。JetBrains **0.4.228** 已上架并通过下载核验。 两个新版插件都推荐 CLI **0.166.178**。 显式启用 VERIFY01 后，CLI 复核修正后的候选文件并保留最后一轮交付。隐式供应商凭据按注册端点解析。VS Code 支持在空工作区预览并发送图片附件。
 
 上一轮公开 CLI 0.166.177 的 36+9 验收通过 29/45，独立首次运行通过 4/9。16 项失败均有原始证据和工程复验记录。 [逐项结果](https://github.com/longfa/chainlesschain/tree/3c99fbe7dc18ff16c021f7f0d84cb2da2a3cb4bd/docs/research/cli/verify01-lk-public177-20261206) · [运行时设计](https://design.chainlesschain.com/release-runtime-update-2026-12-07-178.html) · [升级指南](https://docs.chainlesschain.com/chainlesschain/cli-ide-update-2026-12-07-178.html)
 
