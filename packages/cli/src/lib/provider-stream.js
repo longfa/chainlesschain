@@ -16,6 +16,7 @@ import {
   createChatCompletionsStreamError,
 } from "./stream-retry.js";
 import {
+  providerEnvironmentKey,
   assertCustomProviderConnection,
   geminiGenerateContentUrl,
   geminiRequestBody,
@@ -308,8 +309,7 @@ export function buildProviderSource(provider, opts = {}) {
   }
   const def = resolveProviderDefinition(provider);
   if (!def) throw new Error(`Unsupported provider: ${provider}`);
-  const finalKey =
-    apiKey || (def.apiKeyEnv ? process.env[def.apiKeyEnv] : null);
+  const finalKey = apiKey || providerEnvironmentKey(def, baseUrl);
   if (!finalKey && provider !== "custom") {
     throw new Error(
       `API key required for ${provider} (--api-key or ${def.apiKeyEnv})`,

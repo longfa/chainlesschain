@@ -1,6 +1,7 @@
 import { BUILT_IN_PROVIDERS } from "./llm-providers.js";
 import { normalizeOllamaBaseUrl } from "./ollama-base-url.js";
 import {
+  providerEnvironmentKey,
   assertCustomProviderConnection,
   normalizeProviderBaseUrl,
 } from "./provider-protocol.js";
@@ -83,11 +84,7 @@ export function resolveLlmConnection(
     )?.apiKeyHelper;
     if (helper) apiKey = resolveApiKeyFromHelper(helper);
   }
-  if (!apiKey && definition?.apiKeyEnv) {
-    apiKey = nonEmpty(env?.[definition.apiKeyEnv])
-      ? env[definition.apiKeyEnv]
-      : null;
-  }
+  if (!apiKey) apiKey = providerEnvironmentKey(definition, baseUrl, env);
   return {
     provider,
     model,

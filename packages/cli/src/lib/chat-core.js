@@ -16,6 +16,7 @@ import {
 } from "./llm-providers.js";
 import { normalizeOllamaBaseUrl } from "./ollama-base-url.js";
 import {
+  providerEnvironmentKey,
   assertCustomProviderConnection,
   geminiGenerateContentUrl,
   geminiRequestBody,
@@ -741,9 +742,7 @@ export async function* chatStream(messages, options) {
     const url = normalizeProviderBaseUrl(
       baseUrl || providerDef?.baseUrl || "https://api.anthropic.com/v1",
     );
-    const key =
-      apiKey ||
-      (providerDef?.apiKeyEnv ? process.env[providerDef.apiKeyEnv] : null);
+    const key = apiKey || providerEnvironmentKey(providerDef, url);
     if (!key) {
       throw new Error(
         `API key required for anthropic (set ${providerDef?.apiKeyEnv || "ANTHROPIC_API_KEY"})`,
@@ -767,9 +766,7 @@ export async function* chatStream(messages, options) {
         providerDef?.baseUrl ||
         "https://generativelanguage.googleapis.com/v1beta",
     );
-    const key =
-      apiKey ||
-      (providerDef?.apiKeyEnv ? process.env[providerDef.apiKeyEnv] : null);
+    const key = apiKey || providerEnvironmentKey(providerDef, url);
     if (!key) {
       throw new Error(
         `API key required for gemini (set ${providerDef?.apiKeyEnv || "GEMINI_API_KEY"})`,
@@ -791,9 +788,7 @@ export async function* chatStream(messages, options) {
     const url = normalizeProviderBaseUrl(
       baseUrl || providerDef?.baseUrl || "https://api.openai.com/v1",
     );
-    const key =
-      apiKey ||
-      (providerDef?.apiKeyEnv ? process.env[providerDef.apiKeyEnv] : null);
+    const key = apiKey || providerEnvironmentKey(providerDef, url);
     if (!key && provider !== "custom") {
       throw new Error(
         `API key required for ${provider} (set ${providerDef?.apiKeyEnv || "API key"})`,

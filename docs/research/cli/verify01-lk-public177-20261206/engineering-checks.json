@@ -71,6 +71,16 @@
       "cause": "The candidate exercised cross-session ownership during settlement. It only restored a snapshot under its original session, which left the cross-session recovery control undetected.",
       "replay": "The frozen baseline passed 17 of 17. The original candidate passed its two tests but missed a behavioral control. The engineering candidate restores one snapshot under the expected session and repeats the restore with only the session changed. Both original independent controls were rejected.",
       "status": "Local reproduction. The campaign's independent acceptance verdict is pending."
+    },
+    {
+      "sample": "first-run-win32-cli",
+      "task": "verify-01",
+      "delivery": "https://github.com/longfa/chainlesschain/actions/runs/47663797452/artifacts/15995620312",
+      "deliveryDigest": "sha256:da3b399f5779430bbc17ebc761490e2343ce3339976b4ccedf6993b3d33b6f52",
+      "originalCheckDigest": "sha256:d63c42880b24d07f694a0e4906719af87180b43d237399d7e104c90670f4a018",
+      "cause": "The frozen baseline passed 75 of 75. An additional assertion in the candidate exposed that the implicit provider environment credential could be selected for a separately specified endpoint.",
+      "replay": "The repair passed three in-memory cases with synthetic credentials, including the original assertion and the default endpoint control. Command and stream tests confirm the inappropriate credential is rejected before issuing a request. Explicit gateway credentials and credentials from a registered custom provider still resolve.",
+      "status": "The original frozen candidate remains a failed local reproduction. The CLI repair passed product regressions."
     }
   ],
   "nextPromptPolicy": {
@@ -84,6 +94,8 @@
     "nativeCampaignAndIdeDiagnostics": 31,
     "brokerAndExecutionProfiles": 47,
     "vscodeDraftAndImageAttachments": 72,
-    "vscodeDomRelayAndDecodeBudget": 39
+    "vscodeDomRelayAndDecodeBudget": 39,
+    "historicalLkPromptMatches": 135,
+    "providerEndpointCredentialRegressions": 92
   }
 }
