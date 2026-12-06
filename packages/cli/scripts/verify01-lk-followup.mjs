@@ -105,7 +105,7 @@ ${controls[taskId] || "Cover every stated behavior using source-verified positiv
   const publicAssertions =
     manifest.lkFollowup.promptPolicy === LK_PUBLIC_ASSERTION_POLICY;
   const requirementReadback = publicAssertions
-    ? "\nBefore writing, map each public acceptance requirement to the public operation and observable assertion that will exercise it. Before delivery, locate each call and assertion in the saved candidate. Add the missing case when the candidate covers only setup or a related operation."
+    ? "\nBefore writing, map each public acceptance requirement to the public operation and observable assertion that will exercise it. Before delivery, locate each call and assertion in the saved candidate. Add the missing case when the candidate covers only setup or a related operation. For a numeric boundary test, calculate and assert the total of the assembled fixture, then vary only the tested quantity across the limit."
     : "";
   const catalogReadback = publicAssertions
     ? "Use a verified literal entry as the known control. Assert that each proposed unknown key is absent under the catalog's actual lookup and normalization before checking the resulting behavior. Keep expected outcomes independent of the function under test."

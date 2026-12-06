@@ -150,6 +150,10 @@ test("opt-in LK assertions exercise each public operation and verify unknown fix
   assert.match(prompt, /locate each call and assertion in the saved candidate/);
   assert.match(
     prompt,
+    /calculate and assert the total of the assembled fixture/,
+  );
+  assert.match(
+    prompt,
     /unknown key is absent under the catalog's actual lookup and normalization/,
   );
   assert.match(prompt, /authoritative API/);
