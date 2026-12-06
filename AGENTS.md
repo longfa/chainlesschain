@@ -55,7 +55,8 @@ The primary purpose of the VERIFY01 36+9 campaign is to find reproducible proble
   - `fix(p2p): resolve connection timeout`
   - `docs(readme): update installation guide`
 - Typical types: `feat`, `fix`, `docs`, `style`, `refactor`, `test`, `chore`, `perf`.
-- PRs: create a feature branch (`feature/*`), open a PR on GitHub, fill the PR template, and include test results relevant to changes.
+- Before editing, switch to `main` and fast-forward it from the GitHub remote. Make changes on `main`.
+- When a pull request is needed, fill in the GitHub PR template and include the relevant test results.
 
 ## Security & Configuration Tips
 
