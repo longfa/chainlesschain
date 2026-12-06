@@ -506,6 +506,7 @@ export async function checkNativeCampaign({
     assertNativePrereleaseProject(prepublication, {
       provider: source.modelTransport?.provider,
       projectCommit,
+      planDigest,
       revisionBinding,
       runtimeRepair,
       sampleIds,

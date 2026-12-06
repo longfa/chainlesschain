@@ -68,9 +68,26 @@ export function nativeProviderProfile(
 
 export function assertNativePrereleaseProject(
   candidate,
-  { provider, projectCommit, revisionBinding, runtimeRepair, sampleIds },
+  {
+    provider,
+    projectCommit,
+    planDigest,
+    revisionBinding,
+    runtimeRepair,
+    sampleIds,
+  },
 ) {
-  if (!candidate || runtimeRepair) return;
+  if (!candidate) return;
+  const comparison = candidate.comparisonProject;
+  if (comparison) {
+    assert.equal(provider, "lk");
+    assert.ok(!runtimeRepair, "conflicting candidate comparison and repair");
+    assert.equal(
+      revisionBinding?.schema,
+      "chainlesschain.verify01-project-revision/v2",
+    );
+  }
+  if (runtimeRepair) return;
   if (provider === "lk") {
     if (
       revisionBinding?.schema === "chainlesschain.verify01-project-revision/v2"
@@ -82,14 +99,25 @@ export function assertNativePrereleaseProject(
       );
       assert.equal(revisionBinding.parentPlanDigest, DIAGNOSTIC.planDigest);
       assert.equal(revisionBinding.projectCommit, projectCommit);
-      assert.equal(
-        candidate.sourceCommit,
-        projectCommit,
-        "candidate engine and repaired project source must match",
-      );
       const allowed = revisionBinding.selectedSampleIds;
       assert.ok(Array.isArray(allowed) && allowed.length > 0);
       assert.equal(new Set(allowed).size, allowed.length);
+      if (comparison) {
+        // Keep the previously scored project and plan fixed when comparing packages.
+        assert.equal(comparison.commit, projectCommit);
+        assert.equal(comparison.planDigest, planDigest);
+        assert.equal(
+          allowed.length,
+          45,
+          "comparison requires all 45 bound samples",
+        );
+      } else {
+        assert.equal(
+          candidate.sourceCommit,
+          projectCommit,
+          "candidate engine and repaired project source must match",
+        );
+      }
       if (sampleIds === undefined) {
         assert.equal(
           allowed.length,
@@ -194,6 +222,7 @@ export function assertNativeProviderIdentity(
     assertNativePrereleaseProject(candidate, {
       provider,
       projectCommit: projectIdentity?.projectCommit,
+      planDigest: projectIdentity?.planDigest,
       revisionBinding: revision,
       runtimeRepair,
       sampleIds:
