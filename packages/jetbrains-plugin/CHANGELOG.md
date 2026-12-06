@@ -1,9 +1,10 @@
 # Changelog — ChainlessChain IDE Bridge (JetBrains)
 
-## [0.4.227] - Candidate
+## [0.4.228] - Candidate
 
 - Use the paired CLI for verified delivery corrections and endpoint-scoped credentials.
 - Recommend CLI 0.166.178.
+- Publish the recovery test's PID marker after it is complete so cancellation tests reliably verify child-process cleanup.
 
 ## [0.4.226] - Candidate
 
