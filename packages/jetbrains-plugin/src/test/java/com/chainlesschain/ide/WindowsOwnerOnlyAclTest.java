@@ -18,6 +18,7 @@ import java.util.Base64;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Matcher;
@@ -116,6 +117,47 @@ final class WindowsOwnerOnlyAclTest {
                             throw new IOException("ACL process unavailable");
                         }));
         assertEquals("ACL process unavailable", failure.getMessage());
+    }
+
+    @Test
+    void retriesTheSameOwnerOnlyVerificationAfterACleanedUpTimeout(@TempDir Path tmp)
+            throws IOException {
+        List<List<String>> commands = new ArrayList<>();
+        WindowsOwnerOnlyAcl.enforce(tmp.resolve("ide"), (command, timeoutSeconds) -> {
+            commands.add(command);
+            if (commands.size() == 1) {
+                throw new WindowsOwnerOnlyAcl.CommandTimeout(timeoutSeconds, true);
+            }
+            return new WindowsOwnerOnlyAcl.Result(0, "");
+        });
+        assertEquals(2, commands.size());
+        assertEquals(commands.get(0), commands.get(1));
+    }
+
+    @Test
+    void neverRetriesWhileTheFirstCommandMayStillBeRunning(@TempDir Path tmp) {
+        AtomicInteger calls = new AtomicInteger();
+        assertThrows(WindowsOwnerOnlyAcl.CommandTimeout.class,
+                () -> WindowsOwnerOnlyAcl.enforce(tmp.resolve("ide"), (command, timeoutSeconds) -> {
+                    calls.incrementAndGet();
+                    throw new WindowsOwnerOnlyAcl.CommandTimeout(timeoutSeconds, false);
+                }));
+        assertEquals(1, calls.get());
+    }
+
+    @Test
+    void requiresVerifiedPermissionsOnTheSingleRetry(@TempDir Path tmp) {
+        AtomicInteger calls = new AtomicInteger();
+        IOException failure = assertThrows(IOException.class,
+                () -> WindowsOwnerOnlyAcl.enforce(tmp.resolve("ide"), (command, timeoutSeconds) -> {
+                    if (calls.incrementAndGet() == 1) {
+                        throw new WindowsOwnerOnlyAcl.CommandTimeout(timeoutSeconds, true);
+                    }
+                    return new WindowsOwnerOnlyAcl.Result(5, "final ACL is not owner-only");
+                }));
+        assertEquals("final ACL is not owner-only", failure.getMessage());
+        assertInstanceOf(WindowsOwnerOnlyAcl.CommandTimeout.class, failure.getSuppressed()[0]);
+        assertEquals(2, calls.get());
     }
 
     @Test
