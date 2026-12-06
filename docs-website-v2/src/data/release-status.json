@@ -24,9 +24,9 @@
   "vsCodeCandidateStatus": "Open VSX 0.37.213 is public and recommends CLI 0.166.177.",
   "developmentCheckedAt": "2026-12-06",
   "openVsxRecommendedCliVersion": "0.166.177",
-  "openVsxDownloadsMilestone": "70,000+",
-  "openVsxDownloadsDisplayZh": "7 万+",
-  "openVsxDownloadsDisplayEn": "70K+",
+  "openVsxDownloadsMilestone": "80,000+",
+  "openVsxDownloadsDisplayZh": "8 万+",
+  "openVsxDownloadsDisplayEn": "80K+",
   "jetBrainsMarketplaceVersion": "0.4.224",
   "sourceJetBrainsVersion": "0.4.226",
   "vsCodeReleaseCommit": "c28a493045937c9d485fa32dedd49f29bdea3b56",
@@ -755,9 +755,11 @@
     "includedInPublic145": true
   },
   "openVsxDownloadsMilestoneSource": {
-    "reportedAt": "2026-11-09",
+    "reportedAt": "2026-12-06",
     "source": "repository owner report in this task",
-    "publicApiObserved": 69550,
+    "publicApiObserved": 79504,
+    "publicApiObservedAt": "2026-12-06T14:01:01Z",
+    "publicApiUrl": "https://open-vsx.org/api/chainlesschain/chainlesschain-ide",
     "note": "Milestone display follows owner-confirmed total; API snapshot is retained separately without alteration."
   },
   "release145Channels": {
