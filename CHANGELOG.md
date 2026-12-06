@@ -11,6 +11,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed - cc CLI 0.166.178 and IDE pairing (candidate, 2026-12-07)
+
+- Preserve the final response after isolated verification confirms the exact saved candidate. Focus the remaining repair turns on the diagnosed files.
+- Keep implicit provider credentials scoped to registered endpoints. Preserve explicitly configured gateway credentials.
+- Validate image attachments in VS Code windows without workspace draft storage so users can preview and send them.
+- Pair CLI 0.166.178 with Open VSX 0.37.214 and JetBrains 0.4.227.
+
 ### Fixed - cc CLI 0.166.177 and IDE pairing (candidate, 2026-12-06)
 
 - Preflight saved tests with four model turns remaining, and check drafts saved later with two turns remaining. Keep the correction instruction active through the final turn and explain how to repair `await` inside a synchronous callback.

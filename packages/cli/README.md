@@ -1,5 +1,11 @@
 # chainlesschain CLI
 
+## CLI 0.166.178 and IDE pairing
+
+This package is **0.166.178**. Install it with `npm i -g chainlesschain@0.166.178 --registry https://registry.npmjs.org`, restart the host, and run `cc doctor`. The matching IDE versions are Open VSX **0.37.214** and JetBrains **0.4.227**. IDE publishing follows the CLI. [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.178)
+
+Opted-in verification can confirm a corrected saved candidate inside its configured Linux checker and use the final model turn for delivery. Implicit provider credentials resolve only at registered endpoints. The VS Code companion supports image preview and send in windows without draft storage. Independent acceptance determines the task results. Release limits remain **NOT_PAID_READY**, **NOT_ADMITTED**, and automatic promotion **HOLD**.
+
 ## Public CLI 0.166.177 and IDE pairing
 
 CLI **0.166.177** and Open VSX **0.37.213** are public. JetBrains **0.4.226** is listed and its public download has been verified. Both new extensions recommend this CLI. Install with `npm i -g chainlesschain@0.166.177 --registry https://registry.npmjs.org`, restart the host, and run `cc doctor`. [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.177) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.213) · [JetBrains public download](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1233095) · [Upgrade notes](https://docs.chainlesschain.com/chainlesschain/cli-ide-update-2026-12-06-177.html)

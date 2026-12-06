@@ -1,5 +1,10 @@
 # Changelog — ChainlessChain IDE Bridge (JetBrains)
 
+## [0.4.227] - Candidate
+
+- Use the paired CLI for verified delivery corrections and endpoint-scoped credentials.
+- Recommend CLI 0.166.178.
+
 ## [0.4.226] - Candidate
 
 - Refresh the Sessions Workbench projection on the action's background thread so the new state can reach the UI without a second dispatch to the thread pool.
