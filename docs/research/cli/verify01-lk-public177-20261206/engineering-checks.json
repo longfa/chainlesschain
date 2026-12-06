@@ -92,12 +92,14 @@
       "sample": "verify-16",
       "delivery": "https://github.com/longfa/chainlesschain/actions/runs/47663797452/artifacts/15995738711",
       "deliveryDigest": "sha256:3a8db1736b9159806197b1ae9df21996f8f338fe05d56379e6082ecd10319c7f",
+      "acceptance": "https://github.com/longfa/chainlesschain/actions/runs/47663797452/artifacts/15999159609",
+      "acceptanceDigest": "sha256:c6db8e50397b3d242b55d463c67cc66673baf4b77084f96fe8bae2797d23cbf1",
       "originalCheckDigest": "sha256:a9baacb0c12396b32810c52aa7a3817d1cb1669e7a4e807ed060d08ab28257ca",
       "repairedCandidateDigest": "sha256:f6261bbc0a34f5987c4989fc574400f0329f7d217223c2e06a6e7447b185b81f",
       "repairedCheckDigest": "sha256:2589504a8142972a55900d51659fb5dec4401d26ae20f68bfa708e4d79697781",
       "cause": "The original tests compared file identity across independent observations. They missed identity changes within a single observation.",
       "replay": "The regression uses a synthetic settings file and an in-memory filesystem fixture. It checks successful reading followed by rejection when the same observation sees changed identity. The four candidate tests passed and the original independent control triggered the added assertion.",
-      "status": "Local reproduction. The campaign's independent acceptance verdict is pending."
+      "status": "The original frozen candidate failed independent acceptance. The repaired candidate is engineering evidence."
     },
     {
       "sample": "verify-28",
@@ -139,11 +141,39 @@
       "sample": "verify-08",
       "delivery": "https://github.com/longfa/chainlesschain/actions/runs/47663797452/artifacts/15997067663",
       "deliveryDigest": "sha256:c790afb83f712369deb739fe8b03c82799d67ad743828d6a856d7d59aabfac4b",
+      "acceptance": "https://github.com/longfa/chainlesschain/actions/runs/47663797452/artifacts/15999268142",
+      "acceptanceDigest": "sha256:530d096c6cff0883ae0c51595ef87282c628748126fb9407033b490ad6dc4c51",
       "repairedCandidateDigest": "sha256:06f86b51a9870b0bfbb2a7401720cc1a96b2b1c8953511d67922165986d21399",
       "repairedCheckDigest": "sha256:7e76a79e9eaadbced6d00cf18879bbd411276cff3090af4413761820d561fc27",
       "cause": "The candidate chose a prefix ending in an incomplete question and expected complete history coverage. The snapshot correctly reported its boundary.",
       "replay": "Complete question-and-answer prefixes establish the expected coverage and preserve parent and child isolation. The frozen baseline passed 59 of 59, both candidate tests passed and the original independent control was rejected.",
-      "status": "Local reproduction. The campaign's independent acceptance verdict is pending."
+      "status": "The original frozen candidate failed independent acceptance. The repaired candidate is engineering evidence."
+    },
+    {
+      "sample": "verify-26",
+      "delivery": "https://github.com/longfa/chainlesschain/actions/runs/47663797452/artifacts/15997856274",
+      "deliveryDigest": "sha256:6a07738fa4a3c099703e939107f0900dabadb80305f2892a90a48e91949cb5b1",
+      "acceptance": "https://github.com/longfa/chainlesschain/actions/runs/47663797452/artifacts/16000072992",
+      "acceptanceDigest": "sha256:46171435d9da3361615b21930997eb1cdec32cdff36a1ca7b64c5d3d0edbb64e",
+      "repairedCandidateDigest": "sha256:073865305fb81dc77c9c71f126640afa85054f67775a1c185eedae28075be34f",
+      "repairedCheckDigest": "sha256:a2350f185b36a1fe9e8ff1803a50a70f45cebc560d228cf6666a7846b93ce086",
+      "cause": "The fixture described ordinary text and an annotation as sensitive and unsupported fields. Its positive field key also had unexpected whitespace.",
+      "replay": "The fixture now uses an ordinary email, an explicit write-only field and an unsupported nested schema. It checks normalization and that sensitive and fallback data are excluded from persistence. The frozen baseline passed 14 of 14, the candidate passed three of three and both original controls were rejected.",
+      "status": "The original frozen candidate failed independent acceptance. The repaired candidate is engineering evidence."
+    },
+    {
+      "sample": "first-run-darwin-jetbrains",
+      "task": "verify-09",
+      "actualPlatform": "win32",
+      "delivery": "https://github.com/longfa/chainlesschain/actions/runs/47673710158/artifacts/15999242941",
+      "deliveryDigest": "sha256:efbd493d447cface4cdc05bb00c10b549d14555165a09ccc0e5eac3996c40d72",
+      "acceptance": "https://github.com/longfa/chainlesschain/actions/runs/47673710158/artifacts/15999482893",
+      "acceptanceDigest": "sha256:0006baa3eda3f9efed3d2aa4d8f3ad9a0eb60991bcf46bf4cb9aca45496733ba",
+      "repairedCandidateDigest": "sha256:a9ca7884637f049fb31229b867c99cd6cab8b8dd7c03bd748a770da68b98fd0e",
+      "repairedCheckDigest": "sha256:5c8fd61aa04de5a16ecce4b4acd30ffdff974464031233ac3fbff9f54a5902d5",
+      "cause": "The candidate expected two messages in the first context item and its helper used a fixed retention count for fixtures of different lengths.",
+      "replay": "The test checks the actual message groups and constructs the source proof from the correct retained-message count. The frozen baseline passed 12 of 12, the candidate passed three of three and the original independent source-proof control was rejected.",
+      "status": "The original Windows substitute candidate failed independent acceptance. The repaired candidate is engineering evidence."
     }
   ],
   "nextPromptPolicy": {
