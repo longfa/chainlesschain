@@ -77,10 +77,35 @@
       "task": "verify-01",
       "delivery": "https://github.com/longfa/chainlesschain/actions/runs/47663797452/artifacts/15995620312",
       "deliveryDigest": "sha256:da3b399f5779430bbc17ebc761490e2343ce3339976b4ccedf6993b3d33b6f52",
+      "acceptance": "https://github.com/longfa/chainlesschain/actions/runs/47663797452/artifacts/15998797042",
+      "acceptanceDigest": "sha256:4029ac0d535e657941ceb96e16cc21c527fd09369d70ff61bef44ca45fa62643",
       "originalCheckDigest": "sha256:d63c42880b24d07f694a0e4906719af87180b43d237399d7e104c90670f4a018",
       "cause": "The frozen baseline passed 75 of 75. An additional assertion in the candidate exposed that the implicit provider environment credential could be selected for a separately specified endpoint.",
       "replay": "The repair passed three in-memory cases with synthetic credentials, including the original assertion and the default endpoint control. Command and stream tests confirm the inappropriate credential is rejected before issuing a request. Explicit gateway credentials and credentials from a registered custom provider still resolve.",
-      "status": "The original frozen candidate remains a failed local reproduction. The CLI repair passed product regressions."
+      "status": "The original frozen candidate failed independent acceptance. The CLI repair passed product regressions."
+    },
+    {
+      "sample": "verify-16",
+      "delivery": "https://github.com/longfa/chainlesschain/actions/runs/47663797452/artifacts/15995738711",
+      "deliveryDigest": "sha256:3a8db1736b9159806197b1ae9df21996f8f338fe05d56379e6082ecd10319c7f",
+      "originalCheckDigest": "sha256:a9baacb0c12396b32810c52aa7a3817d1cb1669e7a4e807ed060d08ab28257ca",
+      "repairedCandidateDigest": "sha256:f6261bbc0a34f5987c4989fc574400f0329f7d217223c2e06a6e7447b185b81f",
+      "repairedCheckDigest": "sha256:2589504a8142972a55900d51659fb5dec4401d26ae20f68bfa708e4d79697781",
+      "cause": "The original tests compared file identity across independent observations. They missed identity changes within a single observation.",
+      "replay": "The regression uses a synthetic settings file and an in-memory filesystem fixture. It checks successful reading followed by rejection when the same observation sees changed identity. The four candidate tests passed and the original independent control triggered the added assertion.",
+      "status": "Local reproduction. The campaign's independent acceptance verdict is pending."
+    },
+    {
+      "sample": "verify-28",
+      "delivery": "https://github.com/longfa/chainlesschain/actions/runs/47663797452/artifacts/15994377023",
+      "deliveryDigest": "sha256:3a4aba626ed7233ba7ad5e9ec7a1cbba0f13fdbd14dd1da6a973ac2360da0a14",
+      "acceptance": "https://github.com/longfa/chainlesschain/actions/runs/47663797452/artifacts/15998881041",
+      "acceptanceDigest": "sha256:0d64cf138ea1a9f76fb4a3d26ebbd50e6fbb7bf5a974c93aaecde4b11b3976ac",
+      "repairedCandidateDigest": "sha256:20e3f0c03b5256fc4f8207dab173e6021e3a1e9c955a92f5b8b03800005bf7e9",
+      "repairedCheckDigest": "sha256:4aa970d80772d83ec4a5b2e8746412dfd36621d441b45b3a7ff5192a60d80600",
+      "cause": "Six scenarios shared an assertion that required a field descriptor in the restored response. The documented host projection returns field keys and values.",
+      "replay": "Changing the shared assertion to the actual projection left the host and webview paths intact. The frozen baseline passed 14 of 14, the candidate passed six of six and two assertions caught the independent late-snapshot overwrite control.",
+      "status": "The original frozen candidate failed independent acceptance. The repaired candidate is engineering evidence."
     }
   ],
   "nextPromptPolicy": {
@@ -96,6 +121,7 @@
     "vscodeDraftAndImageAttachments": 72,
     "vscodeDomRelayAndDecodeBudget": 39,
     "historicalLkPromptMatches": 135,
-    "providerEndpointCredentialRegressions": 92
+    "providerEndpointCredentialRegressions": 92,
+    "ordinaryCliOfflineAcceptance": { "checked": 12, "passed": 9 }
   }
 }
