@@ -1,5 +1,5 @@
 {
-  "observedAt": "2026-12-06T14:54:36.619Z",
+  "observedAt": "2026-12-06T15:26:57.851Z",
   "cli": {
     "status": "verified-public",
     "version": "0.166.177",
@@ -102,6 +102,15 @@
       "completedAt": "2026-12-06T14:49:37Z",
       "officialArchiveSha256": "b9d2f15431a551d74d48fad969558a0f4a310b34cf3ed9b5b0ce401d4f535c14",
       "officialArchiveBytes": 1634044
+    },
+    "public": {
+      "updateId": 1233095,
+      "downloadUrl": "https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1233095",
+      "approved": true,
+      "listed": true,
+      "matchedEntries": 637,
+      "officialArchiveSha256": "b9d2f15431a551d74d48fad969558a0f4a310b34cf3ed9b5b0ce401d4f535c14",
+      "publicArchiveSha256": "f0ab90494ff7c7ee831aa7fc903ea65c6cea9d648dc80da21e6b92b1c67e04c2"
     }
   },
   "jetBrainsUbuntuRetry": {

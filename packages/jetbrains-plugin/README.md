@@ -6,9 +6,11 @@ Plugin **0.4.226** recommends `chainlesschain@0.166.177`. Install it with `npm i
 
 ## Current Marketplace release
 
-JetBrains **0.4.224** recommends CLI **0.166.176** and its Marketplace download was independently verified. [Public download](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1233021)
+JetBrains **0.4.226** is listed and its public download has been verified. It recommends CLI **0.166.177**. [Public download](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1233095) · [Publication workflow](https://github.com/longfa/chainlesschain/actions/runs/47656904849)
 
-JetBrains **0.4.226** has been uploaded and awaits Marketplace review. It recommends CLI **0.166.177**. [Official uploaded build](https://github.com/longfa/chainlesschain/actions/runs/47656904849#artifacts)
+## Previous public release 0.4.224
+
+JetBrains **0.4.224** recommends CLI **0.166.176** and its Marketplace download was independently verified. [Public download](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1233021)
 
 ## Previous public release 0.4.223
 

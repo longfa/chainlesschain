@@ -27,7 +27,7 @@
   "openVsxDownloadsMilestone": "80,000+",
   "openVsxDownloadsDisplayZh": "8 万+",
   "openVsxDownloadsDisplayEn": "80K+",
-  "jetBrainsMarketplaceVersion": "0.4.224",
+  "jetBrainsMarketplaceVersion": "0.4.226",
   "sourceJetBrainsVersion": "0.4.226",
   "vsCodeReleaseCommit": "c28a493045937c9d485fa32dedd49f29bdea3b56",
   "lastFullyGatedVsCodeVersion": "0.37.213",
@@ -36,8 +36,8 @@
   "contextMemoryKernelVersion": "0.1.12",
   "personalDataHubVersion": "0.4.66",
   "coreDbVersion": "0.1.5",
-  "jetBrainsRecommendedCliVersion": "0.166.176",
-  "jetBrainsReleaseCommit": "6a66f1afd814ac54b0232342a722f818587ba052",
+  "jetBrainsRecommendedCliVersion": "0.166.177",
+  "jetBrainsReleaseCommit": "497adfc31176fed40b019e19b0e6a02b0799ad0b",
   "unpublishedCliVersions": [
     "0.166.23",
     "0.166.27",
@@ -55,8 +55,8 @@
     "0.166.134",
     "0.166.137"
   ],
-  "jetBrainsCandidateStatus": "JetBrains 0.4.226 has been uploaded and awaits Marketplace review. The Marketplace currently offers 0.4.224, which recommends CLI 0.166.176.",
-  "jetBrainsCandidateStatusZh": "JetBrains 0.4.226 已上传，商店审核中。商店当前可下载 0.4.224，推荐 CLI 0.166.176。",
+  "jetBrainsCandidateStatus": "JetBrains 0.4.226 is listed and its public download has been verified.",
+  "jetBrainsCandidateStatusZh": "JetBrains 0.4.226 已上架并通过下载核验。",
   "sourceSessionCoreVersion": "0.3.27",
   "sourcePersonalDataHubVersion": "0.4.66",
   "productVersion": "v5.0.3.145",
@@ -65,7 +65,7 @@
   "jetBrainsCandidateVersion": "0.4.226",
   "jetBrainsCandidateRecommendedCliVersion": "0.166.177",
   "jetBrainsCandidateCommit": "497adfc31176fed40b019e19b0e6a02b0799ad0b",
-  "jetBrainsPublicationStatus": "uploaded-pending-review",
+  "jetBrainsPublicationStatus": "public-verified",
   "taskRetestStatus": "COMPLETE_VERIFIED_HISTORICAL_PUBLIC140_CORRECTED_ROUND",
   "taskRetestRecords": 45,
   "taskRetestNewAccepted": 1,
@@ -74,7 +74,7 @@
   "remainingUnaccepted": 4,
   "releaseEvidence": "https://github.com/longfa/chainlesschain/actions/runs/47648395791",
   "taskEvidence": "https://github.com/chainlesschain/chainlesschain/blob/df9295e33ad04aec0aa74cab4dd242766d5556a4/docs/research/cli/verify01-36-plus-9-task-list.md",
-  "sourceSnapshotStatus": "CLI 0.166.177 and Open VSX 0.37.213 are public. JetBrains 0.4.226 has been uploaded and awaits Marketplace review. The Marketplace currently offers 0.4.224, which recommends CLI 0.166.176. Both new extensions recommend this CLI.",
+  "sourceSnapshotStatus": "CLI 0.166.177 and Open VSX 0.37.213 are public. JetBrains 0.4.226 is listed and its public download has been verified. Both new extensions recommend this CLI.",
   "currentReleaseModelTaskRetest": "OFFLINE_REGRESSION_ONLY",
   "verify01PaidRetest": {
     "cliVersion": "0.166.176",
@@ -141,7 +141,7 @@
       "receiptUrl": "https://github.com/chainlesschain/chainlesschain/blob/08ffc589ec0f0c7ad5af87eb54c5efcce739a2f9/docs/research/cli/evidence/release108-public/publication.json"
     }
   },
-  "jetBrainsUpdateId": 1233021,
+  "jetBrainsUpdateId": 1233095,
   "historicalTaskRetestRelease": "0.166.138",
   "upgradeGuide": "https://docs.chainlesschain.com/chainlesschain/cli-ide-update-2026-12-06-177.html",
   "recoveryGuide": "https://docs.chainlesschain.com/chainlesschain/agent-input-and-recovery.html",
@@ -934,8 +934,8 @@
       "zipEntryContentsIdentical": true
     }
   },
-  "jetBrainsPublicRecommendedCliVersion": "0.166.176",
-  "jetBrainsCandidatePublicationStatus": "uploaded-pending-review",
+  "jetBrainsPublicRecommendedCliVersion": "0.166.177",
+  "jetBrainsCandidatePublicationStatus": "public-verified",
   "release167Channels": {
     "cli": {
       "version": "0.166.167",

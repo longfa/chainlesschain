@@ -2,7 +2,7 @@
 
 ## 概述
 
-CLI **0.166.177** 与 Open VSX **0.37.213** 已公开。JetBrains **0.4.226** 已上传，商店审核中。商店当前可下载 **0.4.224**，推荐 CLI **0.166.176**。 两个新版插件都推荐此 CLI。 升级后重启 IDE，用 Doctor 确认它读取的 CLI 路径和版本。 [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.177) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.213) · [JetBrains 官方制品](https://github.com/longfa/chainlesschain/actions/runs/47656904849#artifacts)
+CLI **0.166.177** 与 Open VSX **0.37.213** 已公开。JetBrains **0.4.226** 已上架并通过下载核验。 两个新版插件都推荐此 CLI。 升级后重启 IDE，用 Doctor 确认它读取的 CLI 路径和版本。 [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.177) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.213) · [JetBrains 公开下载](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1233095)
 
 ## 使用示例
 
