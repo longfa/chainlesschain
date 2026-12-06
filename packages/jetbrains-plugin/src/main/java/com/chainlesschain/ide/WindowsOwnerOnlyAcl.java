@@ -161,6 +161,16 @@ final class WindowsOwnerOnlyAcl {
         }
     }
 
+    static final class CommandTimeout extends IOException {
+        private static final long serialVersionUID = 1L;
+        private final boolean cleanedUp;
+
+        CommandTimeout(long timeoutSeconds, boolean cleanedUp) {
+            super("PowerShell ACL command timed out after " + timeoutSeconds + " seconds");
+            this.cleanedUp = cleanedUp;
+        }
+    }
+
     private WindowsOwnerOnlyAcl() {}
 
     static void enforce(Path target) throws IOException {
@@ -169,7 +179,19 @@ final class WindowsOwnerOnlyAcl {
 
     /** Test seam: executes the real command plan through an injected runner. */
     static void enforce(Path target, Runner runner) throws IOException {
-        invoke(target, APPLY_AND_VERIFY_SCRIPT, runner);
+        try {
+            invoke(target, APPLY_AND_VERIFY_SCRIPT, runner);
+        } catch (CommandTimeout timeout) {
+            if (!timeout.cleanedUp || Thread.currentThread().isInterrupted()) throw timeout;
+            // The owner-only operation is idempotent. Start a fresh command only
+            // after the old one exits, and require its complete DACL readback.
+            try {
+                invoke(target, APPLY_AND_VERIFY_SCRIPT, runner);
+            } catch (IOException failure) {
+                failure.addSuppressed(timeout);
+                throw failure;
+            }
+        }
     }
 
     static void createDirectory(Path target) throws IOException {
@@ -234,18 +256,16 @@ final class WindowsOwnerOnlyAcl {
             // This non-interactive command never consumes input. Publish EOF
             // before waiting, rather than holding an unused stdin pipe open.
             process.getOutputStream().close();
-            if (!process.waitFor(timeoutSeconds, TimeUnit.SECONDS)) {
-                throw new IOException("PowerShell ACL command timed out after "
-                        + timeoutSeconds + " seconds");
+            if (process.waitFor(timeoutSeconds, TimeUnit.SECONDS)) {
+                cleanupDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+                joinUntil(reader, cleanupDeadline);
+                if (reader.isAlive()) {
+                    throw new IOException("Windows ACL output did not drain within 5 seconds");
+                }
+                if (readFailure.get() != null) throw readFailure.get();
+                return new Result(process.exitValue(),
+                        output.toString(StandardCharsets.UTF_8));
             }
-            cleanupDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
-            joinUntil(reader, cleanupDeadline);
-            if (reader.isAlive()) {
-                throw new IOException("Windows ACL output did not drain within 5 seconds");
-            }
-            if (readFailure.get() != null) throw readFailure.get();
-            return new Result(process.exitValue(),
-                    output.toString(StandardCharsets.UTF_8));
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             throw new IOException("interrupted while applying Windows ACL", interrupted);
@@ -255,6 +275,7 @@ final class WindowsOwnerOnlyAcl {
             }
             cleanupOwnedProcess(process, reader, cleanupDeadline);
         }
+        throw new CommandTimeout(timeoutSeconds, !process.isAlive() && !reader.isAlive());
     }
 
     private static void joinUntil(Thread thread, long deadline)
