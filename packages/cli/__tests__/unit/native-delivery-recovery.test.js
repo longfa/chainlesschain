@@ -513,37 +513,45 @@ it("does not continue a changed delivery or opt in a historical execution", asyn
   ).toBe(false);
 });
 
-it("keeps a syntax repair active on the last VS Code turn", async () => {
-  vi.stubEnv(
-    "CC_VERIFY01_RECOVERY_POLICY",
-    NATIVE_DELIVERY_EXECUTION_PREFLIGHT_POLICY,
-  );
-  vi.stubEnv("CC_VERIFY01_RECOVERY_ENTRY", "vscode");
-  vi.stubEnv("CC_VERIFY01_CANDIDATE_PREFLIGHT_DIR", workspace);
-  const file = "candidate.test.js";
-  vi.stubEnv("CC_FORMAL_QUALITY_EVAL_ALLOWED_FILES", JSON.stringify([file]));
-  fs.writeFileSync(path.join(workspace, file), "// placeholder\n");
-  const broken = "it('probe', () => {\n";
-  replies = [
-    write(file, broken),
-    write(file, broken),
-    { role: "assistant", content: "Incomplete." },
-  ];
-  const { events } = await drive(3);
-  expect(requests).toHaveLength(3);
-  expect(events.filter(({ kind }) => kind?.endsWith("-continuation"))).toEqual([
-    expect.objectContaining({
-      kind: "candidate-static-preflight-continuation",
-      remainingModelTurns: 2,
-    }),
-  ]);
-  expect(JSON.stringify(requests[2])).not.toContain(
-    "Stop exploration and summarize",
-  );
-});
+it.each([2, 4])(
+  "reports a saved syntax error with %i turns left without an execution mailbox",
+  async (remaining) => {
+    vi.stubEnv(
+      "CC_VERIFY01_RECOVERY_POLICY",
+      NATIVE_DELIVERY_EXECUTION_PREFLIGHT_POLICY,
+    );
+    vi.stubEnv("CC_VERIFY01_RECOVERY_ENTRY", "vscode");
+    vi.stubEnv("CC_VERIFY01_CANDIDATE_PREFLIGHT_DIR", "");
+    const file = "candidate.test.js";
+    vi.stubEnv("CC_FORMAL_QUALITY_EVAL_ALLOWED_FILES", JSON.stringify([file]));
+    fs.writeFileSync(path.join(workspace, file), "// placeholder\n");
+    const broken = "it('probe', () => {\n";
+    replies = [
+      ...(remaining === 2
+        ? [write(file, "// placeholder\n"), write(file, "// placeholder\n")]
+        : []),
+      write(file, broken),
+      write(file, broken),
+      { role: "assistant", content: "Incomplete." },
+    ];
+    const { events } = await drive(5);
+    expect(requests).toHaveLength(remaining === 2 ? 5 : 3);
+    expect(
+      events.filter(({ kind }) => kind?.endsWith("-continuation")),
+    ).toEqual([
+      expect.objectContaining({
+        kind: "candidate-static-preflight-continuation",
+        remainingModelTurns: remaining,
+      }),
+    ]);
+    expect(JSON.stringify(requests.at(-1))).not.toContain(
+      "Stop exploration and summarize",
+    );
+  },
+);
 
 it.each(["cli", "vscode", "jetbrains"])(
-  "%s receives an isolated execution diagnostic with two turns left",
+  "%s receives an isolated execution diagnostic with four turns left",
   async (entry) => {
     const file = "candidate.test.js";
     const mailbox = fs.mkdtempSync(path.join(workspace, "operator-"));
@@ -581,7 +589,7 @@ it.each(["cli", "vscode", "jetbrains"])(
       { role: "assistant", content: "Repaired." },
     ];
     try {
-      const { events } = await drive(3);
+      const { events } = await drive(5);
       expect(request.files).toEqual([
         {
           path: file,
@@ -595,7 +603,7 @@ it.each(["cli", "vscode", "jetbrains"])(
       ).toEqual([
         expect.objectContaining({
           kind: "candidate-execution-preflight-continuation",
-          remainingModelTurns: 2,
+          remainingModelTurns: 4,
           attempt: 1,
           issues: [
             {
@@ -619,6 +627,64 @@ it.each(["cli", "vscode", "jetbrains"])(
     }
   },
 );
+
+it("reports a late syntax error after an earlier isolated test passed", async () => {
+  const file = "candidate.test.js";
+  const mailbox = fs.mkdtempSync(path.join(workspace, "operator-"));
+  vi.stubEnv(
+    "CC_VERIFY01_RECOVERY_POLICY",
+    NATIVE_DELIVERY_EXECUTION_PREFLIGHT_POLICY,
+  );
+  vi.stubEnv("CC_VERIFY01_RECOVERY_ENTRY", "vscode");
+  vi.stubEnv("CC_VERIFY01_CANDIDATE_PREFLIGHT_DIR", mailbox);
+  vi.stubEnv("CC_FORMAL_QUALITY_EVAL_ALLOWED_FILES", JSON.stringify([file]));
+  fs.writeFileSync(path.join(workspace, file), "// placeholder\n");
+  const valid = 'it("checks the value", () => expect(3).toBe(3));\n';
+  const invalid =
+    'it("checks the value", () => { await Promise.resolve(); });\n';
+  const requestPath = path.join(mailbox, "request.json");
+  let request;
+  const timer = setInterval(() => {
+    if (request || !fs.existsSync(requestPath)) return;
+    request = JSON.parse(fs.readFileSync(requestPath, "utf8"));
+    fs.writeFileSync(
+      path.join(mailbox, "response.json"),
+      JSON.stringify({ id: request.id, status: "passed" }),
+    );
+  }, 10);
+  replies = [
+    write(file, valid),
+    write(file, invalid),
+    write(file, invalid),
+    write(file, valid),
+    { role: "assistant", content: "Repaired." },
+  ];
+  try {
+    const { events } = await drive(5);
+    expect(request.files).toEqual([
+      {
+        path: file,
+        digest: `sha256:${createHash("sha256").update(valid).digest("hex")}`,
+      },
+    ]);
+    expect(JSON.parse(fs.readFileSync(requestPath, "utf8"))).toEqual(request);
+    expect(requests).toHaveLength(5);
+    expect(
+      events.filter(({ kind }) => kind?.endsWith("-continuation")),
+    ).toEqual([
+      expect.objectContaining({
+        kind: "candidate-static-preflight-continuation",
+        remainingModelTurns: 2,
+      }),
+    ]);
+    expect(JSON.stringify(requests[3])).toContain("Use an async function");
+    expect(JSON.stringify(requests.at(-1))).not.toContain(
+      "Stop exploration and summarize",
+    );
+  } finally {
+    clearInterval(timer);
+  }
+});
 
 it.each(["cli", "jetbrains", "vscode"])(
   "requests one %s checkpoint before the last two turns",

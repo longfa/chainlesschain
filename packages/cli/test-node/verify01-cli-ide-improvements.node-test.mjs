@@ -13,6 +13,7 @@ import {
 } from "../scripts/verify01-native-task-campaign.mjs";
 import { inspectModelTrace } from "../scripts/verify01-volcengine-task-diagnostic.mjs";
 import { assessNativeGeneration } from "../scripts/verify01-native-task-checker.mjs";
+import { inspectNativeCandidate } from "../src/lib/native-candidate-static-preflight.js";
 import {
   candidateExecutionDiagnostic,
   copyPreflightCandidates,
@@ -44,6 +45,38 @@ const result = {
   },
 };
 const stream = (rows) => rows.map(JSON.stringify).join("\n") + "\n";
+
+test("saved tests with await in a synchronous callback receive a specific repair hint", async (t) => {
+  const directory = fs.mkdtempSync(
+    path.join(os.tmpdir(), "cc-static-preflight-"),
+  );
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  const file = "probe.test.js";
+  const issueFor = (source) => {
+    fs.writeFileSync(path.join(directory, file), source);
+    return inspectNativeCandidate(directory, [
+      {
+        path: file,
+        status: "changed",
+        digest: `sha256:${createHash("sha256").update(source).digest("hex")}`,
+      },
+    ]);
+  };
+  const callback =
+    'it("reads the fixture", () => {\n  await Promise.resolve();\n});\n';
+  assert.deepEqual(await issueFor(callback), [
+    {
+      path: file,
+      code: "javascript-syntax",
+      line: 2,
+      hint: "Use an async function for the callback that awaits this operation.",
+    },
+  ]);
+  assert.deepEqual(
+    await issueFor(callback.replace("() =>", "async () =>")),
+    [],
+  );
+});
 
 test("a stale candidate preflight reply cannot trigger a repair", async (t) => {
   const directory = fs.mkdtempSync(

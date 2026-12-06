@@ -4,7 +4,7 @@
 
 This package is **0.166.177**. Install with `npm i -g chainlesschain@0.166.177 --registry https://registry.npmjs.org`, restart the host, and run `cc doctor`. The matching IDE versions are Open VSX **0.37.213** and JetBrains **0.4.225**. The IDE releases follow npm publication. [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.177)
 
-When opted-in VERIFY01 sessions receive a candidate test diagnosis, the remaining model turns retain the correction instruction. The existing model and request budgets still apply. Release limits are **NOT_PAID_READY**, **NOT_ADMITTED**, and automatic promotion **HOLD**. [Trigger and evaluation evidence](https://github.com/longfa/chainlesschain/tree/main/docs/research/cli/verify01-lk-public176-20261206)
+In opted-in VERIFY01 sessions, the CLI checks a saved test candidate with four model turns remaining and checks drafts saved later with two turns remaining. A candidate diagnosis stays active through the final turn. The existing model and request budgets still apply. Release limits are **NOT_PAID_READY**, **NOT_ADMITTED**, and automatic promotion **HOLD**. [Trigger and evaluation evidence](https://github.com/longfa/chainlesschain/tree/main/docs/research/cli/verify01-lk-public176-20261206)
 
 ## Public CLI 0.166.176
 

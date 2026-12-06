@@ -89,7 +89,7 @@ export function createDeliveryCheckpoint(cwd, before, signal) {
       kind: "budget-checkpoint-requested",
       remainingModelTurns: remaining,
       prompt: changed
-        ? "The task budget is nearly exhausted. The expected files already contain verified changes. Stop exploration and summarize the work. Report incomplete work and checks you have not run."
+        ? "The task budget is nearly exhausted. The expected files contain saved changes. Stop exploration and summarize the work. Report incomplete work and checks you have not run."
         : "The task budget is nearly exhausted. Stop exploration now. Write the completed candidate files in this request, then finish with a concise final response in the remaining budget. Report any incomplete work explicitly; do not claim unrun tests passed.",
     };
   };
@@ -218,8 +218,11 @@ export async function createNativeDeliveryRecovery(options, env = process.env) {
         continuationKind !== "unchanged-delivery-continuation"
       )
         return null;
-      // Check a completed draft while a write and final reply still fit.
-      if (executionPreflight && !executionRequested && remaining === 2) {
+      // Leave time for a repair, and catch a draft saved after the first check.
+      if (
+        policy === NATIVE_DELIVERY_EXECUTION_PREFLIGHT_POLICY &&
+        (remaining === 4 || remaining === 2)
+      ) {
         const repair = await continuation(remaining, true);
         if (repair) return repair;
       }

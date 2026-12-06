@@ -440,6 +440,150 @@
         "rejectedControls": ["late-snapshot-overwrites-new-input"],
         "failure": null
       }
+    },
+    {
+      "sample": "first-run-win32-jetbrains",
+      "delivery": "https://github.com/longfa/chainlesschain/actions/runs/47620900493/artifacts/15975674849",
+      "deliveryDigest": "sha256:43283c4edd53ddbba1d9a7228724cace5bb9f4d0ff6680b7fe68a71f256c0cda",
+      "hostedAcceptance": "https://github.com/longfa/chainlesschain/actions/runs/47620900493/artifacts/15979915737",
+      "cause": "The generated test assumed exact Anthropic model IDs are absent even though the frozen catalog contains explicit terms for them.",
+      "change": "Use genuinely absent model IDs while retaining the known-price and unpriced-rollup controls.",
+      "originalCandidateDigest": "sha256:b083bc02d65740ea96825b953169a13dae6a5a1f344b03cd24395f9f1a38019b",
+      "repairedCandidateDigest": "sha256:1f08bcec0b87407179f17bb1f85e64e2bf7026516c89173ade8039b97e245dff",
+      "original": {
+        "digest": "sha256:a85fc21484b718b0b71df396b668f9e2f9f31ef3baafd2c75f77c03990b7a2e7",
+        "passed": false,
+        "tests": [
+          {
+            "kind": "baseline",
+            "total": 34,
+            "passed": 34,
+            "failed": 0
+          }
+        ],
+        "rejectedControls": [],
+        "failure": {
+          "code": "CANDIDATE_REGRESSION",
+          "outcome": "assertion_failure"
+        }
+      },
+      "replay": {
+        "digest": "sha256:48dfbc33afb76846061696fd9933b1046d1e1c60ac302a2eac1a3a0763ff516c",
+        "passed": true,
+        "tests": [
+          {
+            "kind": "baseline",
+            "total": 34,
+            "passed": 34,
+            "failed": 0
+          },
+          {
+            "kind": "candidate",
+            "total": 5,
+            "passed": 5,
+            "failed": 0
+          }
+        ],
+        "rejectedControls": ["unknown-opus-inherits-legacy-price"],
+        "failure": null
+      }
+    },
+    {
+      "sample": "verify-29",
+      "delivery": "https://github.com/longfa/chainlesschain/actions/runs/47620900493/artifacts/15976521784",
+      "deliveryDigest": "sha256:f675a16f0df82f4cc23c0f5cce33ea2803e97627b9154b4c6fe1a617db4d9105",
+      "hostedAcceptance": "https://github.com/longfa/chainlesschain/actions/runs/47620900493/artifacts/15979323644",
+      "cause": "The helper accepts one argument. The old session ID was passed in a second argument that was ignored, leaving a valid current-session event.",
+      "change": "Set the outer session_id on the synthetic stale acknowledgement.",
+      "originalCandidateDigest": "sha256:b4a13923ce2744ded06091f3fa5c1cb769185f257d876854019bf4f51ae5432b",
+      "repairedCandidateDigest": "sha256:4c362b50478013c49e7dbad60054ae4e935eefa1c9461c4a4de5e054a59b6451",
+      "original": {
+        "digest": "sha256:9a0aae391d5e2d1485b3dbb469ed4b951df470bcb8d6e22fe51fd191db1fa45d",
+        "passed": false,
+        "tests": [
+          {
+            "kind": "baseline",
+            "total": 19,
+            "passed": 19,
+            "failed": 0
+          }
+        ],
+        "rejectedControls": [],
+        "failure": {
+          "code": "CANDIDATE_REGRESSION",
+          "outcome": "assertion_failure"
+        }
+      },
+      "replay": {
+        "digest": "sha256:3711cdc6803d7d1933f9064af30069270609ccc85035d4c24c00a01372231f56",
+        "passed": true,
+        "tests": [
+          {
+            "kind": "baseline",
+            "total": 19,
+            "passed": 19,
+            "failed": 0
+          },
+          {
+            "kind": "candidate",
+            "total": 4,
+            "passed": 4,
+            "failed": 0
+          }
+        ],
+        "rejectedControls": ["ack-from-other-session-accepted"],
+        "failure": null
+      }
+    },
+    {
+      "sample": "verify-30",
+      "delivery": "https://github.com/longfa/chainlesschain/actions/runs/47620900493/artifacts/15977336024",
+      "deliveryDigest": "sha256:c61804de896b7afb2e5e98948f83e356a8d50c3ef69d9bbbac443388d865ba91",
+      "hostedAcceptance": "https://github.com/longfa/chainlesschain/actions/runs/47620900493/artifacts/15979616722",
+      "cause": "The generated GIF builder corrupted the frame block, and its coverage omitted the separate APNG fallback canvas.",
+      "change": "Keep the original valid GIF frame blocks and add boundary checks for the separately decoded APNG fallback.",
+      "originalCandidateDigest": "sha256:9adbfc7b248858154fcb5bf53ff660535a46f1a21a592171b189a13f6d751dcc",
+      "repairedCandidateDigest": "sha256:b81a97fecfdac041308f82dc696addee02430230c132cadac3f56f3f94acfa57",
+      "original": {
+        "digest": "sha256:fbe4a841478e3287428f6e20abe4adc22934e592894dd5f20df7f71d2840bc4b",
+        "passed": false,
+        "tests": [
+          {
+            "kind": "baseline",
+            "total": 21,
+            "passed": 21,
+            "failed": 0
+          }
+        ],
+        "rejectedControls": [],
+        "failure": {
+          "code": "CANDIDATE_REGRESSION",
+          "outcome": "non_assertion_failure"
+        }
+      },
+      "replay": {
+        "digest": "sha256:e729d23d308502b95feb794c57fab7784d24306dd6a1cee0dac54fd9f47dea8e",
+        "passed": true,
+        "tests": [
+          {
+            "kind": "baseline",
+            "total": 21,
+            "passed": 21,
+            "failed": 0
+          },
+          {
+            "kind": "candidate",
+            "total": 3,
+            "passed": 3,
+            "failed": 0
+          }
+        ],
+        "rejectedControls": [
+          "collapse-animation-frame-count-and-cumulative-budget",
+          "ignore-animation-fallback-pixels"
+        ],
+        "failure": null
+      }
     }
   ],
   "infrastructure": {
@@ -622,6 +766,67 @@
         "fixedRequestAtTwoTurns": "candidate-static-preflight-continuation",
         "fixedRequestAtOneTurn": null,
         "windowsRecoveryTestsPassed": 33
+      },
+      "archivedTriggerReplay": {
+        "candidateDigest": "sha256:f93a265e41ff5c35405a480c26fa5842d3d2cc99b27e28dc3bad4e308766ac80",
+        "old": [
+          {
+            "remaining": 4,
+            "kind": null,
+            "issues": null
+          },
+          {
+            "remaining": 3,
+            "kind": null,
+            "issues": null
+          },
+          {
+            "remaining": 2,
+            "kind": "candidate-static-preflight-continuation",
+            "issues": [
+              {
+                "path": "verify-followup-05.test.js",
+                "code": "javascript-syntax",
+                "line": 48
+              }
+            ]
+          },
+          {
+            "remaining": 1,
+            "kind": "budget-checkpoint-requested",
+            "issues": null
+          }
+        ],
+        "new": [
+          {
+            "remaining": 4,
+            "kind": "candidate-static-preflight-continuation",
+            "issues": [
+              {
+                "path": "verify-followup-05.test.js",
+                "code": "javascript-syntax",
+                "line": 48,
+                "hint": "Use an async function for the callback that awaits this operation."
+              }
+            ]
+          },
+          {
+            "remaining": 3,
+            "kind": null,
+            "issues": null
+          },
+          {
+            "remaining": 2,
+            "kind": null,
+            "issues": null
+          },
+          {
+            "remaining": 1,
+            "kind": null,
+            "issues": null
+          }
+        ],
+        "modelRequests": 0
       }
     }
   ]

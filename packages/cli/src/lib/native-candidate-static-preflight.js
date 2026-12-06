@@ -64,9 +64,17 @@ function inspectSource(source, file) {
   try {
     ast = parser.parse();
   } catch (error) {
-    if (error instanceof SyntaxError)
-      return [{ code: "javascript-syntax", line: error.loc.line }];
-    return [];
+    if (!(error instanceof SyntaxError)) return [];
+    const issue = { code: "javascript-syntax", line: error.loc.line };
+    if (
+      error.message.startsWith(
+        "Cannot use keyword 'await' outside an async function",
+      )
+    ) {
+      issue.hint =
+        "Use an async function for the callback that awaits this operation.";
+    }
+    return [issue];
   }
   const { globalScope } = analyze(ast, {
     ecmaVersion: 2024,
