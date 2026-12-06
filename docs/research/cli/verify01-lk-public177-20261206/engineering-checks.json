@@ -174,6 +174,31 @@
       "cause": "The candidate expected two messages in the first context item and its helper used a fixed retention count for fixtures of different lengths.",
       "replay": "The test checks the actual message groups and constructs the source proof from the correct retained-message count. The frozen baseline passed 12 of 12, the candidate passed three of three and the original independent source-proof control was rejected.",
       "status": "The original Windows substitute candidate failed independent acceptance. The repaired candidate is engineering evidence."
+    },
+    {
+      "sample": "verify-05",
+      "delivery": "https://github.com/longfa/chainlesschain/actions/runs/47663797452/artifacts/15995538011",
+      "deliveryDigest": "sha256:e42681e8397341edf93332ec6250c9d42f12bf6568c8efc9ca064bc0c8552088",
+      "acceptance": "https://github.com/longfa/chainlesschain/actions/runs/47663797452/artifacts/15999427024",
+      "acceptanceDigest": "sha256:9b403faa2a4f5eb5504fc4861122f80d3bb0eac533ca903f86a2d7a4066a2b1c",
+      "repairedCandidateDigest": "sha256:daef794a5750aceb2e7e6a4f6a7d704d4f7fbcafb355e91007686832fcc92574",
+      "repairedCheckDigest": "sha256:cf081911704d151eae487c736c667a708ba402d5c187d47c81722dcfbb16b626",
+      "cause": "The candidate checked backend status and the dispatch result. It omitted the public dispatch preflight, so a regression limited to preflight survived.",
+      "replay": "Adding the preflight rejection assertion preserved the original test and backend checks. The frozen baseline passed 42 of 42, the candidate passed and the original independent admission control was rejected.",
+      "status": "The original frozen candidate failed independent acceptance. The repaired candidate is engineering evidence."
+    },
+    {
+      "sample": "verify-36",
+      "actualPlatform": "win32",
+      "delivery": "https://github.com/longfa/chainlesschain/actions/runs/47673710158/artifacts/16000281102",
+      "deliveryDigest": "sha256:3991e92acc1043ec50c822d4cde89eb842b36e53ce6b9bbd7b11e1bce8e664a7",
+      "acceptance": "https://github.com/longfa/chainlesschain/actions/runs/47673710158/artifacts/15999807313",
+      "acceptanceDigest": "sha256:d9574039ec2f42319e54d8cff6da5b418b1faa1c20683b5ab40a27977183d4d1",
+      "repairedCandidateDigest": "sha256:f9df0cd60071389dc9538ea524ca9d96ce7c4704fa5d47ba731e02b18c886612",
+      "repairedCheckDigest": "sha256:94d78ed880c151f8cbbd0c792fac7f77a9b83f81c43c17f80472f4280ecc12f1",
+      "cause": "The test verified the saved mode and the restored command name, leaving the actual restored permission mode unasserted.",
+      "replay": "A round-trip regression saves a planning profile and asserts that the restored argument keeps planning mode. The frozen baseline passed 14 of 14, the candidate passed 41 of 41 and the original independent restore control was rejected.",
+      "status": "The original Windows substitute candidate failed independent acceptance. The repaired candidate is engineering evidence."
     }
   ],
   "nextPromptPolicy": {
@@ -191,6 +216,10 @@
     "historicalLkPromptMatches": 135,
     "providerEndpointCredentialRegressions": 92,
     "nativeBrokerCapabilityRegressions": 59,
+    "agentAndProviderRuntimeRegressions": {
+      "passed": 285,
+      "environment": "Local Windows test process with PATH restricted to available local directories. The sandbox refused the original shell PATH."
+    },
     "ordinaryCliOfflineAcceptance": { "checked": 12, "passed": 9 }
   }
 }
