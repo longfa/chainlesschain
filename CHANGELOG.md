@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed - cc CLI 0.166.177 and IDE pairing (candidate, 2026-12-06)
 
 - Preflight saved tests with four model turns remaining, and check drafts saved later with two turns remaining. Keep the correction instruction active through the final turn and explain how to repair `await` inside a synchronous callback.
+- Recognize standard Vitest globals during saved-test preflight so valid tests can proceed to the configured execution check.
 - Back off on JetBrains test preparation failures caused by Maven classpath rate limiting.
 - Pair CLI 0.166.177 with Open VSX 0.37.213 and JetBrains 0.4.225.
 

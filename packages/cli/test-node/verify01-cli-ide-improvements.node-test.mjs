@@ -46,13 +46,13 @@ const result = {
 };
 const stream = (rows) => rows.map(JSON.stringify).join("\n") + "\n";
 
-test("saved tests with await in a synchronous callback receive a specific repair hint", async (t) => {
+function savedCandidateInspector(t) {
   const directory = fs.mkdtempSync(
     path.join(os.tmpdir(), "cc-static-preflight-"),
   );
   t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
   const file = "probe.test.js";
-  const issueFor = (source) => {
+  return (source) => {
     fs.writeFileSync(path.join(directory, file), source);
     return inspectNativeCandidate(directory, [
       {
@@ -62,6 +62,36 @@ test("saved tests with await in a synchronous callback receive a specific repair
       },
     ]);
   };
+}
+
+test("preflight recognizes Vitest globals and reports an unknown name", async (t) => {
+  const issueFor = savedCandidateInspector(t);
+  const source = [
+    "aroundAll(async (run) => { await run(); });",
+    "aroundEach(async (run) => { await run(); });",
+    "it('checks values', () => {",
+    "  chai.expect(1).to.equal(1);",
+    "  expectTypeOf(1).toBeNumber();",
+    "  assertType(1);",
+    "});",
+  ].join("\n");
+  assert.deepEqual(await issueFor(source), []);
+  assert.deepEqual(
+    await issueFor(source.replace("chai.expect", "chii.expect")),
+    [
+      {
+        path: "probe.test.js",
+        code: "unbound-identifier",
+        name: "chii",
+        line: 4,
+      },
+    ],
+  );
+});
+
+test("saved tests with await in a synchronous callback receive a specific repair hint", async (t) => {
+  const issueFor = savedCandidateInspector(t);
+  const file = "probe.test.js";
   const callback =
     'it("reads the fixture", () => {\n  await Promise.resolve();\n});\n';
   assert.deepEqual(await issueFor(callback), [
