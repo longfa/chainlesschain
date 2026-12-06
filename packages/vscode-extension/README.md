@@ -8,6 +8,14 @@ Version **0.37.214** recommends CLI **0.166.178**. Install it with `npm i -g cha
 
 ## Current release
 
+Open VSX **0.37.214** pairs with CLI **0.166.178**. VS Code can preview and send image attachments in an empty workspace. [Publication workflow](https://github.com/longfa/chainlesschain/actions/runs/47693916271) · [Open VSX release](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.214)
+
+### Previous verified release (0.37.213)
+
+Open VSX **0.37.213** pairs with CLI **0.166.177**. [Publication workflow](https://github.com/longfa/chainlesschain/actions/runs/47648561417) · [Open VSX release](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.213)
+
+### Previous verified release (0.37.211)
+
 <!-- release175-status -->
 
 Open VSX version **0.37.211** pairs with public CLI `0.166.175`.

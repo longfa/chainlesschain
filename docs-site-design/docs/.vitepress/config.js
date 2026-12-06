@@ -137,8 +137,8 @@ export default defineConfig({
             link: "/modules/110-agent-platform-release-boundaries",
           },
           {
-            text: "CLI .177 候选测试预检",
-            link: "/release-runtime-update-2026-12-06-177",
+            text: "CLI .178 交付恢复",
+            link: "/release-runtime-update-2026-12-07-178",
           },
           {
             text: "CLI .168 交付核对与终态诊断",

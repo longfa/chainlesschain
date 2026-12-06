@@ -1,12 +1,14 @@
 # chainlesschain CLI
 
-## CLI 0.166.178 and IDE pairing
+## Public CLI 0.166.178 and IDE pairing
 
-This package is **0.166.178**. Install it with `npm i -g chainlesschain@0.166.178 --registry https://registry.npmjs.org`, restart the host, and run `cc doctor`. The matching IDE versions are Open VSX **0.37.214** and JetBrains **0.4.227**. IDE publishing follows the CLI. [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.178)
+CLI **0.166.178** and Open VSX **0.37.214** are public. JetBrains **0.4.228** has been uploaded for review. The public version **0.4.226** recommends CLI **0.166.177**. Both new extensions recommend CLI **0.166.178**. Install with `npm i -g chainlesschain@0.166.178 --registry https://registry.npmjs.org`, restart the host, and run `cc doctor`. [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.178) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.214) · [JetBrains uploaded build](https://github.com/longfa/chainlesschain/actions/runs/47697127200#artifacts) · [Upgrade notes](https://docs.chainlesschain.com/chainlesschain/cli-ide-update-2026-12-07-178.html)
 
-Opted-in verification can confirm a corrected saved candidate inside its configured Linux checker and use the final model turn for delivery. Implicit provider credentials resolve only at registered endpoints. The VS Code companion supports image preview and send in windows without draft storage. Independent acceptance determines the task results. Release limits remain **NOT_PAID_READY**, **NOT_ADMITTED**, and automatic promotion **HOLD**.
+Opted-in VERIFY01 sessions recheck corrected candidate files and reserve the final turn for delivery. Implicit provider credentials are resolved for their registered endpoints. VS Code can preview and send image attachments in an empty workspace. CLI CI and CLI Strict Sandbox passed on Linux and Windows for the exact release commit. The npm gate records the macOS runner capacity deferral for CLI CI and CLI Strict Sandbox. Release status is **NOT_PAID_READY / NOT_ADMITTED / HOLD**. [Runtime design](https://design.chainlesschain.com/release-runtime-update-2026-12-07-178.html) · [Publication evidence](https://github.com/longfa/chainlesschain/blob/main/docs/research/cli/evidence/release178-public/publication.json)
 
-## Public CLI 0.166.177 and IDE pairing
+Public CLI 0.166.177 passed 29/45 on the prior 36+9 run, including 4/9 independent first runs. All 16 failures have original evidence and engineering replay records. [Sample results](https://github.com/longfa/chainlesschain/tree/3c99fbe7dc18ff16c021f7f0d84cb2da2a3cb4bd/docs/research/cli/verify01-lk-public177-20261206)
+
+## Previous public CLI 0.166.177
 
 CLI **0.166.177** and Open VSX **0.37.213** are public. JetBrains **0.4.226** is listed and its public download has been verified. Both new extensions recommend this CLI. Install with `npm i -g chainlesschain@0.166.177 --registry https://registry.npmjs.org`, restart the host, and run `cc doctor`. [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.177) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.213) · [JetBrains public download](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1233095) · [Upgrade notes](https://docs.chainlesschain.com/chainlesschain/cli-ide-update-2026-12-06-177.html)
 
