@@ -5,6 +5,7 @@ import path from "node:path";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
+import { lkAgentPlanningFlags } from "../../cli/scripts/verify01-lk-followup.mjs";
 import { cliShim } from "./verify01-public-first-run.mjs";
 import {
   launchLogged,
@@ -381,7 +382,7 @@ function captureCliStderr(node, cli, args, options) {
 export function adapterArgv(
   cliPath,
   capture,
-  { reviewChanges = false, maxTurns = 20 } = {},
+  { reviewChanges = false, maxTurns = 20, lkProfileId } = {},
 ) {
   assert.equal(typeof reviewChanges, "boolean");
   assert.ok([20, 40].includes(maxTurns));
@@ -395,13 +396,21 @@ export function adapterArgv(
     for (const key of ["maxBytes", "maxLineBytes"])
       assert.ok(Number.isSafeInteger(options[key]) && options[key] > 0);
     return (
-      adapterArgv(cliPath, undefined, { reviewChanges, maxTurns }).replace(
+      adapterArgv(cliPath, undefined, {
+        reviewChanges,
+        maxTurns,
+        lkProfileId,
+      }).replace(
         "const child=spawn(",
         `if(args[0]==='agent'){(${captureCliStderr.toString()})(${JSON.stringify(process.execPath)},${JSON.stringify(cliPath)},args,${JSON.stringify(options)});}else{const child=spawn(`,
       ) + "}"
     );
   }
-  return `const {spawn}=require('node:child_process');const args=process.argv.slice(2);if(args[0]==='agent')args.push('--allowed-tools','read_file,search_files,list_dir,write_file,edit_file,edit_file_hashed','--no-ide','--no-mcp','--no-pdh','--no-jetbrains','--no-project-memory','--no-file-refs','--no-slash-macros','--max-turns','${maxTurns}');${reviewChanges ? "if(args[0]==='agent')args.push('--review-changes');" : ""}const child=spawn(${JSON.stringify(process.execPath)},[${JSON.stringify(cliPath)},...args],{stdio:'inherit',env:{...process.env,CC_TASK_WORKLOG:'0'}});child.on('error',e=>{console.error(e.message);process.exitCode=1});child.on('exit',code=>{process.exitCode=code??1});`;
+  const flags = lkAgentPlanningFlags(lkProfileId);
+  const planning = flags.length
+    ? `if(args[0]==='agent')args.push(...${JSON.stringify(flags)});`
+    : "";
+  return `const {spawn}=require('node:child_process');const args=process.argv.slice(2);${planning}if(args[0]==='agent')args.push('--allowed-tools','read_file,search_files,list_dir,write_file,edit_file,edit_file_hashed','--no-ide','--no-mcp','--no-pdh','--no-jetbrains','--no-project-memory','--no-file-refs','--no-slash-macros','--max-turns','${maxTurns}');${reviewChanges ? "if(args[0]==='agent')args.push('--review-changes');" : ""}const child=spawn(${JSON.stringify(process.execPath)},[${JSON.stringify(cliPath)},...args],{stdio:'inherit',env:{...process.env,CC_TASK_WORKLOG:'0'}});child.on('error',e=>{console.error(e.message);process.exitCode=1});child.on('exit',code=>{process.exitCode=code??1});`;
 }
 
 export async function runJetBrainsNativeTask({
@@ -420,6 +429,7 @@ export async function runJetBrainsNativeTask({
   versions,
   reviewChanges = false,
   maxTurns = 20,
+  lkProfileId,
   physicalRequestBudget,
   getBrokerStatus,
 }) {
@@ -451,7 +461,7 @@ export async function runJetBrainsNativeTask({
       {
         captureDir: path.join(outputDir, "cli-stderr-diagnostics"),
       },
-      { reviewChanges, maxTurns },
+      { reviewChanges, maxTurns, lkProfileId },
     ),
     { flag: "wx" },
   );

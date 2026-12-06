@@ -11,6 +11,7 @@ import {
   LK_CANDIDATE_PREFLIGHT_POLICY,
   LK_EXTENDED_OUTPUT_BUDGETS,
   LK_EXTENDED_OUTPUT_ID,
+  LK_ALIGNED_OUTPUT_ID,
   LK_FIXTURE_READBACK_POLICY,
   LK_FOLLOWUP_BUDGETS,
   LK_PUBLIC_ASSERTION_POLICY,
@@ -142,6 +143,14 @@ test("opt-in LK assertions exercise each public operation and verify unknown fix
     nativeExecutionBudgets(next, "lk"),
     LK_EXTENDED_OUTPUT_BUDGETS,
   );
+  const aligned = structuredClone(next);
+  aligned.lkFollowup.id = aligned.cohort.id = LK_ALIGNED_OUTPUT_ID;
+  assert.deepEqual(
+    nativeExecutionBudgets(aligned, "lk"),
+    LK_EXTENDED_OUTPUT_BUDGETS,
+  );
+  aligned.diagnosticExecution.contextWindowTokens = 65536;
+  assert.throws(() => nativeExecutionBudgets(aligned, "lk"));
   const prompt = lkFollowupGuidance(next, "lk", "verify-03", "first-run");
   assert.match(
     prompt,

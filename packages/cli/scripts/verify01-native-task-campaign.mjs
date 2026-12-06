@@ -22,7 +22,10 @@ import {
   nativeProviderProfile,
 } from "./verify01-native-provider-profile.mjs";
 import { runtimeRepairBinding } from "./verify01-volcengine-historical-retry.mjs";
-import { lkFollowupGuidance } from "./verify01-lk-followup.mjs";
+import {
+  lkAgentPlanningFlags,
+  lkFollowupGuidance,
+} from "./verify01-lk-followup.mjs";
 import { parseAgentStream } from "../src/lib/eval/stream-terminal.js";
 import {
   NATIVE_DELIVERY_RECOVERY_POLICY,
@@ -502,13 +505,56 @@ export function inspectNativeChangeReview(stream, requested = false) {
   };
 }
 
+export function nativeTaskCliArgs({
+  cliPath,
+  prompt,
+  reviewChanges,
+  provider,
+  model,
+  baseUrl,
+  maxTurns,
+  lkProfileId,
+}) {
+  return [
+    cliPath,
+    "agent",
+    ...nativeReviewFlags(reviewChanges),
+    ...lkAgentPlanningFlags(lkProfileId),
+    "-p",
+    prompt,
+    "--provider",
+    provider,
+    "--model",
+    model,
+    "--base-url",
+    baseUrl,
+    "--permission-mode",
+    "acceptEdits",
+    "--output-format",
+    "stream-json",
+    "--max-turns",
+    String(maxTurns),
+    "--allowed-tools",
+    FILE_TOOLS,
+    "--ephemeral",
+    "--no-project-memory",
+    "--no-file-refs",
+    "--no-slash-macros",
+    "--no-mcp",
+    "--no-ide",
+    "--no-pdh",
+    "--no-jetbrains",
+  ];
+}
+
 export function nativeCliAdapterSource(
   cliPath,
-  { reviewChanges = false, maxTurns = 20 } = {},
+  { reviewChanges = false, maxTurns = 20, lkProfileId } = {},
 ) {
   assert.ok([20, 40].includes(maxTurns));
   const flags = [
     ...nativeReviewFlags(reviewChanges),
+    ...lkAgentPlanningFlags(lkProfileId),
     "--allowed-tools",
     FILE_TOOLS,
     "--no-ide",
@@ -538,6 +584,7 @@ export async function runVSCodeNativeTask({
   reviewChanges = false,
   provider = DIAGNOSTIC.provider,
   model = DIAGNOSTIC.model,
+  lkProfileId,
   maxTurns = 20,
 }) {
   const root = path.dirname(profileHome),
@@ -552,7 +599,7 @@ export async function runVSCodeNativeTask({
     );
   fs.writeFileSync(
     adapter,
-    nativeCliAdapterSource(cliPath, { reviewChanges, maxTurns }),
+    nativeCliAdapterSource(cliPath, { reviewChanges, maxTurns, lkProfileId }),
   );
   const quote = (value) => `'${value.replaceAll("'", "'\\''")}'`;
   fs.writeFileSync(
@@ -1568,41 +1615,17 @@ export async function runNativeCampaign(options) {
         provider: runtimeProvider,
         model: providerProfile.model,
         maxTurns: budgets.modelTurns,
+        lkProfileId: packageManifest?.lkFollowup?.id,
         physicalRequestBudget: budgets.physicalRequests,
         getBrokerStatus: () => broker.taskStatus(sample.id),
         ...packageBinding,
       };
       let result;
       if (entry === "cli")
-        result = await run("model", [
-          cliPath,
-          "agent",
-          ...nativeReviewFlags(reviewChanges),
-          "-p",
-          prompt,
-          "--provider",
-          runtimeProvider,
-          "--model",
-          providerProfile.model,
-          "--base-url",
-          childBaseUrl,
-          "--permission-mode",
-          "acceptEdits",
-          "--output-format",
-          "stream-json",
-          "--max-turns",
-          String(budgets.modelTurns),
-          "--allowed-tools",
-          FILE_TOOLS,
-          "--ephemeral",
-          "--no-project-memory",
-          "--no-file-refs",
-          "--no-slash-macros",
-          "--no-mcp",
-          "--no-ide",
-          "--no-pdh",
-          "--no-jetbrains",
-        ]);
+        result = await run(
+          "model",
+          nativeTaskCliArgs({ ...args, baseUrl: childBaseUrl }),
+        );
       else if (entry === "vscode") result = await runVSCodeNativeTask(args);
       else {
         const { runJetBrainsNativeTask } =

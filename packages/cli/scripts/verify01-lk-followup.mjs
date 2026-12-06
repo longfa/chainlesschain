@@ -23,16 +23,39 @@ export const LK_FOLLOWUP_BUDGETS = Object.freeze({
 });
 
 export const LK_EXTENDED_OUTPUT_ID = "lk-sol62-36plus9-output10240-v1";
+export const LK_ALIGNED_OUTPUT_ID = "lk-sol62-36plus9-output10240-aligned-v1";
 export const LK_EXTENDED_OUTPUT_BUDGETS = Object.freeze({
   ...LK_FOLLOWUP_BUDGETS,
   outputTokens: 10240,
 });
 
+/** Only the aligned cohort explicitly reserves the broker's window and output cap in the installed CLI. */
+export function lkAgentPlanningFlags(profileId) {
+  if (
+    profileId === undefined ||
+    [LK_FOLLOWUP_ID, LK_EXTENDED_OUTPUT_ID].includes(profileId)
+  )
+    return [];
+  assert.equal(
+    profileId,
+    LK_ALIGNED_OUTPUT_ID,
+    "unknown LK agent planning profile",
+  );
+  return [
+    "--context-window",
+    "32768",
+    "--max-output-tokens",
+    String(LK_EXTENDED_OUTPUT_BUDGETS.outputTokens),
+  ];
+}
+
 export function lkFollowupBudgets(manifest, provider) {
   const profile = manifest?.lkFollowup;
   if (profile === undefined) return null;
   assert.equal(provider, "lk", "LK follow-up is LK-only");
-  const extended = profile.id === LK_EXTENDED_OUTPUT_ID;
+  const extended = [LK_EXTENDED_OUTPUT_ID, LK_ALIGNED_OUTPUT_ID].includes(
+    profile.id,
+  );
   if (extended)
     assert.equal(manifest.diagnosticExecution?.contextWindowTokens, 32768);
   else assert.equal(profile.id, LK_FOLLOWUP_ID);
