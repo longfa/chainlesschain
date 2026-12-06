@@ -115,10 +115,11 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: "22.12.0"
-      - name: Prepare operator workspace dependency
+      - name: Prepare operator workspace dependencies
         # Source capability contracts; public CLI installs remain independent.
         run: >-
           npm ci --workspace @chainlesschain/context-memory-kernel
+          --workspace @chainlesschain/session-core
           --include-workspace-root=false --omit=dev --ignore-scripts
           --legacy-peer-deps --no-audit --no-fund
       - name: Validate exact sample selection, candidate binding and host controls
@@ -347,9 +348,10 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: "22.12.0"
-      - name: Prepare operator workspace dependency
+      - name: Prepare operator workspace dependencies
         run: >-
           npm ci --workspace @chainlesschain/context-memory-kernel
+          --workspace @chainlesschain/session-core
           --include-workspace-root=false --omit=dev --ignore-scripts
           --legacy-peer-deps --no-audit --no-fund
       - uses: actions/setup-python@v6
@@ -484,9 +486,10 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: "22.12.0"
-      - name: Prepare operator workspace dependency
+      - name: Prepare operator workspace dependencies
         run: >-
           npm ci --workspace @chainlesschain/context-memory-kernel
+          --workspace @chainlesschain/session-core
           --include-workspace-root=false --omit=dev --ignore-scripts
           --legacy-peer-deps --no-audit --no-fund
       - name: Collect every sample with source and artifact digest verification without model credentials
@@ -523,9 +526,10 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: "22.12.0"
-      - name: Prepare operator workspace dependency
+      - name: Prepare operator workspace dependencies
         run: >-
           npm ci --workspace @chainlesschain/context-memory-kernel
+          --workspace @chainlesschain/session-core
           --include-workspace-root=false --omit=dev --ignore-scripts
           --legacy-peer-deps --no-audit --no-fund
       - uses: actions/download-artifact@v7
@@ -568,9 +572,10 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: "22.12.0"
-      - name: Prepare operator workspace dependency
+      - name: Prepare operator workspace dependencies
         run: >-
           npm ci --workspace @chainlesschain/context-memory-kernel
+          --workspace @chainlesschain/session-core
           --include-workspace-root=false --omit=dev --ignore-scripts
           --legacy-peer-deps --no-audit --no-fund
       - uses: actions/download-artifact@v7
