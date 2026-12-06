@@ -176,6 +176,30 @@ test("LK v2 repaired-source candidates bind the engine and project before a full
   assert.throws(() =>
     assertNativePrereleaseProject({ sourceCommit: "d".repeat(40) }, project),
   );
+
+  const planDigest = `sha256:${"e".repeat(64)}`;
+  const comparison = {
+    sourceCommit: "d".repeat(40),
+    comparisonProject: { commit: projectCommit, planDigest },
+  };
+  const frozenProject = { ...project, planDigest };
+  assert.doesNotThrow(() =>
+    assertNativePrereleaseProject(comparison, frozenProject),
+  );
+  for (const patch of [
+    { provider: "openai" },
+    { projectCommit: comparison.sourceCommit },
+    { planDigest: DIAGNOSTIC.planDigest },
+    { revisionBinding: null },
+    {
+      revisionBinding: { ...revisionBinding, selectedSampleIds: ["verify-03"] },
+    },
+    { sampleIds: ["verify-99"] },
+  ]) {
+    assert.throws(() =>
+      assertNativePrereleaseProject(comparison, { ...frozenProject, ...patch }),
+    );
+  }
 });
 
 test("trace identity follows the selected provider and rejects mismatched usage", () => {

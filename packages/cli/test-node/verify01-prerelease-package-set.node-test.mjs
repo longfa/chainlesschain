@@ -124,6 +124,26 @@ test("public selection remains unchanged and rejects an unbound candidate direct
   assert.throws(() => readPrereleasePackages(null, os.tmpdir()));
 });
 
+test("a prerelease package comparison binds the exact LK project and plan", (t) => {
+  const { manifest, binding } = fixture(t);
+  const commit = "c".repeat(40);
+  manifest.cohort = { provider: "lk", samples: 45, projectCommit: commit };
+  binding.comparisonProject = { commit, planDigest: digest("project plan") };
+  assert.deepEqual(prereleasePackageBinding(manifest), binding);
+  for (const patch of [
+    { provider: "openai" },
+    { samples: 1 },
+    { projectCommit: binding.sourceCommit },
+  ]) {
+    assert.throws(() =>
+      prereleasePackageBinding({
+        ...manifest,
+        cohort: { ...manifest.cohort, ...patch },
+      }),
+    );
+  }
+});
+
 test("candidate recovery requires the actual runtime module in the source proof", (t) => {
   const { manifest } = fixture(t);
   manifest.nativeDeliveryRecovery = "native-delivery-recovery-v1";

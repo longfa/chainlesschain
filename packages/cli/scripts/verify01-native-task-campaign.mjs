@@ -942,6 +942,7 @@ export async function runNativeCampaign(options) {
   assertNativePrereleaseProject(candidatePackages?.binding, {
     provider,
     projectCommit,
+    planDigest,
     revisionBinding,
     runtimeRepair,
     sampleIds,

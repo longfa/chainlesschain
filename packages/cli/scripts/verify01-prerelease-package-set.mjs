@@ -39,6 +39,14 @@ export function prereleasePackageBinding(manifest) {
     assert.ok(Number.isSafeInteger(binding[key]) && binding[key] > 0);
   assert.equal(binding.contextWindowTokens, 32768);
   assert.equal(binding.published, false);
+  if (binding.comparisonProject !== undefined) {
+    const comparison = binding.comparisonProject;
+    assert.equal(manifest.cohort?.provider, "lk");
+    assert.equal(manifest.cohort?.samples, 45);
+    assert.match(comparison?.commit ?? "", /^[a-f0-9]{40}$/u);
+    assert.equal(comparison.commit, manifest.cohort.projectCommit);
+    assert.match(comparison.planDigest ?? "", /^sha256:[a-f0-9]{64}$/u);
+  }
   assert.deepEqual(Object.keys(binding.files).sort(), [
     "cli",
     "jetbrains",
