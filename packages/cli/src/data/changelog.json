@@ -3,6 +3,19 @@
   "releases": [
     {
       "productVersion": null,
+      "cliVersion": "0.166.179",
+      "cliVersions": ["0.166.179"],
+      "date": "2026-12-07",
+      "title": "",
+      "sections": [
+        {
+          "heading": "Fixed - cc CLI 0.166.179 and IDE pairing (candidate, 2026-12-07)",
+          "body": "- Reserve response space within explicitly configured provider context limits. Calibrate subsequent input estimates with settled usage from the same custom connection and run.\n- Check legal test fixture transitions, asynchronous completion and contract-level assertions in shared coding guidance.\n- Pair CLI 0.166.179 with Open VSX 0.37.215 and JetBrains 0.4.229."
+        }
+      ]
+    },
+    {
+      "productVersion": null,
       "cliVersion": "0.166.178",
       "cliVersions": ["0.166.178"],
       "date": "2026-12-07",

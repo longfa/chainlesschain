@@ -11,6 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed - cc CLI 0.166.179 and IDE pairing (candidate, 2026-12-07)
+
+- Reserve response space within explicitly configured provider context limits. Calibrate subsequent input estimates with settled usage from the same custom connection and run.
+- Check legal test fixture transitions, asynchronous completion and contract-level assertions in shared coding guidance.
+- Pair CLI 0.166.179 with Open VSX 0.37.215 and JetBrains 0.4.229.
+
 ### Fixed - cc CLI 0.166.178 and IDE pairing (candidate, 2026-12-07)
 
 - Preserve the final response after isolated verification confirms the exact saved candidate. Focus the remaining repair turns on the diagnosed files.

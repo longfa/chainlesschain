@@ -1,5 +1,10 @@
 # Changelog — ChainlessChain IDE Bridge (VS Code)
 
+## [0.37.215] - Candidate
+
+- Use the paired CLI context planning and test-fixture guidance in agent sessions.
+- Recommend CLI 0.166.179.
+
 ## [0.37.214] - Candidate
 
 - Validate, preview and send images in windows without workspace draft storage.

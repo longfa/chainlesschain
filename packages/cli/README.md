@@ -1,5 +1,11 @@
 # chainlesschain CLI
 
+## CLI 0.166.179 and IDE pairing
+
+This package is **0.166.179**. Install it with `npm i -g chainlesschain@0.166.179 --registry https://registry.npmjs.org`, restart the host, and run `cc doctor`. The matching IDE versions are Open VSX **0.37.215** and JetBrains **0.4.229**. IDE publishing follows the CLI. [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.179)
+
+An explicitly configured context limit now uses settled usage from the same custom Chat Completions connection to plan subsequent requests. Shared coding guidance checks valid fixture transitions and asynchronous completion. Independent acceptance determines the task results. Release limits remain **NOT_PAID_READY**, **NOT_ADMITTED**, and automatic promotion **HOLD**.
+
 ## Public CLI 0.166.178 and IDE pairing
 
 CLI **0.166.178** and Open VSX **0.37.214** are public. JetBrains **0.4.228** is listed and its public download has been verified. Both new extensions recommend CLI **0.166.178**. Install with `npm i -g chainlesschain@0.166.178 --registry https://registry.npmjs.org`, restart the host, and run `cc doctor`. [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.178) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.214) · [JetBrains public download](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1233227) · [Upgrade notes](https://docs.chainlesschain.com/chainlesschain/cli-ide-update-2026-12-07-178.html)
