@@ -87,6 +87,7 @@ import {
   buildReadFileOutline,
 } from "../lib/read-file-page.js";
 import { ReadFileLoopGuard } from "../lib/read-file-loop-guard.js";
+const CONTEXT_WINDOW_OBSERVATION = Symbol("context-window-observation");
 const READ_FILE_REQUEST_CONTEXT = Symbol("read-file-request-context");
 import { gitToolInputError } from "../lib/git-tool-input.js";
 import {
@@ -12412,7 +12413,9 @@ export async function chatWithTools(rawMessages, options) {
 async function chatWithToolsDiagnosed(rawMessages, options) {
   let prepared = null;
   let destination = { provider: options.provider || "ollama" };
-  return withProviderRequestAdmission(
+  const observation = options[CONTEXT_WINDOW_OBSERVATION];
+  let estimatedInput = null;
+  const result = await withProviderRequestAdmission(
     {
       validate: (target, controls) =>
         prepared?.assertCurrent?.(target, controls),
@@ -12423,14 +12426,29 @@ async function chatWithToolsDiagnosed(rawMessages, options) {
       target: () => destination,
     },
     () =>
-      chatWithToolsAdmitted(rawMessages, options, (context, provider) => {
-        if (context) prepared = context;
-        if (provider) destination = { provider };
-      }),
+      chatWithToolsAdmitted(
+        rawMessages,
+        options,
+        (context, provider) => {
+          if (context) prepared = context;
+          if (provider) destination = { provider };
+        },
+        observation &&
+          ((target, messages, tools) => {
+            estimatedInput = observation.estimate(target, messages, tools);
+          }),
+      ),
   );
+  if (observation) observation.complete(result, estimatedInput);
+  return result;
 }
 
-async function chatWithToolsAdmitted(rawMessages, options, captureAdmission) {
+async function chatWithToolsAdmitted(
+  rawMessages,
+  options,
+  captureAdmission,
+  observeInput,
+) {
   rawMessages = projectRejectedToolArguments(rawMessages);
   if (options.serviceTier != null) {
     resolveModelServiceTier(
@@ -13030,6 +13048,11 @@ async function chatWithToolsAdmitted(rawMessages, options, captureAdmission) {
     );
   }
 
+  observeInput?.(
+    { provider, model: effectiveModel, baseUrl: url },
+    messages,
+    tools,
+  );
   registerModelInputProtocol(
     "openai-chat",
     { messages, tools },
@@ -15441,6 +15464,12 @@ export async function* agentLoop(messages, options) {
   const { IterationBudget, WarningLevel } =
     await import("../lib/iteration-budget.js");
   const budget = options.iterationBudget || new IterationBudget();
+  const windowObservations =
+    options.provider === "custom" && options.contextMemoryModelWindowTokens
+      ? (
+          await import("../lib/context-memory-kernel/context-window-observations.js")
+        ).createContextWindowObservations(options)
+      : null;
   const { HostResourceBudget } = await import("../lib/host-resource-budget.js");
   const hostResourceBudget =
     options.hostResourceBudget || new HostResourceBudget();
@@ -17277,12 +17306,13 @@ export async function* agentLoop(messages, options) {
     // the run-level ids (turn.id correlates with the agent.iteration counter).
     let canonicalProviderContext = null;
     if (options.contextMemorySkipPlanning !== true) {
-      const { prepareCanonicalProviderContext } =
+      const { prepareCanonicalProviderContext, INPUT_ESTIMATE_MARGIN } =
         await import("../lib/context-memory-kernel/provider-context.js");
       canonicalProviderContext = await prepareCanonicalProviderContext(
         callMessages,
         {
           ...options,
+          [INPUT_ESTIMATE_MARGIN]: windowObservations?.marginFor(options) || 0,
           provider: options.provider || "ollama",
           ...(independentReviewContext?.active
             ? { contextMemoryRecall: false }
@@ -17359,11 +17389,15 @@ export async function* agentLoop(messages, options) {
     // Capture the custom adapter's input or the built-in adapter's final
     // projection. Commit visibility only after a successful model response.
     const readFileRequestContext = { messages: callMessages };
+    const inputObservation = canonicalProviderContext?.plan
+      ? windowObservations?.begin()
+      : null;
     const providerCallOptions = {
       [MODEL_INPUT_PLAN]: canonicalProviderContext?.plan || null,
       [MODEL_INPUT_TOOLS]:
         canonicalProviderContext?.selectedToolDefinitions || null,
       [READ_FILE_REQUEST_CONTEXT]: readFileRequestContext,
+      [CONTEXT_WINDOW_OBSERVATION]: inputObservation,
       ...(evolutionIngress !== null
         ? { ...requestOptions, evolutionIngress }
         : requestOptions),
@@ -17561,6 +17595,7 @@ export async function* agentLoop(messages, options) {
         usage: result.usage,
         contextWindow: requestContextWindow,
       };
+      inputObservation?.settle(result);
     } else {
       changeReviewState.usageKnown = false;
       yield {
