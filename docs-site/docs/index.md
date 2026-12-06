@@ -74,7 +74,7 @@ features:
     link: /chainlesschain/desktop-model-governance
   - icon: 🧑‍💻
     title: CLI 和 IDE 配套版本
-    details: "Open VSX 0.37.213 推荐 CLI 0.166.177。JetBrains 当前公开版 0.4.224 推荐 CLI 0.166.176。候选 0.4.226 正在验证，推荐 CLI 0.166.177。 使用 /model 切换下一轮模型。"
+    details: "Open VSX 0.37.213 推荐 CLI 0.166.177。JetBrains 0.4.226 已上传，商店审核中。商店当前可下载 0.4.224，推荐 CLI 0.166.176。 使用 /model 切换下一轮模型。"
     link: /chainlesschain/cli-ide-update-2026-12-06-177
   - icon: 🔐
     title: 安全优先
@@ -102,7 +102,7 @@ features:
 
 ## 当前公开版本（2026-12-06）
 
-CLI **0.166.177** 与 Open VSX **0.37.213** 已公开。JetBrains 当前公开版 **0.4.224** 推荐 CLI **0.166.176**。候选 **0.4.226** 正在验证，推荐 CLI **0.166.177**。 显式启用 VERIFY01 时，CLI 提前检查候选测试，识别 Vitest 全局变量，并向最后一轮保留诊断和修正指令。
+CLI **0.166.177** 与 Open VSX **0.37.213** 已公开。JetBrains **0.4.226** 已上传，商店审核中。商店当前可下载 **0.4.224**，推荐 CLI **0.166.176**。 两个新版插件都推荐此 CLI。 显式启用 VERIFY01 时，CLI 提前检查候选测试，识别 Vitest 全局变量，并向最后一轮保留诊断和修正指令。
 
 CLI 0.166.176 的 36+9 首次严格通过 **24/45**，其中独立首次运行 **1/9**。5 个 macOS JetBrains 样本由 Windows 执行功能验证。21 个失败样本的修正版本均通过原规则复验。 [逐项复验记录](https://github.com/longfa/chainlesschain/tree/c28a493045937c9d485fa32dedd49f29bdea3b56/docs/research/cli/verify01-lk-public176-20261206) · [运行时设计](https://design.chainlesschain.com/release-runtime-update-2026-12-06-177.html) · [升级指南](https://docs.chainlesschain.com/chainlesschain/cli-ide-update-2026-12-06-177.html)
 

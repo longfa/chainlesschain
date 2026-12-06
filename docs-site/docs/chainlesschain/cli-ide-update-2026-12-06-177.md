@@ -2,7 +2,7 @@
 
 ## 概述
 
-CLI **0.166.177** 与 Open VSX **0.37.213** 已公开。JetBrains 当前公开版 **0.4.224** 推荐 CLI **0.166.176**。候选 **0.4.226** 正在验证，推荐 CLI **0.166.177**。 升级后重启 IDE，用 Doctor 确认它读取的 CLI 路径和版本。 [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.177) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.213) · [JetBrains](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1233021)
+CLI **0.166.177** 与 Open VSX **0.37.213** 已公开。JetBrains **0.4.226** 已上传，商店审核中。商店当前可下载 **0.4.224**，推荐 CLI **0.166.176**。 两个新版插件都推荐此 CLI。 升级后重启 IDE，用 Doctor 确认它读取的 CLI 路径和版本。 [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.177) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.213) · [JetBrains 官方制品](https://github.com/longfa/chainlesschain/actions/runs/47656904849#artifacts)
 
 ## 使用示例
 
@@ -28,7 +28,7 @@ cc doctor
 
 ## 性能指标
 
-候选 0.4.226 正在复验 macOS 2025.2 的 100 次观测。 [候选宿主验证](https://github.com/longfa/chainlesschain/actions/runs/47652300567)
+正式 0.4.226 的 macOS 2025.2 宿主完成了 100 次观测，`needs_input` 可见延迟 P95 为 980 ms。 [正式宿主制品](https://github.com/longfa/chainlesschain/actions/runs/47656904849/artifacts/15991840938) macOS 2024.2 首次 P95 为 2016 ms。同一提交按相同的 100 次观测和 2000 ms 门槛复跑，P95 为 1259 ms。 [首次制品](https://github.com/longfa/chainlesschain/actions/runs/47656904849/artifacts/15991323412) · [复跑制品](https://github.com/longfa/chainlesschain/actions/runs/47656904849/artifacts/15993530776)
 
 ## 测试覆盖
 
@@ -36,7 +36,7 @@ cc doctor
 
 ## 发布核验
 
-精确发布提交通过两套 Linux 和 Windows 发布门禁。npm 门禁凭证记录了 CLI CI、CLI Strict Sandbox 因 Runner 容量延后的 macOS 检查。 [npm 发布](https://github.com/longfa/chainlesschain/actions/runs/47646478822) · [npm 独立回读](https://github.com/longfa/chainlesschain/actions/runs/47648395791) · [Open VSX 发布](https://github.com/longfa/chainlesschain/actions/runs/47648561417) · [JetBrains 候选复验](https://github.com/longfa/chainlesschain/actions/runs/47652300567)
+精确发布提交通过两套 Linux 和 Windows 发布门禁。npm 门禁凭证记录了 CLI CI、CLI Strict Sandbox 因 Runner 容量延后的 macOS 检查。 [npm 发布](https://github.com/longfa/chainlesschain/actions/runs/47646478822) · [npm 独立回读](https://github.com/longfa/chainlesschain/actions/runs/47648395791) · [Open VSX 发布](https://github.com/longfa/chainlesschain/actions/runs/47648561417) · [JetBrains 发布](https://github.com/longfa/chainlesschain/actions/runs/47656904849)
 
 ## 安全考虑
 

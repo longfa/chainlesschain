@@ -2,9 +2,9 @@
 
 ## 当前 CLI / IDE 公开版本
 
-CLI **0.166.177** 与 Open VSX **0.37.213** 已公开。JetBrains 当前公开版 **0.4.224** 推荐 CLI **0.166.176**。候选 **0.4.226** 正在验证，推荐 CLI **0.166.177**。 运行 `npm i -g chainlesschain@0.166.177 --registry https://registry.npmjs.org`，重启宿主后执行 `cc doctor`。 [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.177) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.213) · [JetBrains 公开下载](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1233021) · [升级说明](docs-site/docs/chainlesschain/cli-ide-update-2026-12-06-177.md)
+CLI **0.166.177** 与 Open VSX **0.37.213** 已公开。JetBrains **0.4.226** 已上传，商店审核中。商店当前可下载 **0.4.224**，推荐 CLI **0.166.176**。 两个新版插件都推荐此 CLI。 运行 `npm i -g chainlesschain@0.166.177 --registry https://registry.npmjs.org`，重启宿主后执行 `cc doctor`。 [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.177) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.213) · [JetBrains 官方制品](https://github.com/longfa/chainlesschain/actions/runs/47656904849#artifacts) · [升级说明](docs-site/docs/chainlesschain/cli-ide-update-2026-12-06-177.md)
 
-显式启用 VERIFY01 时，CLI 提前检查候选测试，识别 Vitest 全局变量，并向最后一轮保留诊断和修正指令。精确发布提交通过两套 Linux 和 Windows 发布门禁。npm 门禁凭证记录了 CLI CI、CLI Strict Sandbox 因 Runner 容量延后的 macOS 检查。发行限制为 `NOT_PAID_READY`、`NOT_ADMITTED` 和自动晋升 `HOLD`。 [运行时设计](docs/design/release-runtime-update-2026-12-06-177.md) · [发布证据](docs/research/cli/evidence/release177-public/public-readback.json)
+显式启用 VERIFY01 时，CLI 提前检查候选测试，识别 Vitest 全局变量，并向最后一轮保留诊断和修正指令。精确发布提交通过两套 Linux 和 Windows 发布门禁。npm 门禁凭证记录了 CLI CI、CLI Strict Sandbox 因 Runner 容量延后的 macOS 检查。发行限制为 `NOT_PAID_READY`、`NOT_ADMITTED` 和自动晋升 `HOLD`。 [运行时设计](docs/design/release-runtime-update-2026-12-06-177.md) · [发布证据](docs/research/cli/evidence/release177-public/publication.json)
 
 CLI 0.166.176 的 36+9 首次严格通过 **24/45**，其中独立首次运行 **1/9**。5 个 macOS JetBrains 样本由 Windows 执行功能验证。21 个失败样本的修正版本均通过原规则复验。 [逐项复验记录](https://github.com/longfa/chainlesschain/tree/c28a493045937c9d485fa32dedd49f29bdea3b56/docs/research/cli/verify01-lk-public176-20261206)
 
