@@ -44,5 +44,7 @@
 
 - `first-run-win32-jetbrains` 的 GPT-5 计价用例从 4/5 复跑到 5/5。已根据官方价目显式匹配已知版本，并为未知数字版本保留 unpriced 结果。[OpenAI API 价目](https://developers.openai.com/api/docs/pricing) · [复跑记录](engineering-checks.json)
 - `verify-03`、`verify-10`、`verify-28` 和 `verify-35` 在修正候选测试的数据或前提后分别通过 5/5、1/1、6/6 和 15/15。这些复跑单独记录，正式样本表保留原始验收分数。[复跑记录](engineering-checks.json)
+- `verify-29` 按接口分别断言无关 ACK 后仍待确认、缺少 ACK 后无法确认，隔离复跑从 2/4 提高到 4/4。[复跑记录](engineering-checks.json)
+- `verify-14` 按 CLI 的整批拒绝规则断言坏图位置，再用独立批次验证有效图，隔离复跑从 2/3 提高到 3/3。[复跑记录](engineering-checks.json)
 - JetBrains 的两个 `verify-09` 样本原候选均为 0/1。给正反对照各用独立历史实例后，普通样本复跑通过。首次运行样本需要同时修正摘要格式和外层校验断言，隔离复跑通过。[复跑记录](engineering-checks.json)
 - `verify-06` 和 `verify-33` 各发出 40 次 HTTP 200 请求，均用尽模型轮次。下一版预检更早运行，给候选修改与真实协议收尾留出时间。两款 IDE 的状态提示补充了 CLI 确认的审批策略。

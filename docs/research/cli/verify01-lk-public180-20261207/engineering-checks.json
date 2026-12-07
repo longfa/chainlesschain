@@ -143,6 +143,40 @@
       "replayFromWindows": true
     },
     {
+      "sampleId": "verify-14",
+      "failure": "The fixture expected the third image to be opened after the resolver rejected the second. The synchronous batch resolver stops on the first rejected image.",
+      "correction": "Assert the original one-based error on the mixed batch and verify the later valid image in a separate clean batch. This confirms the current CLI contract and does not prove partial success from a rejected batch.",
+      "deliveryRun": 47813962840,
+      "deliveryArtifact": 16059664406,
+      "replay": {
+        "before": {
+          "passed": 2,
+          "failed": 1
+        },
+        "after": {
+          "passed": 3,
+          "failed": 0
+        }
+      }
+    },
+    {
+      "sampleId": "verify-29",
+      "failure": "The test expected an unrelated acknowledgement to mark the current request unconfirmed. The application correctly keeps the current request pending.",
+      "correction": "Assert the original pending snapshot for unrelated acknowledgements and preserve the unconfirmed assertion for a missing acknowledgement.",
+      "deliveryRun": 47813962840,
+      "deliveryArtifact": 16058393728,
+      "replay": {
+        "before": {
+          "passed": 2,
+          "failed": 2
+        },
+        "after": {
+          "passed": 4,
+          "failed": 0
+        }
+      }
+    },
+    {
       "sampleId": "verify-35",
       "failure": "The original fixture compared response object identity. The public fallback wraps the result in a new object to attach route evidence without mutating the provider response.",
       "correction": "Compare the returned response data structurally. Keep the original rejection and callback assertions.",
