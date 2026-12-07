@@ -2,7 +2,7 @@
 
 ## 概述
 
-CLI **0.166.179** 与 Open VSX **0.37.215** 已公开。JetBrains **0.4.229** 已上传，等待商店审核。当前公开版 **0.4.228** 推荐 CLI **0.166.178**。 两个新版插件都推荐 CLI **0.166.179**。 [发布凭证](https://github.com/longfa/chainlesschain/blob/main/docs/research/cli/evidence/release179-public/publication.json)
+CLI **0.166.179** 与 Open VSX **0.37.215** 已公开。JetBrains **0.4.229** 已公开上架并完成下载核验。 两个新版插件都推荐 CLI **0.166.179**。 [发布凭证](https://github.com/longfa/chainlesschain/blob/main/docs/research/cli/evidence/release179-public/publication.json)
 
 ## 使用示例
 
@@ -12,7 +12,7 @@ chainlesschain --version
 cc doctor
 ```
 
-从 Open VSX 更新 VS Code 插件。JetBrains 商店审核期间，可下载官方发布制品。更新后重启编辑器，检查插件启动的 CLI 版本为 `0.166.179`。 [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.215) · [JetBrains 官方发布制品](https://github.com/longfa/chainlesschain/actions/runs/47739193707#artifacts)
+从 Open VSX 更新 VS Code 插件，从 JetBrains Marketplace 更新 JetBrains 插件。更新后重启编辑器，检查插件启动的 CLI 版本为 `0.166.179`。 [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.215) · [JetBrains 公开下载](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1233314)
 
 ## 核心特性
 
