@@ -2,7 +2,10 @@
 /** Explicit prepublication artifacts. Public package selection never falls back here. */
 import assert from "node:assert/strict";
 import { isNativeDeliveryRecoveryPolicy } from "../src/lib/native-delivery-recovery.js";
-import { LK_PROVIDER_CONTEXT_ID, lkFollowupBudgets } from "./verify01-lk-followup.mjs";
+import {
+  LK_PROVIDER_CONTEXT_ID,
+  lkFollowupBudgets,
+} from "./verify01-lk-followup.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { createHash } from "node:crypto";
@@ -40,8 +43,10 @@ export function prereleasePackageBinding(manifest) {
     assert.ok(Number.isSafeInteger(binding[key]) && binding[key] > 0);
   if (manifest.lkFollowup?.id === LK_PROVIDER_CONTEXT_ID) {
     lkFollowupBudgets(manifest, "lk");
-    assert.ok(!Object.hasOwn(binding, "contextWindowTokens"),
-      "LK provider-context candidates must omit the diagnostic context limit");
+    assert.ok(
+      !Object.hasOwn(binding, "contextWindowTokens"),
+      "LK provider-context candidates must omit the diagnostic context limit",
+    );
   } else {
     assert.equal(binding.contextWindowTokens, 32768);
   }
