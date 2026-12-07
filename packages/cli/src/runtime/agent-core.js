@@ -6,6 +6,7 @@ import {
   registerModelInputProtocol,
   MODEL_INPUT_USAGE_CALL,
 } from "../lib/model-input-diagnostics.js";
+import { projectProviderToolResults } from "../lib/provider-tool-result-projection.js";
 import {
   projectMessagesWithTaskBinding,
   getTaskCompactionBindings,
@@ -17297,6 +17298,8 @@ export async function* agentLoop(messages, options) {
         message: "Summarizing the saved deliverables before the turn ends.",
       };
     }
+
+    callMessages = projectProviderToolResults(callMessages);
 
     // Per-span unified ids (P2 observability): the run-level default attributes
     // stamp session/agent/workflow ids on every span, but turn/prompt ids are
