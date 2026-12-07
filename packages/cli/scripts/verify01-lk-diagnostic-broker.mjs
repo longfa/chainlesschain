@@ -5,6 +5,7 @@ import {
   LK_FOLLOWUP_BUDGETS,
   LK_EXTENDED_OUTPUT_BUDGETS,
   LK_WIDER_CONTEXT_BUDGETS,
+  LK_CONTEXT_65536_BUDGETS,
 } from "./verify01-lk-followup.mjs";
 import {
   createBoundedDiagnosticBroker,
@@ -297,14 +298,15 @@ export function lkDiagnosticPolicy(budgets) {
   if (budgets?.modelTurns !== 40) return LK_BROKER;
   const extended =
     budgets.outputTokens === LK_EXTENDED_OUTPUT_BUDGETS.outputTokens;
-  const wider = budgets.contextWindowTokens !== undefined;
+  const contextBudget = [LK_WIDER_CONTEXT_BUDGETS, LK_CONTEXT_65536_BUDGETS].find(
+    (profile) => profile.contextWindowTokens === budgets.contextWindowTokens,
+  );
   assert.deepEqual(
     budgets,
-    wider
-      ? LK_WIDER_CONTEXT_BUDGETS
-      : extended
+    contextBudget ??
+      (extended
         ? LK_EXTENDED_OUTPUT_BUDGETS
-        : LK_FOLLOWUP_BUDGETS,
+        : LK_FOLLOWUP_BUDGETS),
     "unsupported LK budget profile",
   );
   return Object.freeze({

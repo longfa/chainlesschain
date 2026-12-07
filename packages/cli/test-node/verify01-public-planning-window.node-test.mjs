@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { nativePublicPlanningContext } from "../scripts/verify01-native-task-campaign.mjs";
-import { LK_WIDER_CONTEXT_ID } from "../scripts/verify01-lk-followup.mjs";
+import {
+  LK_CONTEXT_65536_ID,
+  LK_WIDER_CONTEXT_ID,
+} from "../scripts/verify01-lk-followup.mjs";
 
 test("old public manifests keep their original launcher options", () => {
   assert.deepEqual(nativePublicPlanningContext(null), {});
@@ -48,20 +51,23 @@ test("an explicitly bound released CLI retains the 32768-token planning window",
   );
 });
 
-test("only the explicit wider LK profile can select 40960 for a public package", () => {
-  const manifest = {
-    versions: { cli: "0.166.179" },
-    publicGeneratorProof: { path: "proof.json", digest: "bound elsewhere" },
-    lkFollowup: { id: LK_WIDER_CONTEXT_ID },
-    diagnosticExecution: { contextWindowTokens: 40960 },
-  };
-  assert.deepEqual(nativePublicPlanningContext(manifest), {
-    contextWindowTokens: 40960,
-  });
-  assert.throws(() =>
-    nativePublicPlanningContext({
-      ...manifest,
-      diagnosticExecution: { contextWindowTokens: 32768 },
-    }),
-  );
+test("each explicit LK profile selects only its own wider public planning window", () => {
+  for (const [id, contextWindowTokens] of [
+    [LK_WIDER_CONTEXT_ID, 40960],
+    [LK_CONTEXT_65536_ID, 65536],
+  ]) {
+    const manifest = {
+      versions: { cli: "0.166.179" },
+      publicGeneratorProof: { path: "proof.json", digest: "bound elsewhere" },
+      lkFollowup: { id },
+      diagnosticExecution: { contextWindowTokens },
+    };
+    assert.deepEqual(nativePublicPlanningContext(manifest), { contextWindowTokens });
+    assert.throws(() =>
+      nativePublicPlanningContext({
+        ...manifest,
+        diagnosticExecution: { contextWindowTokens: 32768 },
+      }),
+    );
+  }
 });

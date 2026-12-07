@@ -26,6 +26,8 @@ export const LK_EXTENDED_OUTPUT_ID = "lk-sol62-36plus9-output10240-v1";
 export const LK_ALIGNED_OUTPUT_ID = "lk-sol62-36plus9-output10240-aligned-v1";
 export const LK_WIDER_CONTEXT_ID =
   "lk-sol62-36plus9-context40960-output10240-aligned-v1";
+export const LK_CONTEXT_65536_ID =
+  "lk-sol62-36plus9-context65536-output10240-aligned-v1";
 export const LK_EXTENDED_OUTPUT_BUDGETS = Object.freeze({
   ...LK_FOLLOWUP_BUDGETS,
   outputTokens: 10240,
@@ -34,12 +36,19 @@ export const LK_WIDER_CONTEXT_BUDGETS = Object.freeze({
   ...LK_EXTENDED_OUTPUT_BUDGETS,
   contextWindowTokens: 40960,
 });
+export const LK_CONTEXT_65536_BUDGETS = Object.freeze({
+  ...LK_EXTENDED_OUTPUT_BUDGETS,
+  contextWindowTokens: 65536,
+});
+
+const explicitContextBudgets = new Map([
+  [LK_WIDER_CONTEXT_ID, LK_WIDER_CONTEXT_BUDGETS],
+  [LK_CONTEXT_65536_ID, LK_CONTEXT_65536_BUDGETS],
+]);
 
 export function lkPlanningContextWindow(profileId) {
-  if (profileId === LK_WIDER_CONTEXT_ID)
-    return LK_WIDER_CONTEXT_BUDGETS.contextWindowTokens;
   if (profileId === LK_ALIGNED_OUTPUT_ID) return 32768;
-  return undefined;
+  return explicitContextBudgets.get(profileId)?.contextWindowTokens;
 }
 
 /** Only the aligned cohort explicitly reserves the broker's window and output cap in the installed CLI. */
@@ -99,9 +108,7 @@ export function lkFollowupBudgets(manifest, provider) {
   ])
     assert.equal(manifest[field], undefined, "conflicting execution profile");
   // Older manifests and their execution identities retain their original budgets.
-  return profile.id === LK_WIDER_CONTEXT_ID
-    ? LK_WIDER_CONTEXT_BUDGETS
-    : budgets;
+  return explicitContextBudgets.get(profile.id) ?? budgets;
 }
 
 const controls = Object.freeze({

@@ -18,6 +18,8 @@ import {
   LK_PUBLIC_ASSERTION_POLICY,
   LK_WIDER_CONTEXT_BUDGETS,
   LK_WIDER_CONTEXT_ID,
+  LK_CONTEXT_65536_BUDGETS,
+  LK_CONTEXT_65536_ID,
   lkFollowupGuidance,
 } from "../scripts/verify01-lk-followup.mjs";
 import {
@@ -172,6 +174,14 @@ test("opt-in LK assertions exercise each public operation and verify unknown fix
   );
   wider.diagnosticExecution.contextWindowTokens = 32768;
   assert.throws(() => nativeExecutionBudgets(wider, "lk"));
+  const larger = structuredClone(next);
+  larger.lkFollowup.id = larger.cohort.id = LK_CONTEXT_65536_ID;
+  larger.diagnosticExecution.contextWindowTokens = 65536;
+  const largerBudgets = nativeExecutionBudgets(larger, "lk");
+  assert.deepEqual(largerBudgets, LK_CONTEXT_65536_BUDGETS);
+  assert.equal(nativeProviderProfile("lk", { budgets: largerBudgets }).policy.contextWindowTokens, 65536);
+  larger.diagnosticExecution.contextWindowTokens = 40960;
+  assert.throws(() => nativeExecutionBudgets(larger, "lk"));
   next.diagnosticExecution.contextWindowTokens = 40960;
   assert.throws(() => nativeExecutionBudgets(next, "lk"));
   next.diagnosticExecution.contextWindowTokens = 32768;

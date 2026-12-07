@@ -318,6 +318,8 @@ test("verify-13 preserves real usage and applies the selected LK cohort ceiling"
     LK_EXTENDED_OUTPUT_ID,
     LK_FOLLOWUP_ID,
     LK_WIDER_CONTEXT_ID,
+    LK_CONTEXT_65536_ID,
+    lkPlanningContextWindow,
     lkFollowupBudgets,
   } = await import("../scripts/verify01-lk-followup.mjs");
   const providerUsage = {
@@ -388,6 +390,20 @@ test("verify-13 preserves real usage and applies the selected LK cohort ceiling"
       { ...providerUsage, completion_tokens: 10241, total_tokens: 31365 },
       "DIAGNOSTIC_LK_OUTPUT_LIMIT_EXCEEDED",
     ],
+    [
+      LK_CONTEXT_65536_ID,
+      LK_EXTENDED_OUTPUT_BUDGETS,
+      undefined,
+      { ...providerUsage, prompt_tokens: 56749, total_tokens: 65536 },
+      null,
+    ],
+    [
+      LK_CONTEXT_65536_ID,
+      LK_EXTENDED_OUTPUT_BUDGETS,
+      undefined,
+      { ...providerUsage, prompt_tokens: 56750, total_tokens: 65537 },
+      "DIAGNOSTIC_LK_CONTEXT_LIMIT_EXCEEDED",
+    ],
   ]) {
     const manifest = {
       lkFollowup: {
@@ -398,7 +414,7 @@ test("verify-13 preserves real usage and applies the selected LK cohort ceiling"
         promptPolicy: "source-verified-behavioral-controls-v3",
       },
       diagnosticExecution: {
-        contextWindowTokens: id === LK_WIDER_CONTEXT_ID ? 40960 : 32768,
+        contextWindowTokens: lkPlanningContextWindow(id) ?? 32768,
       },
       cohort: {
         id,
