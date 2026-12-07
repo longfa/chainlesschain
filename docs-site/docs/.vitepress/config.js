@@ -60,7 +60,7 @@ export default defineConfig({
           { text: "厂家管理系统", link: "/manufacturer/overview" },
           {
             text: "当前安装与升级",
-            link: "/chainlesschain/cli-ide-update-2026-12-07-180",
+            link: "/chainlesschain/cli-ide-update-2026-12-08-181",
           },
         ],
       },
@@ -1457,7 +1457,7 @@ export default defineConfig({
                 },
                 {
                   text: "12-07 .180 上下文策略",
-                  link: "/design/release-runtime-update-2026-12-07-180",
+                  link: "/design/release-runtime-update-2026-12-08-181",
                 },
                 {
                   text: "11-30 .168 交付核对与终态诊断",
@@ -1691,7 +1691,7 @@ export default defineConfig({
               items: [
                 {
                   text: "12-07 .180 上下文策略",
-                  link: "/design/release-runtime-update-2026-12-07-180",
+                  link: "/design/release-runtime-update-2026-12-08-181",
                 },
                 {
                   text: "11-30 .168 交付核对与终态诊断",

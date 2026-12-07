@@ -138,7 +138,7 @@ export default defineConfig({
           },
           {
             text: "CLI .180 上下文策略",
-            link: "/release-runtime-update-2026-12-07-180",
+            link: "/release-runtime-update-2026-12-08-181",
           },
           {
             text: "CLI .168 交付核对与终态诊断",

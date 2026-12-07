@@ -2,11 +2,11 @@
 
 ## 当前 CLI / IDE 公开版本
 
-CLI **0.166.180** 与 Open VSX **0.37.216** 已公开。JetBrains **0.4.230** 已公开上架并通过下载核验。 两个新版插件都推荐 CLI **0.166.180**。 运行 `npm i -g chainlesschain@0.166.180 --registry https://registry.npmjs.org`，重启宿主后执行 `cc doctor`。 [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.180) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.216) · [JetBrains 公开下载](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1233464) · [升级说明](docs-site/docs/chainlesschain/cli-ide-update-2026-12-07-180.md)
+CLI **0.166.181**、Open VSX **0.37.217** 和 JetBrains **0.4.231** 均已公开并完成下载核验。两个插件都推荐 CLI **0.166.181**。 运行 `npm i -g chainlesschain@0.166.181 --registry https://registry.npmjs.org`，重启宿主后执行 `cc doctor`。 [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.181) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.217) · [JetBrains](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1233689) · [升级说明](https://docs.chainlesschain.com/chainlesschain/cli-ide-update-2026-12-08-181.html)
 
-CLI 会从发送给模型的只读工具结果中去除可核对的重复内容。本轮 VERIFY01 使用供应商的上下文上限，并记录每次请求的计量用量。精确发布提交通过 Linux、Windows、macOS 的 CLI CI 与 CLI Strict Sandbox。发行状态为 **NOT_PAID_READY / NOT_ADMITTED / HOLD**。 [运行时设计](docs/design/release-runtime-update-2026-12-07-180.md) · [发布回执](https://github.com/longfa/chainlesschain/blob/main/docs/research/cli/evidence/release180-public/publication.json)
+CLI 按已知 GPT-5 小版本计价，未知小版本显示为未定价。VERIFY01 可提前检查候选交付，两款 IDE 显示 CLI 已确认的审批模式。CLI 的精确发布提交通过 Linux 和 Windows 门禁。npm 发布凭证记录了因 runner 容量延后的 macOS 检查。 发行状态为 **NOT_PAID_READY / NOT_ADMITTED / HOLD**。 [运行时设计](https://design.chainlesschain.com/release-runtime-update-2026-12-08-181.html) · [发布回执](https://github.com/longfa/chainlesschain/blob/main/docs/research/cli/evidence/release181-public/publication.json)
 
-公开 CLI 0.166.179 的 36+9 验收通过 4/45，独立首次运行通过 1/9。其中 36 项触发本轮的上下文上限。 [逐项结果](https://github.com/longfa/chainlesschain/tree/main/docs/research/cli/verify01-lk-public179-20261207)
+使用相同产品代码的候选包在 VERIFY01 通过 30/45，普通任务 27/36，独立首次运行 3/9。 [逐项结果](https://github.com/longfa/chainlesschain/tree/main/docs/research/cli/verify01-lk-candidate181-20261207)
 
 ## CLI 0.166.170 的公开配对
 

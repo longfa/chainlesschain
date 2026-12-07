@@ -4,9 +4,24 @@ ChainlessChain agent workspace for VS Code-compatible editors with streaming cha
 
 ## Release pairing
 
-Version **0.37.217** recommends CLI **0.166.181**. The status bar identifies the confirmed approval policy separately from the requested one. [Open VSX versions](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/versions)
+Version **0.37.217** recommends CLI **0.166.181**. Install with `npm i -g chainlesschain@0.166.181 --registry https://registry.npmjs.org`, restart the editor, and run `cc doctor`. The CLI applies rates to known GPT-5 minor generations and reports unknown versions as unpriced. VERIFY01 can check candidate changes earlier, and both IDEs show the approval policy confirmed by the CLI. [Open VSX versions](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/versions)
 
 ## Current release
+
+<!-- release181-status -->
+
+Open VSX version **0.37.217** pairs with public CLI `0.166.181`.
+Tag `ide-vscode-v0.37.217` identifies this pairing.
+
+| Component                 | Current public status                           |
+| ------------------------- | ----------------------------------------------- |
+| VS Code extension         | **0.37.217**, verified on Open VSX              |
+| Recommended CLI           | **`chainlesschain@0.166.181`**, verified on npm |
+| Base bridge compatibility | `cc >= 0.162.190`                               |
+
+Install with `npm i -g chainlesschain@0.166.181 --registry https://registry.npmjs.org`. Using `@0.166.181` selects this pairing. [Publication workflow](https://github.com/longfa/chainlesschain/actions/runs/47879354211) · [Download the verified VSIX](https://open-vsx.org/api/chainlesschain/chainlesschain-ide/0.37.217/file/chainlesschain.chainlesschain-ide-0.37.217.vsix)
+
+### Previous verified release (0.37.216)
 
 <!-- release180-status -->
 

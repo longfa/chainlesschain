@@ -2,9 +2,13 @@
 
 ## Release compatibility
 
-Plugin **0.4.231** recommends `chainlesschain@0.166.181`. The status-bar tooltip explains the CLI-confirmed approval policy. [Marketplace versions](https://plugins.jetbrains.com/plugin/32208-chainlesschain-ide/versions)
+Plugin **0.4.231** recommends `chainlesschain@0.166.181`. Install with `npm i -g chainlesschain@0.166.181 --registry https://registry.npmjs.org`, restart the IDE, and run Doctor. The status-bar tooltip explains the effective approval policy. [Marketplace versions](https://plugins.jetbrains.com/plugin/32208-chainlesschain-ide/versions)
 
 ## Current Marketplace release
+
+JetBrains **0.4.231** is listed and its download has been verified. [JetBrains public download](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1233689)
+
+## Previous public release 0.4.230
 
 JetBrains **0.4.230** is listed and its download has been verified. [JetBrains public download](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1233464)
 

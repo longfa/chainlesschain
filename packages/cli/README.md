@@ -1,12 +1,14 @@
 # chainlesschain CLI
 
-## CLI 0.166.181 and IDE pairing
+## Public CLI 0.166.181 and IDE pairing
 
-This package is **0.166.181**. Install it with `npm i -g chainlesschain@0.166.181 --registry https://registry.npmjs.org`, restart the host, and run `cc doctor`. The matching IDE versions are Open VSX **0.37.217** and JetBrains **0.4.231**. IDE publication follows the CLI. [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.181)
+CLI **0.166.181**, Open VSX **0.37.217**, and JetBrains **0.4.231** are publicly available and verified. Both extensions recommend CLI **0.166.181**. Install with `npm i -g chainlesschain@0.166.181 --registry https://registry.npmjs.org`, restart the host, and run `cc doctor`. [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.181) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.217) · [JetBrains](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1233689) · [Upgrade notes](https://docs.chainlesschain.com/chainlesschain/cli-ide-update-2026-12-08-181.html)
 
-The CLI applies rates to known GPT-5 minor generations and reports unknown versions as unpriced. VERIFY01 uses the provider's context limit and records usage for each request. Independent acceptance determines the task results. Release limits are **NOT_PAID_READY**, **NOT_ADMITTED**, and automatic promotion **HOLD**.
+The CLI applies rates to known GPT-5 minor generations and reports unknown versions as unpriced. VERIFY01 can check candidate changes earlier, and both IDEs show the approval policy confirmed by the CLI. CLI CI and Strict Sandbox passed on Linux and Windows for the exact release commit. The signed npm gate records the macOS capacity deferral. Release status is **NOT_PAID_READY / NOT_ADMITTED / HOLD**. [Runtime design](https://design.chainlesschain.com/release-runtime-update-2026-12-08-181.html) · [Publication evidence](https://github.com/longfa/chainlesschain/blob/main/docs/research/cli/evidence/release181-public/publication.json)
 
-## Public CLI 0.166.180 and IDE pairing
+The VERIFY01 candidate built from the same product code passed 30/45 overall, 27/36 standard tasks, and 3/9 independent first runs. [Sample results](https://github.com/longfa/chainlesschain/tree/main/docs/research/cli/verify01-lk-candidate181-20261207)
+
+## Previous public CLI 0.166.180
 
 CLI **0.166.180** and Open VSX **0.37.216** are public. JetBrains **0.4.230** is listed and its download has been verified. Both new extensions recommend CLI **0.166.180**. Install with `npm i -g chainlesschain@0.166.180 --registry https://registry.npmjs.org`, restart the host, and run `cc doctor`. [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.180) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.216) · [JetBrains public download](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1233464) · [Upgrade notes](https://docs.chainlesschain.com/chainlesschain/cli-ide-update-2026-12-07-180.html)
 

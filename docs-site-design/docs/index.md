@@ -4,7 +4,7 @@ layout: home
 hero:
   name: ChainlessChain
   text: 系统设计文档
-  tagline: "CLI 0.166.180 与 Open VSX 0.37.216 已公开"
+  tagline: "CLI 0.166.181 与 Open VSX 0.37.217 已公开"
   image:
     src: /logo.png
     alt: ChainlessChain Logo
@@ -23,7 +23,7 @@ features:
   - icon: 🛡️
     title: CLI 与 IDE 的交付恢复
     details: "核验读取停滞前的交付，查看 IDE 保存的文件和预算诊断。"
-    link: /release-runtime-update-2026-12-07-180
+    link: /release-runtime-update-2026-12-08-181
   - icon: 🏢
     title: 组织目标、授权记忆与站内通知（主线）
     details: 历史产品 .140 已包含显式巡检、多级审批、独立验收、共享记忆与授权通知；当前 .145 独立发行，记忆不自动注入模型。
@@ -96,9 +96,9 @@ features:
 
 ## 当前运行时与发行（2026-12-07）
 
-CLI **0.166.180** 与 Open VSX **0.37.216** 已公开。JetBrains **0.4.230** 已公开上架并通过下载核验。 两个新版插件都推荐 CLI **0.166.180**。 CLI 会从发送给模型的只读工具结果中去除可核对的重复内容。本轮 VERIFY01 使用供应商的上下文上限，并记录每次请求的计量用量。
+CLI **0.166.181** 与 Open VSX **0.37.217** 已公开。JetBrains **0.4.231** 已公开上架并通过下载核验。 两个新版插件都推荐 CLI **0.166.181**。 CLI 按已知 GPT-5 小版本计价，未知小版本显示为未定价。VERIFY01 可提前检查候选交付，两款 IDE 显示 CLI 已确认的审批模式。
 
-公开 CLI 0.166.179 的 36+9 验收通过 4/45，独立首次运行通过 1/9。其中 36 项触发本轮的上下文上限。 [逐项结果](https://github.com/longfa/chainlesschain/tree/main/docs/research/cli/verify01-lk-public179-20261207) · [运行时设计](https://design.chainlesschain.com/release-runtime-update-2026-12-07-180.html) · [升级指南](https://docs.chainlesschain.com/chainlesschain/cli-ide-update-2026-12-07-180.html)
+公开 CLI 0.166.179 的 36+9 验收通过 4/45，独立首次运行通过 1/9。其中 36 项触发本轮的上下文上限。 [逐项结果](https://github.com/longfa/chainlesschain/tree/main/docs/research/cli/verify01-lk-public179-20261207) · [运行时设计](https://design.chainlesschain.com/release-runtime-update-2026-12-08-181.html) · [升级指南](https://docs.chainlesschain.com/chainlesschain/cli-ide-update-2026-12-08-181.html)
 
 ## 历史发行与源码核对（2026-11-21）
 
