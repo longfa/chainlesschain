@@ -42,7 +42,7 @@ import {
 } from "../src/lib/eval/stream-terminal.js";
 import {
   NATIVE_DELIVERY_FIRST_PASS_POLICY,
-  NATIVE_DELIVERY_EXECUTION_PREFLIGHT_POLICY,
+  usesCandidateExecutionPreflight,
   canContinueNativeDelivery,
   isNativeDeliveryRecoveryPolicy,
   usesCandidateStaticPreflight,
@@ -106,8 +106,7 @@ export function assessNativeGeneration(
           canContinueNativeDelivery(native.recoveryPolicy, entry) &&
           event.attempt === 1 &&
           (event.kind !== CANDIDATE_PREFLIGHT_CONTINUATION ||
-            (native.recoveryPolicy ===
-              NATIVE_DELIVERY_EXECUTION_PREFLIGHT_POLICY &&
+            (usesCandidateExecutionPreflight(native.recoveryPolicy) &&
               native.candidatePreflight?.status === "candidate-failed" &&
               event.issues?.length === 1 &&
               event.issues[0]?.code === native.candidatePreflight.code &&

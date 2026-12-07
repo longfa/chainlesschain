@@ -1,5 +1,10 @@
 # Changelog — ChainlessChain IDE Bridge (JetBrains)
 
+## [0.4.231] - Candidate
+
+- Explain the confirmed approval policy in the status-bar tooltip.
+- Recommend CLI 0.166.181 for the next release.
+
 ## [0.4.230] - Candidate
 
 - Use the paired CLI provider-context projection in agent sessions.

@@ -3,6 +3,19 @@
   "releases": [
     {
       "productVersion": null,
+      "cliVersion": "0.166.181",
+      "cliVersions": ["0.166.181"],
+      "date": "2026-12-07",
+      "title": "",
+      "sections": [
+        {
+          "heading": "Fixed - cc CLI 0.166.181 and IDE pairing (candidate, 2026-12-07)",
+          "body": "- Price known OpenAI GPT-5 minor versions explicitly and report unknown versions as unpriced.\n- Give VERIFY01 candidates more time to act on preflight diagnostics within the existing model-turn budget.\n- Show the confirmed approval policy in VS Code 0.37.217 and JetBrains 0.4.231."
+        }
+      ]
+    },
+    {
+      "productVersion": null,
       "cliVersion": "0.166.180",
       "cliVersions": ["0.166.180"],
       "date": "2026-12-07",

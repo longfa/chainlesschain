@@ -245,6 +245,24 @@ test("execution diagnostics are bounded to the original candidate and require op
   };
   const events = stream([config, repair, result]);
   assert.equal(assessNativeGeneration(native, events, "vscode").passed, true);
+  const earlyPolicy = "native-delivery-recovery-v5";
+  const earlyNative = { ...native, recoveryPolicy: earlyPolicy };
+  const earlyEvents = stream([
+    { ...config, policy: earlyPolicy }, repair, result,
+  ]);
+  for (const entry of ["cli", "vscode", "jetbrains"]) {
+    assert.equal(
+      assessNativeGeneration(earlyNative, earlyEvents, entry).passed, true,
+    );
+    assert.equal(
+      assessNativeGeneration(earlyNative, events, entry).passed, false,
+    );
+    assert.equal(
+      assessNativeGeneration(
+        { ...earlyNative, candidatePreflight: null }, earlyEvents, entry,
+      ).passed, false,
+    );
+  }
   const currentIssue = {
     status: "candidate-failed",
     code: "CANDIDATE_EXECUTION_FAILED",

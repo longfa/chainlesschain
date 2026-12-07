@@ -143,6 +143,27 @@ test("a prerelease package comparison binds the exact LK project and plan", (t) 
   }
 });
 
+test("only a bound LK provider-context candidate omits the context limit", (t) => {
+  const { manifest, binding, root } = fixture(t);
+  const { cohort, lkFollowup, diagnosticExecution } = JSON.parse(
+    fs.readFileSync(new URL(
+      "../../../docs/research/cli/verify01-package-sets/2026-12-07-lk-public180.json",
+      import.meta.url,
+    ), "utf8"),
+  );
+  const candidate = { ...manifest, cohort, lkFollowup, diagnosticExecution };
+  assert.throws(() => prereleasePackageBinding(candidate), /must omit/);
+  delete binding.contextWindowTokens;
+  assert.deepEqual(readPrereleasePackages(candidate, root).binding, binding);
+  assert.throws(() => prereleasePackageBinding(manifest));
+  assert.throws(() => prereleasePackageBinding({
+    ...candidate, cohort: { ...cohort, provider: "openai" },
+  }));
+  assert.throws(() => prereleasePackageBinding({
+    ...candidate, diagnosticExecution: { contextPolicy: "provider", contextWindowTokens: 32768 },
+  }));
+});
+
 test("candidate recovery requires the actual runtime module in the source proof", (t) => {
   const { manifest } = fixture(t);
   manifest.nativeDeliveryRecovery = "native-delivery-recovery-v1";

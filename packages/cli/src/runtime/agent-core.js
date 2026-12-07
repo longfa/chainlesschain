@@ -17040,6 +17040,9 @@ export async function* agentLoop(messages, options) {
       };
     }
     const pausedTools = new Set([
+      ...(checkpoint?.kind === "candidate-repair-before-final"
+        ? ["read_file", "search_files", "list_dir"]
+        : []),
       ...(checkpoint?.kind === "candidate-repair-focus"
         ? ["search_files", "list_dir"]
         : []),

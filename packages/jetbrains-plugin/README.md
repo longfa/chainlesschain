@@ -2,7 +2,7 @@
 
 ## Release compatibility
 
-Plugin **0.4.230** recommends `chainlesschain@0.166.180`. Install it with `npm i -g chainlesschain@0.166.180 --registry https://registry.npmjs.org`, restart the IDE, and run Doctor. The Sessions Workbench refreshes the authoritative state directly after executing an action. The paired CLI uses settled usage to improve context planning for custom Chat Completions runs with an explicit context window. [Marketplace versions](https://plugins.jetbrains.com/plugin/32208-chainlesschain-ide/versions)
+Plugin **0.4.231** is the current release candidate and pairs with `chainlesschain@0.166.181`. The status-bar tooltip explains the CLI-confirmed approval policy. [Marketplace versions](https://plugins.jetbrains.com/plugin/32208-chainlesschain-ide/versions)
 
 ## Current Marketplace release
 

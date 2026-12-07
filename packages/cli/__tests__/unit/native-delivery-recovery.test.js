@@ -12,6 +12,7 @@ import { runAgentHeadlessStream } from "../../src/runtime/headless-stream.js";
 import { verifyAgentTerminal } from "../../src/lib/eval/stream-terminal.js";
 import { isFormalQualityHermeticRuntime } from "../../src/lib/formal-quality-eval-runtime.js";
 import {
+  NATIVE_DELIVERY_EARLY_PREFLIGHT_POLICY,
   NATIVE_DELIVERY_EXECUTION_PREFLIGHT_POLICY,
   NATIVE_DELIVERY_FIRST_PASS_POLICY,
   NATIVE_DELIVERY_RECOVERY_POLICY,
@@ -552,20 +553,23 @@ it.each([2, 4])(
   },
 );
 
-it.each([
-  "passed",
-  "candidate-failed",
-  "unavailable",
-  "stale",
-  "unchanged",
-  "changed-after-check",
-])(
-  "preserves the final repair turn unless corrected bytes pass (%s)",
-  async (verdict) => {
-    vi.stubEnv(
-      "CC_VERIFY01_RECOVERY_POLICY",
-      NATIVE_DELIVERY_EXECUTION_PREFLIGHT_POLICY,
-    );
+it.each(
+  [
+    "passed",
+    "candidate-failed",
+    "unavailable",
+    "stale",
+    "unchanged",
+    "changed-after-check",
+  ].flatMap((verdict) => [
+    [NATIVE_DELIVERY_EXECUTION_PREFLIGHT_POLICY, verdict],
+    [NATIVE_DELIVERY_EARLY_PREFLIGHT_POLICY, verdict],
+  ]),
+)(
+  "%s preserves the final repair turn unless corrected bytes pass (%s)",
+  async (policy, verdict) => {
+    vi.stubEnv("CC_VERIFY01_RECOVERY_POLICY", policy);
+    const early = policy === NATIVE_DELIVERY_EARLY_PREFLIGHT_POLICY;
     const mailbox = fs.mkdtempSync(path.join(workspace, "operator-"));
     const correction = path.join(mailbox, "correction");
     fs.mkdirSync(correction);
@@ -619,6 +623,7 @@ it.each([
     }, 10);
     replies = [
       write(file, candidate),
+      ...(early ? [read, read] : []),
       read,
       write(file, repaired + "// interim\n"),
       write(file, verdict === "unchanged" ? candidate : repaired),
@@ -628,8 +633,8 @@ it.each([
           : { role: "assistant", content: "Saved the correction." },
     ];
     try {
-      const { events } = await drive(40, 35);
-      expect(requests).toHaveLength(5);
+      const { events } = await drive(40, early ? 33 : 35);
+      expect(requests).toHaveLength(early ? 7 : 5);
       if (verdict === "unchanged") expect(seen.has(correction)).toBe(false);
       else
         expect(seen.get(correction)?.files).toEqual([
@@ -643,7 +648,9 @@ it.each([
         events.filter(
           (e) => e.kind === "candidate-execution-preflight-continuation",
         ),
-      ).toEqual([expect.objectContaining({ remainingModelTurns: 4 })]);
+      ).toEqual([
+        expect.objectContaining({ remainingModelTurns: early ? 6 : 4 }),
+      ]);
       expect(Boolean(requests.at(-1).tools?.length)).toBe(verdict !== "passed");
       if (verdict === "passed")
         expect(events).toContainEqual(
@@ -655,14 +662,16 @@ it.each([
   },
 );
 
-it.each([true, false])(
-  "focuses the diagnosed file after two read-only turns (%s)",
-  async (twoReadOnlyTurns) => {
+it.each([
+  [NATIVE_DELIVERY_EXECUTION_PREFLIGHT_POLICY, true],
+  [NATIVE_DELIVERY_EXECUTION_PREFLIGHT_POLICY, false],
+  [NATIVE_DELIVERY_EARLY_PREFLIGHT_POLICY, true],
+])(
+  "%s focuses the diagnosed file after two read-only turns (%s)",
+  async (policy, twoReadOnlyTurns) => {
     vi.stubEnv("CC_VERIFY01_RECOVERY_ENTRY", "vscode");
-    vi.stubEnv(
-      "CC_VERIFY01_RECOVERY_POLICY",
-      NATIVE_DELIVERY_EXECUTION_PREFLIGHT_POLICY,
-    );
+    vi.stubEnv("CC_VERIFY01_RECOVERY_POLICY", policy);
+    const early = policy === NATIVE_DELIVERY_EARLY_PREFLIGHT_POLICY;
     const mailbox = fs.mkdtempSync(path.join(workspace, "operator-"));
     vi.stubEnv("CC_VERIFY01_CANDIDATE_PREFLIGHT_DIR", mailbox);
     const file = "candidate.test.js";
@@ -703,27 +712,32 @@ it.each([true, false])(
       write(file, candidate),
       twoReadOnlyTurns ? read : write(file, candidate),
       read,
-      write(file, candidate.replace("toBe(2)", "toBe(3)")),
-      { role: "assistant", content: "Saved." },
+      write(file, early ? candidate : candidate.replace("toBe(2)", "toBe(3)")),
+      early ? read : { role: "assistant", content: "Saved." },
     ];
     try {
       const { events } = await drive(40, 35);
       const tools = requests[3].tools.map((tool) => tool.function.name);
       expect(tools).toEqual(
-        expect.arrayContaining([
-          "read_file",
-          "write_file",
-          "edit_file",
-          "edit_file_hashed",
-        ]),
+        expect.arrayContaining(["write_file", "edit_file", "edit_file_hashed"]),
       );
+      expect(tools.includes("read_file")).toBe(!early);
       expect(tools.includes("search_files")).toBe(!twoReadOnlyTurns);
       expect(tools.includes("list_dir")).toBe(!twoReadOnlyTurns);
+      const focus = early
+        ? "candidate-repair-before-final"
+        : "candidate-repair-focus";
       expect(
         events
-          .filter((e) => e.kind === "candidate-repair-focus")
+          .filter((e) => e.kind === focus)
           .map((e) => e.remainingModelTurns),
       ).toEqual(twoReadOnlyTurns ? [2] : []);
+      if (early) {
+        expect(events.at(-1)).toMatchObject({
+          type: "run-ended",
+          reason: "budget-exhausted",
+        });
+      }
       expect(
         events.filter((e) => e.kind?.endsWith("-continuation")),
       ).toHaveLength(1);
@@ -734,15 +748,19 @@ it.each([true, false])(
   },
 );
 
-it.each(["cli", "vscode", "jetbrains"])(
-  "%s receives an isolated execution diagnostic with four turns left",
-  async (entry) => {
+it.each([
+  ["cli", NATIVE_DELIVERY_EXECUTION_PREFLIGHT_POLICY, 4],
+  ["vscode", NATIVE_DELIVERY_EXECUTION_PREFLIGHT_POLICY, 4],
+  ["jetbrains", NATIVE_DELIVERY_EXECUTION_PREFLIGHT_POLICY, 4],
+  ["cli", NATIVE_DELIVERY_EARLY_PREFLIGHT_POLICY, 2],
+  ["vscode", NATIVE_DELIVERY_EARLY_PREFLIGHT_POLICY, 4],
+  ["jetbrains", NATIVE_DELIVERY_EARLY_PREFLIGHT_POLICY, 6],
+])(
+  "%s receives its %s execution diagnostic with %i turns left",
+  async (entry, policy, remaining) => {
     const file = "candidate.test.js";
     const mailbox = fs.mkdtempSync(path.join(workspace, "operator-"));
-    vi.stubEnv(
-      "CC_VERIFY01_RECOVERY_POLICY",
-      NATIVE_DELIVERY_EXECUTION_PREFLIGHT_POLICY,
-    );
+    vi.stubEnv("CC_VERIFY01_RECOVERY_POLICY", policy);
     vi.stubEnv("CC_VERIFY01_RECOVERY_ENTRY", entry);
     vi.stubEnv("CC_VERIFY01_CANDIDATE_PREFLIGHT_DIR", mailbox);
     vi.stubEnv("CC_FORMAL_QUALITY_EVAL_ALLOWED_FILES", JSON.stringify([file]));
@@ -773,7 +791,7 @@ it.each(["cli", "vscode", "jetbrains"])(
       { role: "assistant", content: "Repaired." },
     ];
     try {
-      const { events } = await drive(5);
+      const { events } = await drive(40, 39 - remaining);
       expect(request.files).toEqual([
         {
           path: file,
@@ -787,7 +805,7 @@ it.each(["cli", "vscode", "jetbrains"])(
       ).toEqual([
         expect.objectContaining({
           kind: "candidate-execution-preflight-continuation",
-          remainingModelTurns: 4,
+          remainingModelTurns: remaining,
           attempt: 1,
           issues: [
             {

@@ -1,5 +1,10 @@
 # Changelog — ChainlessChain IDE Bridge (VS Code)
 
+## [0.37.217] - Candidate
+
+- Distinguish requested and confirmed approval policies in the status bar.
+- Recommend CLI 0.166.181 for the next release.
+
 ## [0.37.216] - Candidate
 
 - Use the paired CLI provider-context projection in agent sessions.

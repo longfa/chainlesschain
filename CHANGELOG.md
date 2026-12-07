@@ -11,6 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed - cc CLI 0.166.181 and IDE pairing (candidate, 2026-12-07)
+
+- Price known OpenAI GPT-5 minor versions explicitly and report unknown versions as unpriced.
+- Give VERIFY01 candidates more time to act on preflight diagnostics within the existing model-turn budget.
+- Show the confirmed approval policy in VS Code 0.37.217 and JetBrains 0.4.231.
+
 ### Fixed - cc CLI 0.166.180 and IDE pairing (candidate, 2026-12-07)
 
 - Remove duplicate read-tool arguments and repeated same-page excerpts from the provider request while preserving canonical tool evidence.

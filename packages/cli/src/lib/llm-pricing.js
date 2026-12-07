@@ -75,12 +75,18 @@ export const PRICE_TABLE = Object.freeze({
             : { cacheReadMultiplier: model.cacheReadMultiplier }),
         }),
       })),
-    // GPT-5 family (2026). Matching is longest-pattern-first, so dated/variant
-    // ids (gpt-5.5, gpt-5.5-pro, gpt-5.5-instant, …) resolve to the most
-    // specific rate; bare "gpt-5" is the catch-all base rate.
+    // GPT-5 rates from the OpenAI model pages and API pricing table.
+    // Dated IDs retain their generation's price.
+    { match: "gpt-5.6-sol", in: 5, out: 30 },
+    { match: "gpt-5.6-terra", in: 2, out: 12 },
+    { match: "gpt-5.6-luna", in: 0.2, out: 1.2 },
     { match: "gpt-5.5-pro", in: 30, out: 180 },
     { match: "gpt-5.5", in: 5, out: 30 },
     { match: "gpt-5.4", in: 2.5, out: 15 },
+    { match: "gpt-5.3-codex", in: 1.75, out: 14 },
+    { match: "gpt-5.3-chat", in: 1.75, out: 14 },
+    { match: "gpt-5.2", in: 1.75, out: 14 },
+    { match: "gpt-5.1", in: 1.25, out: 10 },
     { match: "gpt-5-mini", in: 0.25, out: 2 },
     { match: "gpt-5-nano", in: 0.05, out: 0.4 },
     { match: "gpt-5", in: 1.25, out: 10 },
@@ -299,12 +305,22 @@ export function lookupRate(provider, model, table = PRICE_TABLE) {
   }
   const entries = (table || PRICE_TABLE)[p];
   if (!entries) return null;
+  const openAiMinorGeneration =
+    p === "openai" ? /gpt-5\.\d+/u.exec(m)?.[0] : undefined;
   // Longest pattern first so specific beats generic regardless of table order.
   const sorted = [...entries].sort((a, b) => b.match.length - a.match.length);
   for (const e of sorted) {
     if (e.exact ? m === e.match : m.includes(e.match)) {
       // An unrecognized new generation must not inherit an older family price.
       // Explicit operator overrides remain authoritative.
+      if (
+        openAiMinorGeneration &&
+        !e.exact &&
+        !e.explicitOverride &&
+        e.match !== openAiMinorGeneration &&
+        !e.match.startsWith(`${openAiMinorGeneration}-`)
+      )
+        continue;
       if (
         p === "volcengine" &&
         /(?:^|[-./])seed-\d/u.test(m) &&

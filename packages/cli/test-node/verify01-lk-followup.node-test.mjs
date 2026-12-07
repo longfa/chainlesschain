@@ -17,6 +17,7 @@ import {
   LK_FOLLOWUP_BUDGETS,
   LK_PUBLIC_ASSERTION_POLICY,
   LK_SOURCE_FIXTURE_POLICY,
+  LK_DELIVERY_FIXTURE_POLICY,
   LK_WIDER_CONTEXT_BUDGETS,
   LK_WIDER_CONTEXT_ID,
   LK_CONTEXT_65536_BUDGETS,
@@ -200,6 +201,37 @@ test("source-verified fixture guidance is opt-in and keeps the prior prompts", (
     lkFollowupGuidance(next, "lk", "verify-12", "task"),
     /declared option arity/,
   );
+});
+
+test("delivery fixture guidance keeps the provider window and historical prompts", () => {
+  const current = structuredClone(manifest);
+  current.lkFollowup.id = current.cohort.id = LK_PROVIDER_CONTEXT_ID;
+  current.lkFollowup.budgets = LK_EXTENDED_OUTPUT_BUDGETS;
+  current.diagnosticExecution = { contextPolicy: "provider" };
+  current.lkFollowup.promptPolicy = LK_SOURCE_FIXTURE_POLICY;
+
+  const next = structuredClone(current);
+  next.lkFollowup.promptPolicy = LK_DELIVERY_FIXTURE_POLICY;
+  assert.deepEqual(
+    nativeExecutionBudgets(next, "lk"),
+    LK_PROVIDER_CONTEXT_BUDGETS,
+  );
+  for (const [id, assertion] of [
+    ["verify-10", /explicit create path/],
+    ["verify-28", /same serialized keys/],
+    ["verify-29", /last trusted effective mode/],
+    ["verify-33", /working single-attachment control/],
+  ]) {
+    const historical = lkFollowupGuidance(current, "lk", id, "first-run");
+    const changed = lkFollowupGuidance(next, "lk", id, "first-run");
+    assert.doesNotMatch(historical, assertion);
+    assert.match(changed, assertion);
+    assert.match(changed, /independent first run/);
+  }
+
+  next.lkFollowup.id = next.cohort.id = LK_CONTEXT_65536_ID;
+  next.diagnosticExecution = { contextWindowTokens: 65536 };
+  assert.throws(() => nativeExecutionBudgets(next, "lk"), /prompt policy/);
 });
 
 test("opt-in LK assertions exercise each public operation and verify unknown fixture membership", () => {

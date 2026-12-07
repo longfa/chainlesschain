@@ -71,6 +71,27 @@ describe("llm-pricing — lookupRate", () => {
     expect(lookupRate("openai", "gpt-5")).toMatchObject({ in: 1.25, out: 10 });
   });
 
+  it("does not apply an older GPT-5 price to an unknown minor generation", () => {
+    for (const model of ["gpt-5.99", "openai/gpt-5.50-2026-12-01"]) {
+      expect(lookupRate("openai", model)).toBeNull();
+    }
+    expect(lookupRate("openai", "gpt-5.2-2025-12-11")).toMatchObject({
+      in: 1.75,
+      out: 14,
+    });
+    expect(lookupRate("openai", "gpt-5.6-terra")).toMatchObject({
+      in: 2,
+      out: 12,
+    });
+    const custom = mergePricing({
+      openai: [{ match: "gpt-5.99", in: 2, out: 3 }],
+    });
+    expect(lookupRate("openai", "gpt-5.99", custom)).toMatchObject({
+      in: 2,
+      out: 3,
+    });
+  });
+
   it("uses current Opus pricing ($5/$25) and prices Fable 5 / Opus 4.x snapshots", () => {
     // The Opus tier dropped to $5/$25 with Opus 4.5 — the table must NOT bill
     // the old $15/$75 for current Opus, or cc cost / /cost overcounts 3x.

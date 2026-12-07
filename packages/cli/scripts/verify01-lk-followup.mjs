@@ -16,6 +16,8 @@ export const LK_PUBLIC_ASSERTION_POLICY =
   "source-verified-behavioral-controls-v4";
 export const LK_SOURCE_FIXTURE_POLICY =
   "source-verified-behavioral-controls-v5";
+export const LK_DELIVERY_FIXTURE_POLICY =
+  "source-verified-behavioral-controls-v6";
 export const LK_FOLLOWUP_BUDGETS = Object.freeze({
   modelTurns: 40,
   physicalRequests: 48,
@@ -111,6 +113,7 @@ export function lkFollowupBudgets(manifest, provider) {
       ...(providerContext || profile.id === LK_CONTEXT_65536_ID
         ? [LK_SOURCE_FIXTURE_POLICY]
         : []),
+      ...(providerContext ? [LK_DELIVERY_FIXTURE_POLICY] : []),
     ].includes(profile.promptPolicy),
     "unknown LK follow-up prompt policy",
   );
@@ -167,6 +170,29 @@ const sourceFixtureControls = Object.freeze({
     "Verify the elicitation compiler's supported status for each schema fixture before checking persistence. Use separate fixtures for supported sensitive fields and for the unsupported-schema JSON fallback. An ignored annotation alone does not exercise the fallback.",
 });
 
+const deliveryFixtureControls = Object.freeze({
+  "verify-03":
+    "Prove the unknown case is absent from both the catalog and the explicit provider price patterns. Confirm unknown nearby numeric versions do not inherit the shorter pattern. Keep released models and supported aliases as positive controls.",
+  "verify-05":
+    "Exercise the public target-dispatch path for both a mixed selection and a CLI-only selection. Assert its actionable preflight result and whether the launch callback ran. A status-label snapshot alone does not exercise dispatch.",
+  "verify-06":
+    "Save a meaningful draft once the first public-path assertion is ready. Build the remaining cases from that same fixture and leave time to run or read back the saved candidate.",
+  "verify-08":
+    "Use different recognizable messages after each fork. Recover both branches through the public history API and check the exact ancestor cutoff and each branch's complete ordered message body.",
+  "verify-10":
+    "Use the dedicated background-agent state directory and the explicit create path for new records. Read each record back from authoritative storage before checking pagination. Keep creation, the in-place update, and deletion distinct.",
+  "verify-11":
+    "Use distinct expected values for the two session records. Assert authoritative readback for each session after the public operation so the assertions distinguish which record changed.",
+  "verify-28":
+    "Derive draft object keys from the actual question field paths. Verify that the same serialized keys are used when constructing the snapshot and checking the restored or saved draft.",
+  "verify-29":
+    "Distinguish a pending permission request after an unrelated ACK from an unconfirmed request after its own invalid or missing ACK. Assert the last trusted effective mode during pending and unconfirmed states.",
+  "verify-33":
+    "Save a working single-attachment control before building the total-size cases. FileReader completion is only the first stage. Drive the matching host validation, let the webview preview reach ready, and then test dispatch. Verify the assembled size and vary only the bytes near the total limit.",
+  "verify-35":
+    "Check the fallback's returned values and selected route. Compare returned data structurally when the API adds route metadata. Independently assert which provider calls occurred and which classified errors reached the caller.",
+});
+
 export function lkFollowupGuidance(manifest, provider, taskId, sampleKind) {
   if (!lkFollowupBudgets(manifest, provider)) return "";
   const original = `\nFollow-up execution policy ${manifest.lkFollowup.id} (a separate cohort; historical results are unchanged).
@@ -181,7 +207,10 @@ ${controls[taskId] || "Cover every stated behavior using source-verified positiv
     sampleKind === "first-run"
       ? "\nFor this independent first run, establish one working positive fixture from the source before composing the edge cases. Trace its real call path and fixture dependencies before reusing it for each rejection check."
       : "";
+  const deliveryFixture =
+    manifest.lkFollowup.promptPolicy === LK_DELIVERY_FIXTURE_POLICY;
   const sourceFixture =
+    deliveryFixture ||
     manifest.lkFollowup.promptPolicy === LK_SOURCE_FIXTURE_POLICY;
   const publicAssertions =
     sourceFixture ||
@@ -189,6 +218,10 @@ ${controls[taskId] || "Cover every stated behavior using source-verified positiv
   const sourceFixtureReadback =
     sourceFixture && sourceFixtureControls[taskId]
       ? `\n${sourceFixtureControls[taskId]}`
+      : "";
+  const deliveryFixtureReadback =
+    deliveryFixture && deliveryFixtureControls[taskId]
+      ? `\n${deliveryFixtureControls[taskId]}`
       : "";
   const requirementReadback = publicAssertions
     ? "\nBefore writing, map each public acceptance requirement to the public operation and observable assertion that will exercise it. Before delivery, locate each call and assertion in the saved candidate. Add the missing case when the candidate covers only setup or a related operation. For a numeric boundary test, calculate and assert the total of the assembled fixture, then vary only the tested quantity across the limit."
@@ -201,7 +234,7 @@ ${controls[taskId] || "Cover every stated behavior using source-verified positiv
     manifest.lkFollowup.promptPolicy === LK_FIXTURE_READBACK_POLICY
       ? "\n- After a setup operation intended to change persisted state, read it back through its authoritative API and check that the intended value actually changed before testing a cache or projection. Keep immutable identity fields fixed and use a supported state transition. For provenance tests, validate both fixtures' content and structure before introducing the one identity mismatch."
       : "";
-  return `${original}${requirementReadback}${sourceFixtureReadback}
+  return `${original}${requirementReadback}${sourceFixtureReadback}${deliveryFixtureReadback}
 
 Candidate readback before delivery:
 - Check each non-local JavaScript identifier against its import or declaration and each import against the deliverable's own directory.

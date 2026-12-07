@@ -10,6 +10,8 @@ export const NATIVE_DELIVERY_STATIC_PREFLIGHT_POLICY =
   "native-delivery-recovery-v3";
 export const NATIVE_DELIVERY_EXECUTION_PREFLIGHT_POLICY =
   "native-delivery-recovery-v4";
+export const NATIVE_DELIVERY_EARLY_PREFLIGHT_POLICY =
+  "native-delivery-recovery-v5";
 export const NATIVE_DELIVERY_RECOVERY_ENTRIES = Object.freeze([
   "cli",
   "jetbrains",
@@ -20,8 +22,7 @@ export function isNativeDeliveryRecoveryPolicy(policy) {
   return (
     policy === NATIVE_DELIVERY_RECOVERY_POLICY ||
     policy === NATIVE_DELIVERY_FIRST_PASS_POLICY ||
-    policy === NATIVE_DELIVERY_STATIC_PREFLIGHT_POLICY ||
-    policy === NATIVE_DELIVERY_EXECUTION_PREFLIGHT_POLICY
+    usesCandidateStaticPreflight(policy)
   );
 }
 
@@ -35,7 +36,14 @@ export function canContinueNativeDelivery(policy, entry) {
 export function usesCandidateStaticPreflight(policy) {
   return (
     policy === NATIVE_DELIVERY_STATIC_PREFLIGHT_POLICY ||
-    policy === NATIVE_DELIVERY_EXECUTION_PREFLIGHT_POLICY
+    usesCandidateExecutionPreflight(policy)
+  );
+}
+
+export function usesCandidateExecutionPreflight(policy) {
+  return (
+    policy === NATIVE_DELIVERY_EXECUTION_PREFLIGHT_POLICY ||
+    policy === NATIVE_DELIVERY_EARLY_PREFLIGHT_POLICY
   );
 }
 
@@ -110,8 +118,9 @@ export async function createNativeDeliveryRecovery(options, env = process.env) {
   const cwd = options.cwd || process.cwd();
   const preflightDirectory = env.CC_VERIFY01_CANDIDATE_PREFLIGHT_DIR;
   const executionPreflight =
-    policy === NATIVE_DELIVERY_EXECUTION_PREFLIGHT_POLICY &&
+    usesCandidateExecutionPreflight(policy) &&
     Boolean(preflightDirectory && path.isAbsolute(preflightDirectory));
+  const earlyPreflight = policy === NATIVE_DELIVERY_EARLY_PREFLIGHT_POLICY;
   const before = await snapshotDelivery(
     cwd,
     options.fileMutationScope.allowedPaths,
@@ -192,7 +201,11 @@ export async function createNativeDeliveryRecovery(options, env = process.env) {
           remainingModelTurns: remaining,
           files: receipt.files,
           issues: [issue],
-          prompt: candidatePreflightPrompt(issue),
+          prompt:
+            candidatePreflightPrompt(issue) +
+            (earlyPreflight
+              ? " Save a confirmed repair before the last model turn so the operator can check the revised files. Reserve the last turn for a truthful summary."
+              : ""),
         };
       }
       continuationKind = "candidate-static-preflight-continuation";
@@ -256,7 +269,7 @@ export async function createNativeDeliveryRecovery(options, env = process.env) {
     async checkpoint(remaining, consecutiveReadOnlyRounds) {
       if (
         rejectedFile &&
-        remaining === 2 &&
+        (remaining === 2 || (earlyPreflight && remaining === 4)) &&
         repairIssuedWithTurns - remaining >= 2 &&
         consecutiveReadOnlyRounds >= 2
       ) {
@@ -271,10 +284,15 @@ export async function createNativeDeliveryRecovery(options, env = process.env) {
               file.digest === rejectedFile.digest,
           )
         ) {
+          const beforeFinalTurn = earlyPreflight && remaining === 2;
           return {
-            kind: "candidate-repair-focus",
+            kind: beforeFinalTurn
+              ? "candidate-repair-before-final"
+              : "candidate-repair-focus",
             remainingModelTurns: remaining,
-            prompt: `The diagnosed candidate has not changed after two read-only turns. Diagnostic: ${JSON.stringify(repairLocation)}. Use the retained source evidence and targeted file reads to correct the confirmed issue now. Broad searches and directory listings are paused for this request. If the repair is unresolved, report it accurately.`,
+            prompt: beforeFinalTurn
+              ? `The diagnosed candidate is still unchanged. Diagnostic: ${JSON.stringify(repairLocation)}. Use the retained evidence to save a confirmed repair this turn so the operator can check it before your final response. Reading and discovery are paused for this request. If the repair is unresolved, report it accurately.`
+              : `The diagnosed candidate has not changed after two read-only turns. Diagnostic: ${JSON.stringify(repairLocation)}. Use the retained source evidence and targeted file reads to correct the confirmed issue now. Broad searches and directory listings are paused for this request. If the repair is unresolved, report it accurately.`,
           };
         }
       }
@@ -285,8 +303,10 @@ export async function createNativeDeliveryRecovery(options, env = process.env) {
         return null;
       // Leave time for a repair, and catch a draft saved after the first check.
       if (
-        policy === NATIVE_DELIVERY_EXECUTION_PREFLIGHT_POLICY &&
-        (remaining === 4 || remaining === 2)
+        usesCandidateExecutionPreflight(policy) &&
+        (remaining === 4 ||
+          remaining === 2 ||
+          (earlyPreflight && remaining === 6))
       ) {
         const repair = await continuation(remaining, true);
         if (repair) return repair;

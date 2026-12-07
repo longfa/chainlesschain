@@ -31,7 +31,7 @@ import {
 import { parseAgentStream } from "../src/lib/eval/stream-terminal.js";
 import {
   NATIVE_DELIVERY_RECOVERY_POLICY,
-  NATIVE_DELIVERY_EXECUTION_PREFLIGHT_POLICY,
+  usesCandidateExecutionPreflight,
   canContinueNativeDelivery,
   isNativeDeliveryRecoveryPolicy,
   usesCandidateStaticPreflight,
@@ -886,10 +886,7 @@ export async function runNativeCampaign(options) {
       "packages/cli/scripts/verify01-lk-diagnostic-broker.mjs",
       "packages/cli/src/lib/llm-channel-presets.js",
     );
-  if (
-    packageManifest?.nativeDeliveryRecovery ===
-    NATIVE_DELIVERY_EXECUTION_PREFLIGHT_POLICY
-  )
+  if (usesCandidateExecutionPreflight(packageManifest?.nativeDeliveryRecovery))
     bindingFiles.push(
       "packages/cli/scripts/verify01-native-candidate-preflight.mjs",
       "packages/cli/scripts/verify01-review-runtime.mjs",
@@ -1468,18 +1465,17 @@ export async function runNativeCampaign(options) {
             }
             if (usesCandidateStaticPreflight(row.recoveryPolicy))
               assert.ok(
-                runtime.NATIVE_DELIVERY_STATIC_PREFLIGHT_POLICY ===
-                  row.recoveryPolicy ||
-                  runtime.NATIVE_DELIVERY_EXECUTION_PREFLIGHT_POLICY ===
-                    row.recoveryPolicy,
+                [
+                  runtime.NATIVE_DELIVERY_STATIC_PREFLIGHT_POLICY,
+                  runtime.NATIVE_DELIVERY_EXECUTION_PREFLIGHT_POLICY,
+                  runtime.NATIVE_DELIVERY_EARLY_PREFLIGHT_POLICY,
+                ].includes(row.recoveryPolicy),
                 "selected CLI lacks the requested candidate preflight",
               );
           }
           environment.CC_VERIFY01_RECOVERY_POLICY = row.recoveryPolicy;
           environment.CC_VERIFY01_RECOVERY_ENTRY = entry;
-          if (
-            row.recoveryPolicy === NATIVE_DELIVERY_EXECUTION_PREFLIGHT_POLICY
-          ) {
+          if (usesCandidateExecutionPreflight(row.recoveryPolicy)) {
             if (process.platform === "linux") {
               const { startNativeCandidatePreflight } =
                 await import("./verify01-native-candidate-preflight.mjs");
