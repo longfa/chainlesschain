@@ -96,9 +96,9 @@ features:
 
 ## 当前运行时与发行（2026-12-06）
 
-CLI **0.166.179** 与 Open VSX **0.37.215** 已公开。JetBrains **0.4.229** 已公开上架并完成下载核验。 两个新版插件都推荐 CLI **0.166.179**。 CLI 根据同一自定义端点及会话的已结算用量校准后续输入估算。本轮 VERIFY01 的三个入口统一使用 40,960 tokens 上下文。
+CLI **0.166.179** 与 Open VSX **0.37.215** 已公开。JetBrains **0.4.229** 已公开上架并完成下载核验。 两个新版插件都推荐 CLI **0.166.179**。 CLI 根据同一自定义端点及会话的已结算用量校准后续输入估算。下一轮 VERIFY01 使用供应商的上下文上限，并记录每次请求的计量用量。
 
-公开 CLI 0.166.178 的 36+9 验收通过 14/45，独立首次运行通过 0/9。31 项失败均有原始证据及归因。 [逐项结果](https://github.com/longfa/chainlesschain/tree/main/docs/research/cli/verify01-lk-public178-20261207) · [运行时设计](https://design.chainlesschain.com/release-runtime-update-2026-12-07-179.html) · [升级指南](https://docs.chainlesschain.com/chainlesschain/cli-ide-update-2026-12-07-179.html)
+公开 CLI 0.166.179 的 36+9 验收通过 4/45，独立首次运行通过 1/9。其中 36 项触发本轮的上下文上限。 [逐项结果](https://github.com/longfa/chainlesschain/tree/main/docs/research/cli/verify01-lk-public179-20261207) · [运行时设计](https://design.chainlesschain.com/release-runtime-update-2026-12-07-179.html) · [升级指南](https://docs.chainlesschain.com/chainlesschain/cli-ide-update-2026-12-07-179.html)
 
 ## 历史发行与源码核对（2026-11-21）
 

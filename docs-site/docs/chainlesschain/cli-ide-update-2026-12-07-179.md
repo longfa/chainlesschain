@@ -32,6 +32,8 @@ cc doctor
 
 ## 测试覆盖
 
+公开 CLI 0.166.179 的 36+9 验收通过 4/45，独立首次运行通过 1/9。其中 36 项触发本轮的上下文上限。 下一轮 VERIFY01 使用供应商的上下文上限，并记录每次请求的计量用量。 [逐项结果](https://github.com/longfa/chainlesschain/tree/main/docs/research/cli/verify01-lk-public179-20261207)
+
 上一版 36+9 首次验收通过 14/45，其中普通任务 14/36，独立首次运行 0/9。精确发布提交通过 Linux 和 Windows 的 CLI CI 与 CLI Strict Sandbox。npm 凭证记录了 CLI CI 和 CLI Strict Sandbox 因 Runner 容量延后的 macOS 检查。 [验收报告](https://github.com/longfa/chainlesschain/tree/main/docs/research/cli/verify01-lk-public178-20261207)
 
 JetBrains 0.4.229 的 macOS 2025.2 宿主测试首次未达到测量就绪条件。同一提交按原门槛复跑通过，100 次正式测量的 P95 为 1.28 秒。 [首次运行](https://github.com/longfa/chainlesschain/actions/runs/47739193707/attempts/1) · [正式上传前的复跑](https://github.com/longfa/chainlesschain/actions/runs/47739193707/job/146379603839)

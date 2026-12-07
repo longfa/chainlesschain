@@ -4,9 +4,9 @@
 
 CLI **0.166.179** 与 Open VSX **0.37.215** 已公开。JetBrains **0.4.229** 已公开上架并完成下载核验。 两个新版插件都推荐 CLI **0.166.179**。 运行 `npm i -g chainlesschain@0.166.179 --registry https://registry.npmjs.org`，重启宿主后执行 `cc doctor`。 [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.179) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.215) · [JetBrains 公开下载](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1233314) · [升级说明](docs-site/docs/chainlesschain/cli-ide-update-2026-12-07-179.md)
 
-CLI 根据同一自定义端点及会话的已结算用量校准后续输入估算。本轮 VERIFY01 的三个入口统一使用 40,960 tokens 上下文。精确发布提交通过 Linux 和 Windows 的 CLI CI 与 CLI Strict Sandbox。npm 凭证记录了 CLI CI 和 CLI Strict Sandbox 因 Runner 容量延后的 macOS 检查。发行状态为 **NOT_PAID_READY / NOT_ADMITTED / HOLD**。 [运行时设计](docs/design/release-runtime-update-2026-12-07-179.md) · [发布回执](https://github.com/longfa/chainlesschain/blob/main/docs/research/cli/evidence/release179-public/publication.json)
+CLI 根据同一自定义端点及会话的已结算用量校准后续输入估算。下一轮 VERIFY01 使用供应商的上下文上限，并记录每次请求的计量用量。精确发布提交通过 Linux 和 Windows 的 CLI CI 与 CLI Strict Sandbox。npm 凭证记录了 CLI CI 和 CLI Strict Sandbox 因 Runner 容量延后的 macOS 检查。发行状态为 **NOT_PAID_READY / NOT_ADMITTED / HOLD**。 [运行时设计](docs/design/release-runtime-update-2026-12-07-179.md) · [发布回执](https://github.com/longfa/chainlesschain/blob/main/docs/research/cli/evidence/release179-public/publication.json)
 
-公开 CLI 0.166.178 的 36+9 验收通过 14/45，独立首次运行通过 0/9。31 项失败均有原始证据及归因。 [逐项结果](https://github.com/longfa/chainlesschain/tree/main/docs/research/cli/verify01-lk-public178-20261207)
+公开 CLI 0.166.179 的 36+9 验收通过 4/45，独立首次运行通过 1/9。其中 36 项触发本轮的上下文上限。 [逐项结果](https://github.com/longfa/chainlesschain/tree/main/docs/research/cli/verify01-lk-public179-20261207)
 
 ## CLI 0.166.170 的公开配对
 
