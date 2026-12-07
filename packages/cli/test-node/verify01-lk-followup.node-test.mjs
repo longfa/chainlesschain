@@ -16,6 +16,7 @@ import {
   LK_FIXTURE_READBACK_POLICY,
   LK_FOLLOWUP_BUDGETS,
   LK_PUBLIC_ASSERTION_POLICY,
+  LK_SOURCE_FIXTURE_POLICY,
   LK_WIDER_CONTEXT_BUDGETS,
   LK_WIDER_CONTEXT_ID,
   LK_CONTEXT_65536_BUDGETS,
@@ -136,6 +137,43 @@ test("next LK guidance adds a source readback without changing historical prompt
   assert.match(fixture, /authoritative API/);
   assert.match(fixture, /immutable identity fields/);
   assert.doesNotMatch(fixture, /failedMutation|find:|replace:|\bstartedAt\b/u);
+});
+
+test("source-verified fixture guidance is opt-in and keeps the prior prompts", () => {
+  const next = structuredClone(manifest);
+  next.lkFollowup.id = next.cohort.id = LK_WIDER_CONTEXT_ID;
+  next.lkFollowup.budgets = LK_EXTENDED_OUTPUT_BUDGETS;
+  next.diagnosticExecution = { contextWindowTokens: 40960 };
+  next.lkFollowup.promptPolicy = LK_SOURCE_FIXTURE_POLICY;
+  assert.throws(() => nativeExecutionBudgets(next, "lk"), /prompt policy/);
+
+  next.lkFollowup.id = next.cohort.id = LK_CONTEXT_65536_ID;
+  next.diagnosticExecution.contextWindowTokens = 65536;
+  assert.deepEqual(
+    nativeExecutionBudgets(next, "lk"),
+    LK_CONTEXT_65536_BUDGETS,
+  );
+  const sourceVerified = lkFollowupGuidance(next, "lk", "verify-12", "task");
+  assert.match(sourceVerified, /declared option arity/);
+  assert.match(sourceVerified, /option-owned empty and spaced values survive/);
+  assert.match(sourceVerified, /map each public acceptance requirement/);
+  const pricing = lkFollowupGuidance(next, "lk", "verify-03", "task");
+  assert.match(pricing, /the rate for that exact generation/);
+  assert.match(pricing, /explicit release rows, aliases, and normalized forms/);
+  assert.doesNotMatch(
+    lkFollowupGuidance(next, "lk", "verify-13", "task"),
+    /declared option arity/,
+  );
+
+  next.lkFollowup.promptPolicy = LK_PUBLIC_ASSERTION_POLICY;
+  assert.doesNotMatch(
+    lkFollowupGuidance(next, "lk", "verify-03", "task"),
+    /the rate for that exact generation/,
+  );
+  assert.doesNotMatch(
+    lkFollowupGuidance(next, "lk", "verify-12", "task"),
+    /declared option arity/,
+  );
 });
 
 test("opt-in LK assertions exercise each public operation and verify unknown fixture membership", () => {

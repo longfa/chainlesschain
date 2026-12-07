@@ -14,6 +14,8 @@ export const LK_FIXTURE_READBACK_POLICY =
   "source-verified-behavioral-controls-v3";
 export const LK_PUBLIC_ASSERTION_POLICY =
   "source-verified-behavioral-controls-v4";
+export const LK_SOURCE_FIXTURE_POLICY =
+  "source-verified-behavioral-controls-v5";
 export const LK_FOLLOWUP_BUDGETS = Object.freeze({
   modelTurns: 40,
   physicalRequests: 48,
@@ -93,6 +95,7 @@ export function lkFollowupBudgets(manifest, provider) {
       LK_CANDIDATE_PREFLIGHT_POLICY,
       LK_FIXTURE_READBACK_POLICY,
       ...(extended ? [LK_PUBLIC_ASSERTION_POLICY] : []),
+      ...(profile.id === LK_CONTEXT_65536_ID ? [LK_SOURCE_FIXTURE_POLICY] : []),
     ].includes(profile.promptPolicy),
     "unknown LK follow-up prompt policy",
   );
@@ -134,6 +137,13 @@ const controls = Object.freeze({
     "Pass one decoded image result, rather than the whole batch, to a single-image drawing API. Cover cancellation and late completion separately from successful rendering.",
 });
 
+const sourceFixtureControls = Object.freeze({
+  "verify-03":
+    "Check the frozen provider catalog and price table together. Bind the positive control to the rate for that exact generation. Before choosing an unknown fixture, check explicit release rows, aliases, and normalized forms, including newer families already in the catalog. Verify the unpriced result separately from catalog membership.",
+  "verify-12":
+    "Build argv from the declared option arity. Repeat a non-variadic option for each value you intend it to own. For reusable background argv, assert that option-owned empty and spaced values survive while first-turn operands are omitted.",
+});
+
 export function lkFollowupGuidance(manifest, provider, taskId, sampleKind) {
   if (!lkFollowupBudgets(manifest, provider)) return "";
   const original = `\nFollow-up execution policy ${manifest.lkFollowup.id} (a separate cohort; historical results are unchanged).
@@ -148,8 +158,15 @@ ${controls[taskId] || "Cover every stated behavior using source-verified positiv
     sampleKind === "first-run"
       ? "\nFor this independent first run, establish one working positive fixture from the source before composing the edge cases. Trace its real call path and fixture dependencies before reusing it for each rejection check."
       : "";
+  const sourceFixture =
+    manifest.lkFollowup.promptPolicy === LK_SOURCE_FIXTURE_POLICY;
   const publicAssertions =
+    sourceFixture ||
     manifest.lkFollowup.promptPolicy === LK_PUBLIC_ASSERTION_POLICY;
+  const sourceFixtureReadback =
+    sourceFixture && sourceFixtureControls[taskId]
+      ? `\n${sourceFixtureControls[taskId]}`
+      : "";
   const requirementReadback = publicAssertions
     ? "\nBefore writing, map each public acceptance requirement to the public operation and observable assertion that will exercise it. Before delivery, locate each call and assertion in the saved candidate. Add the missing case when the candidate covers only setup or a related operation. For a numeric boundary test, calculate and assert the total of the assembled fixture, then vary only the tested quantity across the limit."
     : "";
@@ -161,7 +178,7 @@ ${controls[taskId] || "Cover every stated behavior using source-verified positiv
     manifest.lkFollowup.promptPolicy === LK_FIXTURE_READBACK_POLICY
       ? "\n- After a setup operation intended to change persisted state, read it back through its authoritative API and check that the intended value actually changed before testing a cache or projection. Keep immutable identity fields fixed and use a supported state transition. For provenance tests, validate both fixtures' content and structure before introducing the one identity mismatch."
       : "";
-  return `${original}${requirementReadback}
+  return `${original}${requirementReadback}${sourceFixtureReadback}
 
 Candidate readback before delivery:
 - Check each non-local JavaScript identifier against its import or declaration and each import against the deliverable's own directory.
