@@ -380,22 +380,56 @@ it.each([
       tool_calls: [call],
     });
     expect(durable[2]).toMatchObject({ tool_call_id: call.id });
-    expect(durable[2].content).toContain("adapter local evidence");
+    const toolResult = JSON.parse(durable[2].content);
+    expect(toolResult.content).toBe("adapter local evidence");
+    const { args: metaArgs, ...meta } = toolResult.toolTelemetryRecord.meta;
+    const { args: metadataArgs, ...metadata } =
+      toolResult.toolTelemetryRecord.metadata;
+    expect(metaArgs).toEqual({ path: "adapter.txt" });
+    expect(metadataArgs).toEqual({ path: "adapter.txt" });
+    const sentToolResult = {
+      ...durable[2],
+      content: JSON.stringify({
+        ...toolResult,
+        toolTelemetryRecord: {
+          ...toolResult.toolTelemetryRecord,
+          meta,
+          metadata,
+        },
+      }),
+    };
     expect(requests).toHaveLength(2);
+    const firstToolMessages = requests[1].messages.filter(
+      ({ role }) => role === "tool",
+    );
+    expect(firstToolMessages).toHaveLength(1);
+    const [firstTool] = firstToolMessages;
+    const { retainedReadContext, ...firstToolResult } = JSON.parse(
+      firstTool.content,
+    );
+    expect(retainedReadContext).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining("Current run file read progress"),
+        expect.stringContaining("Task execution checkpoint"),
+      ]),
+    );
+    expect({ ...firstTool, content: JSON.stringify(firstToolResult) }).toEqual(
+      sentToolResult,
+    );
     await run("Continue from the recorded evidence.");
     expect(requests).toHaveLength(3);
     expect(
       requests[2].messages
         .filter(({ role }) => role !== "system")
         .slice(0, durable.length),
-    ).toEqual(durable);
+    ).toEqual([durable[0], durable[1], sentToolResult, durable[3]]);
     expect(allEvents.filter(({ type }) => type === "tool_use")).toHaveLength(1);
     expect(allEvents.filter(({ type }) => type === "tool_result")).toHaveLength(
       1,
     );
-    expect(
-      readVerifiedMessages(id).filter(({ role }) => role === "tool"),
-    ).toHaveLength(1);
+    const resumed = readVerifiedMessages(id);
+    expect(resumed.slice(0, durable.length)).toEqual(durable);
+    expect(resumed.filter(({ role }) => role === "tool")).toHaveLength(1);
     expect(
       readVerifiedEvents(id).filter(({ type }) => type === "tool_round"),
     ).toHaveLength(1);
