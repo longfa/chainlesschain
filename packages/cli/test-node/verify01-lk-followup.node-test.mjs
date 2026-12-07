@@ -179,7 +179,11 @@ test("opt-in LK assertions exercise each public operation and verify unknown fix
   larger.diagnosticExecution.contextWindowTokens = 65536;
   const largerBudgets = nativeExecutionBudgets(larger, "lk");
   assert.deepEqual(largerBudgets, LK_CONTEXT_65536_BUDGETS);
-  assert.equal(nativeProviderProfile("lk", { budgets: largerBudgets }).policy.contextWindowTokens, 65536);
+  assert.equal(
+    nativeProviderProfile("lk", { budgets: largerBudgets }).policy
+      .contextWindowTokens,
+    65536,
+  );
   larger.diagnosticExecution.contextWindowTokens = 40960;
   assert.throws(() => nativeExecutionBudgets(larger, "lk"));
   next.diagnosticExecution.contextWindowTokens = 40960;

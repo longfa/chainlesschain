@@ -62,7 +62,9 @@ test("each explicit LK profile selects only its own wider public planning window
       lkFollowup: { id },
       diagnosticExecution: { contextWindowTokens },
     };
-    assert.deepEqual(nativePublicPlanningContext(manifest), { contextWindowTokens });
+    assert.deepEqual(nativePublicPlanningContext(manifest), {
+      contextWindowTokens,
+    });
     assert.throws(() =>
       nativePublicPlanningContext({
         ...manifest,
