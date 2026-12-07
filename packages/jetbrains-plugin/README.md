@@ -2,7 +2,7 @@
 
 ## Release compatibility
 
-Plugin **0.4.231** is the current release candidate and pairs with `chainlesschain@0.166.181`. The status-bar tooltip explains the CLI-confirmed approval policy. [Marketplace versions](https://plugins.jetbrains.com/plugin/32208-chainlesschain-ide/versions)
+Plugin **0.4.231** recommends `chainlesschain@0.166.181`. The status-bar tooltip explains the CLI-confirmed approval policy. [Marketplace versions](https://plugins.jetbrains.com/plugin/32208-chainlesschain-ide/versions)
 
 ## Current Marketplace release
 

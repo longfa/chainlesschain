@@ -1,5 +1,11 @@
 # chainlesschain CLI
 
+## CLI 0.166.181 and IDE pairing
+
+This package is **0.166.181**. Install it with `npm i -g chainlesschain@0.166.181 --registry https://registry.npmjs.org`, restart the host, and run `cc doctor`. The matching IDE versions are Open VSX **0.37.217** and JetBrains **0.4.231**. IDE publication follows the CLI. [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.181)
+
+The CLI applies rates to known GPT-5 minor generations and reports unknown versions as unpriced. VERIFY01 uses the provider's context limit and records usage for each request. Independent acceptance determines the task results. Release limits are **NOT_PAID_READY**, **NOT_ADMITTED**, and automatic promotion **HOLD**.
+
 ## Public CLI 0.166.180 and IDE pairing
 
 CLI **0.166.180** and Open VSX **0.37.216** are public. JetBrains **0.4.230** is listed and its download has been verified. Both new extensions recommend CLI **0.166.180**. Install with `npm i -g chainlesschain@0.166.180 --registry https://registry.npmjs.org`, restart the host, and run `cc doctor`. [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.180) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.216) · [JetBrains public download](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1233464) · [Upgrade notes](https://docs.chainlesschain.com/chainlesschain/cli-ide-update-2026-12-07-180.html)
