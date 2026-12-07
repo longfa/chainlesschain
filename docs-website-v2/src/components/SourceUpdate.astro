@@ -105,8 +105,8 @@ const items = english
     </p>
     <p class="mt-3 text-sm text-muted">
       {english
-        ? `In the paid VERIFY01 retest on CLI ${paidRetest.cliVersion}, ${paidRetest.windowsSubstitutes} macOS samples ran on Windows. ${paidRetest.strictAccepted}/${paidRetest.total} passed independent acceptance on the first attempt, versus ${paidRetest.previousFirstAttemptAccepted}/${paidRetest.total} in the previous round. Independent first runs passed ${paidRetest.firstRunAccepted}/${paidRetest.firstRunTotal}. Among the ${paidRetest.matchedHostTotal} samples with the same platform and entry point, passes changed from ${paidRetest.matchedHostPreviousAccepted} to ${paidRetest.matchedHostAccepted}.`
-        : `公开 CLI ${paidRetest.cliVersion} 的 36+9 付费复测中有 ${paidRetest.windowsSubstitutes} 个 macOS 样本由 Windows 执行。首次独立验收通过 ${paidRetest.strictAccepted}/${paidRetest.total}，上一轮为 ${paidRetest.previousFirstAttemptAccepted}/${paidRetest.total}。独立首次运行通过 ${paidRetest.firstRunAccepted}/${paidRetest.firstRunTotal}。实际平台和入口一致的 ${paidRetest.matchedHostTotal} 项中，通过数从 ${paidRetest.matchedHostPreviousAccepted} 变为 ${paidRetest.matchedHostAccepted}。`}
+        ? `The CLI ${paidRetest.cliVersion} candidate passed ${paidRetest.strictAccepted}/${paidRetest.total} in the paid VERIFY01 campaign, versus ${paidRetest.previousFirstAttemptAccepted}/${paidRetest.total} in the previous round. Independent first runs passed ${paidRetest.firstRunAccepted}/${paidRetest.firstRunTotal}. Of the samples planned for macOS, ${paidRetest.linuxSubstitutes} ran on Linux and ${paidRetest.windowsSubstitutes} on Windows. Among the ${paidRetest.matchedHostTotal} samples with the same platform and entry point, passes changed from ${paidRetest.matchedHostPreviousAccepted} to ${paidRetest.matchedHostAccepted}.`
+        : `CLI ${paidRetest.cliVersion} 候选包在 36+9 付费验收中通过 ${paidRetest.strictAccepted}/${paidRetest.total}，上一轮为 ${paidRetest.previousFirstAttemptAccepted}/${paidRetest.total}。独立首次运行通过 ${paidRetest.firstRunAccepted}/${paidRetest.firstRunTotal}。原计划在 macOS 执行的样本中，${paidRetest.linuxSubstitutes} 项在 Linux 运行，${paidRetest.windowsSubstitutes} 项在 Windows 运行。两轮实际平台和入口一致的 ${paidRetest.matchedHostTotal} 项中，通过数从 ${paidRetest.matchedHostPreviousAccepted} 升到 ${paidRetest.matchedHostAccepted}。`}
       <a class="text-ember hover:underline" href={paidRetest.reportUrl}>{english ? "Sample results ↗" : "逐项结果 ↗"}</a>
     </p>
     <p class="mt-3 text-sm text-muted">
@@ -116,7 +116,7 @@ const items = english
       <a class="text-ember hover:underline" href={prereleaseRetest.evidence}>{english ? "Prerelease evidence ↗" : "预发布评测记录 ↗"}</a>
     </p>
     <p class="mt-3 text-sm text-muted">
-      {english ? "The CLI removes verified duplicate content from read-only tool results before sending them to the model. VERIFY01 uses the provider’s context limit and records metered usage for each request." : "CLI 会从发送给模型的只读工具结果中去除可核对的重复内容。本轮 VERIFY01 使用供应商的上下文上限，并记录每次请求的计量用量。"}
+      {english ? releaseStatus.sourceMainStatus : "CLI 按已知 GPT-5 小版本匹配费率，未知小版本显示为未定价。VERIFY01 提前执行候选预检，两款 IDE 显示 CLI 已确认的审批模式。"}
       <a class="text-ember hover:underline" href="https://github.com/longfa/chainlesschain/tree/main/docs/research/cli/verify01-lk-public178-20261207">{english ? "Failure analysis ↗" : "失败复盘 ↗"}</a>
     </p>
     <p class="mt-3 text-sm text-muted">
