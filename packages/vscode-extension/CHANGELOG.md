@@ -1,5 +1,10 @@
 # Changelog — ChainlessChain IDE Bridge (VS Code)
 
+## [0.37.216] - Candidate
+
+- Use the paired CLI provider-context projection in agent sessions.
+- Recommend CLI 0.166.180.
+
 ## [0.37.215] - Candidate
 
 - Use the paired CLI context planning and test-fixture guidance in agent sessions.

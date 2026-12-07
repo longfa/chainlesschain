@@ -4,7 +4,7 @@ ChainlessChain agent workspace for VS Code-compatible editors with streaming cha
 
 ## Release pairing
 
-Version **0.37.215** recommends CLI **0.166.179**. Install it with `npm i -g chainlesschain@0.166.179 --registry https://registry.npmjs.org`, restart the editor, and run `cc doctor`. The paired CLI uses settled usage to improve context planning for custom Chat Completions runs with an explicit context window. [Open VSX versions](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/versions)
+Version **0.37.216** recommends CLI **0.166.180**. Install it with `npm i -g chainlesschain@0.166.180 --registry https://registry.npmjs.org`, restart the editor, and run `cc doctor`. The paired CLI uses settled usage to improve context planning for custom Chat Completions runs with an explicit context window. [Open VSX versions](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/versions)
 
 ## Current release
 

@@ -1,5 +1,10 @@
 # Changelog — ChainlessChain IDE Bridge (JetBrains)
 
+## [0.4.230] - Candidate
+
+- Use the paired CLI provider-context projection in agent sessions.
+- Recommend CLI 0.166.180.
+
 ## [0.4.229] - Candidate
 
 - Use the paired CLI context planning and test-fixture guidance in agent sessions.
