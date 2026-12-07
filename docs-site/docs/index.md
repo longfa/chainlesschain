@@ -4,7 +4,7 @@ layout: home
 hero:
   name: ChainlessChain
   text: 去中心化个人 AI 管理平台
-  tagline: "CLI 0.166.178 与 Open VSX 0.37.214 已公开"
+  tagline: "CLI 0.166.179 与 Open VSX 0.37.215 已公开"
   image:
     src: /logo.png
     alt: ChainlessChain Logo
@@ -22,8 +22,8 @@ hero:
 features:
   - icon: ⚠️
     title: 会话恢复与可中断读取
-    details: "安装 CLI 0.166.178，使用 cc doctor 核对 IDE 的 CLI 路径与版本。"
-    link: /chainlesschain/cli-ide-update-2026-12-07-178
+    details: "安装 CLI 0.166.179，使用 cc doctor 核对 IDE 的 CLI 路径与版本。"
+    link: /chainlesschain/cli-ide-update-2026-12-07-179
   - icon: 🔗
     title: CLI / IDE 与桌面目标草稿
     details: "CLI .140 修复损坏工具参数恢复与可信摘要；桌面目标草稿互通仍需匹配客户端构建、显式授权及原生确认，CLI 或插件发布不能替代产品验收。"
@@ -74,8 +74,8 @@ features:
     link: /chainlesschain/desktop-model-governance
   - icon: 🧑‍💻
     title: CLI 和 IDE 配套版本
-    details: "Open VSX 0.37.214 推荐 CLI 0.166.178。JetBrains 0.4.228 已上架并通过下载核验。 使用 /model 切换下一轮模型。"
-    link: /chainlesschain/cli-ide-update-2026-12-07-178
+    details: "Open VSX 0.37.215 推荐 CLI 0.166.179。JetBrains 0.4.229 已上传，等待商店审核。当前公开版 0.4.228 推荐 CLI 0.166.178。 使用 /model 切换下一轮模型。"
+    link: /chainlesschain/cli-ide-update-2026-12-07-179
   - icon: 🔐
     title: 安全优先
     details: 本地优先、权限控制、会话恢复、Process Broker、跨平台沙箱与加密配置清单共同保护 Agent 执行边界。
@@ -102,9 +102,9 @@ features:
 
 ## 当前公开版本（2026-12-07）
 
-CLI **0.166.178** 与 Open VSX **0.37.214** 已公开。JetBrains **0.4.228** 已上架并通过下载核验。 两个新版插件都推荐 CLI **0.166.178**。 显式启用 VERIFY01 后，CLI 复核修正后的候选文件并保留最后一轮交付。隐式供应商凭据按注册端点解析。VS Code 支持在空工作区预览并发送图片附件。
+CLI **0.166.179** 与 Open VSX **0.37.215** 已公开。JetBrains **0.4.229** 已上传，等待商店审核。当前公开版 **0.4.228** 推荐 CLI **0.166.178**。 两个新版插件都推荐 CLI **0.166.179**。 CLI 根据同一自定义端点及会话的已结算用量校准后续输入估算。下一轮 VERIFY01 的三个入口统一使用 40,960 tokens 上下文。
 
-上一轮公开 CLI 0.166.177 的 36+9 验收通过 29/45，独立首次运行通过 4/9。16 项失败均有原始证据和工程复验记录。 [逐项结果](https://github.com/longfa/chainlesschain/tree/3c99fbe7dc18ff16c021f7f0d84cb2da2a3cb4bd/docs/research/cli/verify01-lk-public177-20261206) · [运行时设计](https://design.chainlesschain.com/release-runtime-update-2026-12-07-178.html) · [升级指南](https://docs.chainlesschain.com/chainlesschain/cli-ide-update-2026-12-07-178.html)
+公开 CLI 0.166.178 的 36+9 验收通过 14/45，独立首次运行通过 0/9。31 项失败均有原始证据及归因。 [逐项结果](https://github.com/longfa/chainlesschain/tree/main/docs/research/cli/verify01-lk-public178-20261207) · [运行时设计](https://design.chainlesschain.com/release-runtime-update-2026-12-07-179.html) · [升级指南](https://docs.chainlesschain.com/chainlesschain/cli-ide-update-2026-12-07-179.html)
 
 ## 历史发行与源码核对（2026-11-21）
 

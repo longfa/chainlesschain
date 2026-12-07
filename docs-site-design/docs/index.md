@@ -4,7 +4,7 @@ layout: home
 hero:
   name: ChainlessChain
   text: 系统设计文档
-  tagline: "CLI 0.166.178 与 Open VSX 0.37.214 已公开"
+  tagline: "CLI 0.166.179 与 Open VSX 0.37.215 已公开"
   image:
     src: /logo.png
     alt: ChainlessChain Logo
@@ -23,7 +23,7 @@ features:
   - icon: 🛡️
     title: CLI 与 IDE 的交付恢复
     details: "核验读取停滞前的交付，查看 IDE 保存的文件和预算诊断。"
-    link: /release-runtime-update-2026-12-07-178
+    link: /release-runtime-update-2026-12-07-179
   - icon: 🏢
     title: 组织目标、授权记忆与站内通知（主线）
     details: 历史产品 .140 已包含显式巡检、多级审批、独立验收、共享记忆与授权通知；当前 .145 独立发行，记忆不自动注入模型。
@@ -96,9 +96,9 @@ features:
 
 ## 当前运行时与发行（2026-12-06）
 
-CLI **0.166.178** 与 Open VSX **0.37.214** 已公开。JetBrains **0.4.228** 已上传，等待商店审核。当前公开版 **0.4.226** 推荐 CLI **0.166.177**。 两个新版插件都推荐 CLI **0.166.178**。 显式启用 VERIFY01 后，CLI 复核修正后的候选文件并保留最后一轮交付。隐式供应商凭据按注册端点解析。VS Code 支持在空工作区预览并发送图片附件。
+CLI **0.166.179** 与 Open VSX **0.37.215** 已公开。JetBrains **0.4.228** 已上传，等待商店审核。当前公开版 **0.4.226** 推荐 CLI **0.166.177**。 两个新版插件都推荐 CLI **0.166.179**。 CLI 根据同一自定义端点及会话的已结算用量校准后续输入估算。下一轮 VERIFY01 的三个入口统一使用 40,960 tokens 上下文。
 
-上一轮公开 CLI 0.166.177 的 36+9 验收通过 29/45，独立首次运行通过 4/9。16 项失败均有原始证据和工程复验记录。 [逐项结果](https://github.com/longfa/chainlesschain/tree/3c99fbe7dc18ff16c021f7f0d84cb2da2a3cb4bd/docs/research/cli/verify01-lk-public177-20261206) · [运行时设计](https://design.chainlesschain.com/release-runtime-update-2026-12-07-178.html) · [升级指南](https://docs.chainlesschain.com/chainlesschain/cli-ide-update-2026-12-07-178.html)
+公开 CLI 0.166.178 的 36+9 验收通过 14/45，独立首次运行通过 0/9。31 项失败均有原始证据及归因。 [逐项结果](https://github.com/longfa/chainlesschain/tree/main/docs/research/cli/verify01-lk-public178-20261207) · [运行时设计](https://design.chainlesschain.com/release-runtime-update-2026-12-07-179.html) · [升级指南](https://docs.chainlesschain.com/chainlesschain/cli-ide-update-2026-12-07-179.html)
 
 ## 历史发行与源码核对（2026-11-21）
 

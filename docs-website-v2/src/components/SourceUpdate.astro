@@ -105,8 +105,8 @@ const items = english
     </p>
     <p class="mt-3 text-sm text-muted">
       {english
-        ? `Paid VERIFY01 retest on CLI ${paidRetest.cliVersion}: six macOS samples ran on Windows. ${paidRetest.strictAccepted}/${paidRetest.total} passed strict acceptance on the first attempt, versus ${paidRetest.previousFirstAttemptAccepted}/${paidRetest.total}. Independent first runs passed ${paidRetest.firstRunAccepted}/${paidRetest.firstRunTotal}. Among the ${paidRetest.matchedHostTotal} samples with the same OS, architecture and entry point, final passes changed from ${paidRetest.matchedHostPreviousAccepted} to ${paidRetest.matchedHostAccepted}.`
-        : `公开 CLI ${paidRetest.cliVersion} 的 36+9 付费复测中有六个 macOS 样本由 Windows 执行。首次严格通过 ${paidRetest.strictAccepted}/${paidRetest.total}，上一轮为 ${paidRetest.previousFirstAttemptAccepted}/${paidRetest.total}。独立首次运行通过 ${paidRetest.firstRunAccepted}/${paidRetest.firstRunTotal}。系统、架构和入口一致的 ${paidRetest.matchedHostTotal} 项中，最终通过数从 ${paidRetest.matchedHostPreviousAccepted} 变为 ${paidRetest.matchedHostAccepted}。`}
+        ? `Paid VERIFY01 retest on CLI ${paidRetest.cliVersion}: ${paidRetest.windowsSubstitutes} macOS samples ran on Windows. ${paidRetest.strictAccepted}/${paidRetest.total} passed strict acceptance on the first attempt, versus ${paidRetest.previousFirstAttemptAccepted}/${paidRetest.total}. Independent first runs passed ${paidRetest.firstRunAccepted}/${paidRetest.firstRunTotal}. Among the ${paidRetest.matchedHostTotal} samples with the same OS, architecture and entry point, final passes changed from ${paidRetest.matchedHostPreviousAccepted} to ${paidRetest.matchedHostAccepted}.`
+        : `公开 CLI ${paidRetest.cliVersion} 的 36+9 付费复测中有 ${paidRetest.windowsSubstitutes} 个 macOS 样本由 Windows 执行。首次严格通过 ${paidRetest.strictAccepted}/${paidRetest.total}，上一轮为 ${paidRetest.previousFirstAttemptAccepted}/${paidRetest.total}。独立首次运行通过 ${paidRetest.firstRunAccepted}/${paidRetest.firstRunTotal}。系统、架构和入口一致的 ${paidRetest.matchedHostTotal} 项中，最终通过数从 ${paidRetest.matchedHostPreviousAccepted} 变为 ${paidRetest.matchedHostAccepted}。`}
       <a class="text-ember hover:underline" href={paidRetest.reportUrl}>{english ? "Sample results ↗" : "逐项结果 ↗"}</a>
     </p>
     <p class="mt-3 text-sm text-muted">
@@ -116,8 +116,8 @@ const items = english
       <a class="text-ember hover:underline" href={prereleaseRetest.evidence}>{english ? "Prerelease evidence ↗" : "预发布评测记录 ↗"}</a>
     </p>
     <p class="mt-3 text-sm text-muted">
-      {english ? "Opted-in VERIFY01 sessions recheck corrected candidate files and reserve the final turn for delivery. Implicit provider credentials are resolved for their registered endpoints. VS Code can preview and send image attachments in an empty workspace." : "显式启用 VERIFY01 后，CLI 复核修正后的候选文件并保留最后一轮交付。隐式供应商凭据按注册端点解析。VS Code 支持在空工作区预览并发送图片附件。"}
-      <a class="text-ember hover:underline" href="https://github.com/longfa/chainlesschain/tree/3c99fbe7dc18ff16c021f7f0d84cb2da2a3cb4bd/docs/research/cli/verify01-lk-public177-20261206">{english ? "Failure analysis ↗" : "失败复盘 ↗"}</a>
+      {english ? "The CLI calibrates later input estimates from settled usage on the same custom endpoint and session. The next VERIFY01 cohort uses a 40,960-token context window across all three entry points." : "CLI 根据同一自定义端点及会话的已结算用量校准后续输入估算。下一轮 VERIFY01 的三个入口统一使用 40,960 tokens 上下文。"}
+      <a class="text-ember hover:underline" href="https://github.com/longfa/chainlesschain/tree/main/docs/research/cli/verify01-lk-public178-20261207">{english ? "Failure analysis ↗" : "失败复盘 ↗"}</a>
     </p>
     <p class="mt-3 text-sm text-muted">
       {english

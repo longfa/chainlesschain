@@ -2,11 +2,11 @@
 
 ## 2026-12-07 当前公开运行时
 
-CLI **0.166.178** 与 Open VSX **0.37.214** 已公开。JetBrains **0.4.228** 已上架并通过下载核验。 两个新版插件都推荐 CLI **0.166.178**。 显式启用 VERIFY01 后，CLI 复核修正后的候选文件并保留最后一轮交付。隐式供应商凭据按注册端点解析。VS Code 支持在空工作区预览并发送图片附件。
+CLI **0.166.179** 与 Open VSX **0.37.215** 已公开。JetBrains **0.4.229** 已上传，等待商店审核。当前公开版 **0.4.228** 推荐 CLI **0.166.178**。 两个新版插件都推荐 CLI **0.166.179**。 CLI 根据同一自定义端点及会话的已结算用量校准后续输入估算。下一轮 VERIFY01 的三个入口统一使用 40,960 tokens 上下文。
 
-上一轮公开 CLI 0.166.177 的 36+9 验收通过 29/45，独立首次运行通过 4/9。16 项失败均有原始证据和工程复验记录。 [逐项结果](https://github.com/longfa/chainlesschain/tree/3c99fbe7dc18ff16c021f7f0d84cb2da2a3cb4bd/docs/research/cli/verify01-lk-public177-20261206)
+公开 CLI 0.166.178 的 36+9 验收通过 14/45，独立首次运行通过 0/9。31 项失败均有原始证据及归因。 [逐项结果](https://github.com/longfa/chainlesschain/tree/main/docs/research/cli/verify01-lk-public178-20261207)
 
-发行限制为 `NOT_PAID_READY`、`NOT_ADMITTED` 和自动晋升 `HOLD`。 [运行时设计](./release-runtime-update-2026-12-07-178) · [用户升级指南](https://docs.chainlesschain.com/chainlesschain/cli-ide-update-2026-12-07-178.html)
+发行限制为 `NOT_PAID_READY`、`NOT_ADMITTED` 和自动晋升 `HOLD`。 [运行时设计](./release-runtime-update-2026-12-07-179) · [用户升级指南](https://docs.chainlesschain.com/chainlesschain/cli-ide-update-2026-12-07-179.html)
 
 ## 2026-11-15 当前公开范围与 LK 渠道
 

@@ -8,6 +8,21 @@ Version **0.37.215** recommends CLI **0.166.179**. Install it with `npm i -g cha
 
 ## Current release
 
+<!-- release179-status -->
+
+Open VSX version **0.37.215** pairs with public CLI `0.166.179`.
+Tag `ide-vscode-v0.37.215` identifies this pairing.
+
+| Component                 | Current public status                                       |
+| ------------------------- | ----------------------------------------------------------- |
+| VS Code extension         | **0.37.215**; verified public Open VSX release              |
+| Recommended CLI           | **`chainlesschain@0.166.179`**; verified public npm package |
+| Base bridge compatibility | `cc >= 0.162.190`; newer features require the paired CLI    |
+
+Install the paired CLI with `npm i -g chainlesschain@0.166.179 --registry https://registry.npmjs.org`. Using `@0.166.179` selects this pairing. Restart the host and run `cc doctor`. [Publication workflow](https://github.com/longfa/chainlesschain/actions/runs/47739193819) · [Download the verified VSIX](https://open-vsx.org/api/chainlesschain/chainlesschain-ide/0.37.215/file/chainlesschain.chainlesschain-ide-0.37.215.vsix)
+
+### Previous verified release (0.37.214)
+
 <!-- release178-status -->
 
 Open VSX version **0.37.214** pairs with public CLI `0.166.178`.
