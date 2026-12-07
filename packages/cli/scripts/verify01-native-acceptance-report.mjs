@@ -76,7 +76,16 @@ export function collectNativeAcceptance({
       assert.ok(!rows.has(row.sampleId), "duplicate acceptance sample");
       const sample = expected.get(row.sampleId);
       assert.equal(row.taskId, sample.taskId);
-      assert.equal(summary.group, sample.stratum.replace(/-volcengine$/u, ""));
+      const plannedGroup = sample.stratum.replace(/-volcengine$/u, "");
+      if (summary.plannedPlatform === "darwin") {
+        const { platform, entry } = summary.actualGenerationHost ?? {};
+        assert.ok(sampleIds && summary.selectionScope === "operator-subset");
+        assert.ok(["linux", "win32"].includes(platform));
+        assert.equal(plannedGroup, `darwin-${entry}`);
+        assert.equal(summary.group, `${platform}-${entry}`);
+      } else {
+        assert.equal(summary.group, plannedGroup);
+      }
       assert.deepEqual(
         read(artifactFile(root, `${row.sampleId}/result.json`)),
         row,

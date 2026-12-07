@@ -280,7 +280,8 @@ jobs:
             if (process.env.EXISTING_FULL_DELIVERY === "true" && (!run || !ids)) throw new Error("Reading selected full campaign artifacts requires an existing run and explicit sample IDs");
             const macosRunner = process.env.MACOS_RUNNER || "macos-15";
             const substituteMacos = process.env.SUBSTITUTE_MACOS === "true";
-            if (substituteMacos && (!["windows", "linux"].includes(selected) || packageSet !== "latest")) throw new Error("macOS substitution requires one Windows or Linux host and public packages");
+            const exactLkCandidate = provider === "lk" && candidate && candidate.sourceCommit === project.projectCommit;
+            if (substituteMacos && (!["windows", "linux"].includes(selected) || !(packageSet === "latest" || exactLkCandidate))) throw new Error("macOS substitution requires one Windows or Linux host and a pinned public or exact-project LK candidate package set");
             const alternateMacos = ["macos-26", "macos-15-intel"].includes(macosRunner);
             if (macosRunner !== "macos-15" && (!alternateMacos || selected !== "macos" || provider !== "lk" || !ids || run)) throw new Error("Alternate macOS image requires explicit LK macOS generation samples");
             const hosts = {windows: ["win32", "windows-latest"], linux: ["linux", "ubuntu-24.04"], macos: ["darwin", macosRunner]};

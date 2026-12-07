@@ -113,6 +113,27 @@ test("missing evidence remains in the denominator and contradictory success cann
   assert.throws(() => collectNativeAcceptance(f.options));
 });
 
+test("an explicit macOS substitute binds the original task and actual host", (t) => {
+  const f = fixture(t);
+  f.options.plan.samples[0].stratum = "darwin-cli-volcengine";
+  f.options.sampleIds = [f.row.sampleId];
+  f.summary.planDigest = outcomeDigest(f.options.plan);
+  f.summary.selectionScope = "operator-subset";
+  f.summary.plannedPlatform = "darwin";
+  f.summary.actualGenerationHost = { platform: "win32", entry: "cli" };
+  f.save();
+  assert.equal(
+    collectNativeAcceptance(f.options).samples[0].group,
+    "win32-cli",
+  );
+  assert.throws(() =>
+    collectNativeAcceptance({ ...f.options, sampleIds: undefined }),
+  );
+  f.summary.actualGenerationHost.platform = "linux";
+  f.save();
+  assert.throws(() => collectNativeAcceptance(f.options));
+});
+
 test("substituted identities, unexpected samples and duplicates are rejected", (t) => {
   const f = fixture(t);
   f.summary.deliverySourceCommit = "d".repeat(40);

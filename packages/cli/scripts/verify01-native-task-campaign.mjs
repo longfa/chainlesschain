@@ -1021,8 +1021,10 @@ export async function runNativeCampaign(options) {
   });
   if (substituteMacos)
     assert.ok(
-      packageManifest?.expectedPublicArtifacts && !candidatePackages,
-      "macOS substitution requires a pinned public package set",
+      candidatePackages
+        ? candidatePackages.binding.sourceCommit === projectCommit
+        : packageManifest?.expectedPublicArtifacts,
+      "macOS substitution requires a pinned public or exact-project LK candidate package set",
     );
   const samples = selectNativeSamples(plan, samplePlatform, entry, sampleIds);
   const scratch = fs.realpathSync.native(
