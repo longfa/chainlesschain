@@ -13,3 +13,5 @@
 ## 发布与验证
 
 CLI **0.166.179** 与 Open VSX **0.37.215** 已公开。JetBrains **0.4.229** 已上传，等待商店审核。当前公开版 **0.4.228** 推荐 CLI **0.166.178**。 两个新版插件都推荐 CLI **0.166.179**。 精确发布提交通过 Linux 和 Windows 的 CLI CI 与 CLI Strict Sandbox。npm 凭证记录了 CLI CI 和 CLI Strict Sandbox 因 Runner 容量延后的 macOS 检查。 [发布回执](https://github.com/longfa/chainlesschain/blob/main/docs/research/cli/evidence/release179-public/publication.json) · [升级说明](https://docs.chainlesschain.com/chainlesschain/cli-ide-update-2026-12-07-179.html)
+
+本次发行的治理状态为 `NOT_PAID_READY`、`NOT_ADMITTED`，自动晋升状态为 `HOLD`。
