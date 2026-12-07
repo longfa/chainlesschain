@@ -4,11 +4,22 @@ ChainlessChain agent workspace for VS Code-compatible editors with streaming cha
 
 ## Release pairing
 
-Version **0.37.215** recommends CLI **0.166.179**. Install it with `npm i -g chainlesschain@0.166.179 --registry https://registry.npmjs.org`, restart the editor, and run `cc doctor`. When an opted-in verification session reports a saved-test issue, the paired CLI keeps the correction instruction active through the final model turn. [Open VSX versions](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/versions)
+Version **0.37.215** recommends CLI **0.166.179**. Install it with `npm i -g chainlesschain@0.166.179 --registry https://registry.npmjs.org`, restart the editor, and run `cc doctor`. The paired CLI uses settled usage to improve context planning for custom Chat Completions runs with an explicit context window. [Open VSX versions](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/versions)
 
 ## Current release
 
-Open VSX **0.37.214** pairs with CLI **0.166.178**. VS Code can preview and send image attachments in an empty workspace. [Publication workflow](https://github.com/longfa/chainlesschain/actions/runs/47693916271) · [Open VSX release](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.214)
+<!-- release178-status -->
+
+Open VSX version **0.37.214** pairs with public CLI `0.166.178`.
+Tag `ide-vscode-v0.37.214` identifies this pairing.
+
+| Component                 | Current public status                                       |
+| ------------------------- | ----------------------------------------------------------- |
+| VS Code extension         | **0.37.214**; verified public Open VSX release              |
+| Recommended CLI           | **`chainlesschain@0.166.178`**; verified public npm package |
+| Base bridge compatibility | `cc >= 0.162.190`; newer features require the paired CLI    |
+
+VS Code can preview and send image attachments in an empty workspace. Install the paired CLI with `npm i -g chainlesschain@0.166.178 --registry https://registry.npmjs.org`. Using `@0.166.178` selects this pairing. Restart the host and run `cc doctor`. [Publication workflow](https://github.com/longfa/chainlesschain/actions/runs/47693916271) · [Download the verified VSIX](https://open-vsx.org/api/chainlesschain/chainlesschain-ide/0.37.214/file/chainlesschain.chainlesschain-ide-0.37.214.vsix)
 
 ### Previous verified release (0.37.213)
 

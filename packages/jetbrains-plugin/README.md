@@ -2,7 +2,7 @@
 
 ## Release compatibility
 
-Plugin **0.4.229** recommends `chainlesschain@0.166.179`. Install it with `npm i -g chainlesschain@0.166.179 --registry https://registry.npmjs.org`, restart the IDE, and run Doctor. The Sessions Workbench refreshes the authoritative state directly after executing an action. When an opted-in verification session reports a saved-test issue, the paired CLI keeps the correction instruction active through the final model turn. [Marketplace versions](https://plugins.jetbrains.com/plugin/32208-chainlesschain-ide/versions)
+Plugin **0.4.229** recommends `chainlesschain@0.166.179`. Install it with `npm i -g chainlesschain@0.166.179 --registry https://registry.npmjs.org`, restart the IDE, and run Doctor. The Sessions Workbench refreshes the authoritative state directly after executing an action. The paired CLI uses settled usage to improve context planning for custom Chat Completions runs with an explicit context window. [Marketplace versions](https://plugins.jetbrains.com/plugin/32208-chainlesschain-ide/versions)
 
 ## Current Marketplace release
 
