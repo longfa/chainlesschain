@@ -140,8 +140,14 @@ const controls = Object.freeze({
 const sourceFixtureControls = Object.freeze({
   "verify-03":
     "Check the frozen provider catalog and price table together. Bind the positive control to the rate for that exact generation. Before choosing an unknown fixture, check explicit release rows, aliases, and normalized forms, including newer families already in the catalog. Verify the unpriced result separately from catalog membership.",
+  "verify-09":
+    "Use the source's public history-prefix builder for the matching positive fixture. Confirm the retained prefix ends immediately before the selected user turn and that the positive control preserves the expected cutoff before checking a mismatched source identity.",
   "verify-12":
     "Build argv from the declared option arity. Repeat a non-variadic option for each value you intend it to own. For reusable background argv, assert that option-owned empty and spaced values survive while first-turn operands are omitted.",
+  "verify-16":
+    "Assert the actual source-verification decision after each change. First establish a valid observation, then independently verify that a changed or unreadable source does not authorize reuse of the earlier decision. A path or digest change alone does not establish that decision.",
+  "verify-26":
+    "Verify the elicitation compiler's supported status for each schema fixture before checking persistence. Use separate fixtures for supported sensitive fields and for the unsupported-schema JSON fallback. An ignored annotation alone does not exercise the fallback.",
 });
 
 export function lkFollowupGuidance(manifest, provider, taskId, sampleKind) {

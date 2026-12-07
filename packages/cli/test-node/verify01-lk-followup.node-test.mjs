@@ -160,6 +160,18 @@ test("source-verified fixture guidance is opt-in and keeps the prior prompts", (
   const pricing = lkFollowupGuidance(next, "lk", "verify-03", "task");
   assert.match(pricing, /the rate for that exact generation/);
   assert.match(pricing, /explicit release rows, aliases, and normalized forms/);
+  assert.match(
+    lkFollowupGuidance(next, "lk", "verify-09", "task"),
+    /public history-prefix builder/,
+  );
+  assert.match(
+    lkFollowupGuidance(next, "lk", "verify-16", "task"),
+    /actual source-verification decision/,
+  );
+  assert.match(
+    lkFollowupGuidance(next, "lk", "verify-26", "task"),
+    /unsupported-schema JSON fallback/,
+  );
   assert.doesNotMatch(
     lkFollowupGuidance(next, "lk", "verify-13", "task"),
     /declared option arity/,
