@@ -37,6 +37,8 @@
 
 The primary purpose of the VERIFY01 36+9 campaign is to find reproducible problems and improve ChainlessChain. For each confirmed issue, record the triggering sample and evidence, fix the cause, and rerun the trigger. When infrastructure or a provider blocks a sample, record the failing stage and error.
 
+For new VERIFY01 36+9 campaigns, use the provider's context limit. Omit the separate diagnostic context-token ceiling, and retain per-request token usage and provider errors in the evidence. Keep historical profiles reproducible.
+
 ## npm Release Validation
 
 - Use GitHub Actions OIDC Trusted Publishing for npm releases. This is the established release method; do not switch to npm tokens or local publishing when troubleshooting or retrying a failed release.

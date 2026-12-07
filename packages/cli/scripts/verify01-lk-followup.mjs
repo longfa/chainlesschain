@@ -30,6 +30,8 @@ export const LK_WIDER_CONTEXT_ID =
   "lk-sol62-36plus9-context40960-output10240-aligned-v1";
 export const LK_CONTEXT_65536_ID =
   "lk-sol62-36plus9-context65536-output10240-aligned-v1";
+export const LK_PROVIDER_CONTEXT_ID =
+  "lk-sol62-36plus9-provider-context-output10240-v1";
 export const LK_EXTENDED_OUTPUT_BUDGETS = Object.freeze({
   ...LK_FOLLOWUP_BUDGETS,
   outputTokens: 10240,
@@ -41,6 +43,10 @@ export const LK_WIDER_CONTEXT_BUDGETS = Object.freeze({
 export const LK_CONTEXT_65536_BUDGETS = Object.freeze({
   ...LK_EXTENDED_OUTPUT_BUDGETS,
   contextWindowTokens: 65536,
+});
+export const LK_PROVIDER_CONTEXT_BUDGETS = Object.freeze({
+  ...LK_EXTENDED_OUTPUT_BUDGETS,
+  contextPolicy: "provider",
 });
 
 const explicitContextBudgets = new Map([
@@ -60,24 +66,31 @@ export function lkAgentPlanningFlags(profileId) {
     [LK_FOLLOWUP_ID, LK_EXTENDED_OUTPUT_ID].includes(profileId)
   )
     return [];
-  const contextWindowTokens = lkPlanningContextWindow(profileId);
-  assert.ok(contextWindowTokens, "unknown LK agent planning profile");
-  return [
-    "--context-window",
-    String(contextWindowTokens),
+  const outputFlags = [
     "--max-output-tokens",
     String(LK_EXTENDED_OUTPUT_BUDGETS.outputTokens),
   ];
+  if (profileId === LK_PROVIDER_CONTEXT_ID) return outputFlags;
+  const contextWindowTokens = lkPlanningContextWindow(profileId);
+  assert.ok(contextWindowTokens, "unknown LK agent planning profile");
+  return ["--context-window", String(contextWindowTokens), ...outputFlags];
 }
 
 export function lkFollowupBudgets(manifest, provider) {
   const profile = manifest?.lkFollowup;
   if (profile === undefined) return null;
   assert.equal(provider, "lk", "LK follow-up is LK-only");
+  const providerContext = profile.id === LK_PROVIDER_CONTEXT_ID;
   const alignedWindow = lkPlanningContextWindow(profile.id);
   const extended =
-    profile.id === LK_EXTENDED_OUTPUT_ID || alignedWindow !== undefined;
-  if (extended)
+    providerContext ||
+    profile.id === LK_EXTENDED_OUTPUT_ID ||
+    alignedWindow !== undefined;
+  if (providerContext)
+    assert.deepEqual(manifest.diagnosticExecution, {
+      contextPolicy: "provider",
+    });
+  else if (extended)
     assert.equal(
       manifest.diagnosticExecution?.contextWindowTokens,
       alignedWindow ?? 32768,
@@ -95,7 +108,9 @@ export function lkFollowupBudgets(manifest, provider) {
       LK_CANDIDATE_PREFLIGHT_POLICY,
       LK_FIXTURE_READBACK_POLICY,
       ...(extended ? [LK_PUBLIC_ASSERTION_POLICY] : []),
-      ...(profile.id === LK_CONTEXT_65536_ID ? [LK_SOURCE_FIXTURE_POLICY] : []),
+      ...(providerContext || profile.id === LK_CONTEXT_65536_ID
+        ? [LK_SOURCE_FIXTURE_POLICY]
+        : []),
     ].includes(profile.promptPolicy),
     "unknown LK follow-up prompt policy",
   );
@@ -111,7 +126,9 @@ export function lkFollowupBudgets(manifest, provider) {
   ])
     assert.equal(manifest[field], undefined, "conflicting execution profile");
   // Older manifests and their execution identities retain their original budgets.
-  return explicitContextBudgets.get(profile.id) ?? budgets;
+  return providerContext
+    ? LK_PROVIDER_CONTEXT_BUDGETS
+    : (explicitContextBudgets.get(profile.id) ?? budgets);
 }
 
 const controls = Object.freeze({

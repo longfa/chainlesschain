@@ -21,6 +21,8 @@ import {
   LK_WIDER_CONTEXT_ID,
   LK_CONTEXT_65536_BUDGETS,
   LK_CONTEXT_65536_ID,
+  LK_PROVIDER_CONTEXT_BUDGETS,
+  LK_PROVIDER_CONTEXT_ID,
   lkFollowupGuidance,
 } from "../scripts/verify01-lk-followup.mjs";
 import {
@@ -171,6 +173,18 @@ test("source-verified fixture guidance is opt-in and keeps the prior prompts", (
   assert.match(
     lkFollowupGuidance(next, "lk", "verify-26", "task"),
     /unsupported-schema JSON fallback/,
+  );
+  const providerContext = structuredClone(next);
+  providerContext.lkFollowup.id = providerContext.cohort.id =
+    LK_PROVIDER_CONTEXT_ID;
+  providerContext.diagnosticExecution = { contextPolicy: "provider" };
+  assert.deepEqual(
+    nativeExecutionBudgets(providerContext, "lk"),
+    LK_PROVIDER_CONTEXT_BUDGETS,
+  );
+  assert.match(
+    lkFollowupGuidance(providerContext, "lk", "verify-12", "task"),
+    /declared option arity/,
   );
   assert.doesNotMatch(
     lkFollowupGuidance(next, "lk", "verify-13", "task"),

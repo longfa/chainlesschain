@@ -4,7 +4,7 @@
 
 This package is **0.166.180**. Install it with `npm i -g chainlesschain@0.166.180 --registry https://registry.npmjs.org`, restart the host, and run `cc doctor`. The matching IDE versions are Open VSX **0.37.216** and JetBrains **0.4.230**. IDE publishing follows the CLI. [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.180)
 
-The shared CLI provider projection removes verified duplicates from read-only tool results. VERIFY01 supports an explicit 65,536-token context profile with a 10,240-token output cap. Independent acceptance determines the task results. Release limits remain **NOT_PAID_READY**, **NOT_ADMITTED**, and automatic promotion **HOLD**.
+The shared CLI provider projection removes verified duplicates from read-only tool results. The new VERIFY01 profile uses the provider's context limit and records metered usage for every request. Independent acceptance determines the task results. The release status is **NOT_PAID_READY**, **NOT_ADMITTED**, and automatic promotion **HOLD**.
 
 ## Public CLI 0.166.179 and IDE pairing
 

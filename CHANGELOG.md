@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed - cc CLI 0.166.180 and IDE pairing (candidate, 2026-12-07)
 
 - Remove duplicate read-tool arguments and repeated same-page excerpts from the provider request while preserving canonical tool evidence.
-- Add an explicit 65,536-token VERIFY01 profile with the existing 10,240-token output cap.
+- Use the provider's context limit in the new VERIFY01 profile and record metered usage for every request.
 - Check pricing, argv, history, settings, and draft fixtures against the frozen source in the expanded profile.
 - Pair CLI 0.166.180 with Open VSX 0.37.216 and JetBrains 0.4.230.
 

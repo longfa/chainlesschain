@@ -319,6 +319,7 @@ test("verify-13 preserves real usage and applies the selected LK cohort ceiling"
     LK_FOLLOWUP_ID,
     LK_WIDER_CONTEXT_ID,
     LK_CONTEXT_65536_ID,
+    LK_PROVIDER_CONTEXT_ID,
     lkPlanningContextWindow,
     lkFollowupBudgets,
   } = await import("../scripts/verify01-lk-followup.mjs");
@@ -333,7 +334,7 @@ test("verify-13 preserves real usage and applies the selected LK cohort ceiling"
     type: "function",
     function: { name: "write_file", arguments: "{}" },
   };
-  for (const [id, budgets, explicitLimit, usage, errorCode] of [
+  for (const [id, budgets, explicitLimit, usage, errorCode, stream] of [
     [
       LK_FOLLOWUP_ID,
       LK_FOLLOWUP_BUDGETS,
@@ -347,6 +348,14 @@ test("verify-13 preserves real usage and applies the selected LK cohort ceiling"
       undefined,
       providerUsage,
       null,
+    ],
+    [
+      LK_PROVIDER_CONTEXT_ID,
+      LK_EXTENDED_OUTPUT_BUDGETS,
+      undefined,
+      { ...providerUsage, prompt_tokens: 120000, total_tokens: 128787 },
+      null,
+      true,
     ],
     [
       LK_EXTENDED_OUTPUT_ID,
@@ -404,6 +413,20 @@ test("verify-13 preserves real usage and applies the selected LK cohort ceiling"
       { ...providerUsage, prompt_tokens: 56750, total_tokens: 65537 },
       "DIAGNOSTIC_LK_CONTEXT_LIMIT_EXCEEDED",
     ],
+    [
+      LK_PROVIDER_CONTEXT_ID,
+      LK_EXTENDED_OUTPUT_BUDGETS,
+      undefined,
+      { ...providerUsage, prompt_tokens: 120000, total_tokens: 128787 },
+      null,
+    ],
+    [
+      LK_PROVIDER_CONTEXT_ID,
+      LK_EXTENDED_OUTPUT_BUDGETS,
+      8192,
+      { ...providerUsage, prompt_tokens: 120000, total_tokens: 128787 },
+      "DIAGNOSTIC_LK_OUTPUT_LIMIT_EXCEEDED",
+    ],
   ]) {
     const manifest = {
       lkFollowup: {
@@ -413,9 +436,10 @@ test("verify-13 preserves real usage and applies the selected LK cohort ceiling"
         baselineSource: "f23fe0c07e06866d93b1f9f89c92987c0f27040f",
         promptPolicy: "source-verified-behavioral-controls-v3",
       },
-      diagnosticExecution: {
-        contextWindowTokens: lkPlanningContextWindow(id) ?? 32768,
-      },
+      diagnosticExecution:
+        id === LK_PROVIDER_CONTEXT_ID
+          ? { contextPolicy: "provider" }
+          : { contextWindowTokens: lkPlanningContextWindow(id) ?? 32768 },
       cohort: {
         id,
         provider: "lk",
@@ -447,6 +471,26 @@ test("verify-13 preserves real usage and applies the selected LK cohort ceiling"
       executionBudgets: lkFollowupBudgets(manifest, "lk"),
       requestImpl: async (body) => {
         assert.equal(body.max_tokens, explicitLimit ?? budgets.outputTokens);
+        if (stream) {
+          const frame = (fields) =>
+            `data: ${JSON.stringify({ model: LK_BROKER.model, ...fields })}\n\n`;
+          return {
+            status: 200,
+            raw: Buffer.from(
+              frame({
+                choices: [
+                  {
+                    index: 0,
+                    delta: { content: "fixture" },
+                    finish_reason: "stop",
+                  },
+                ],
+              }) +
+                frame({ choices: [], usage }) +
+                "data: [DONE]\n\n",
+            ),
+          };
+        }
         return {
           status: 200,
           raw: Buffer.from(
@@ -481,14 +525,20 @@ test("verify-13 preserves real usage and applies the selected LK cohort ceiling"
         body: JSON.stringify({
           ...request,
           max_tokens: explicitLimit,
+          stream,
           tools: [{ type: "function", function: { name: "write_file" } }],
         }),
       });
-      const payload = await reply.json();
       assert.equal(reply.status, errorCode ? 403 : 200);
-      if (errorCode)
-        assert.deepEqual(payload, { error: { message: errorCode } });
-      else assert.deepEqual(payload.choices[0].message.tool_calls, [tool]);
+      if (stream) {
+        assert.match(reply.headers.get("content-type"), /^text\/event-stream/u);
+        assert.match(await reply.text(), /"total_tokens":128787/u);
+      } else {
+        const payload = await reply.json();
+        if (errorCode)
+          assert.deepEqual(payload, { error: { message: errorCode } });
+        else assert.deepEqual(payload.choices[0].message.tool_calls, [tool]);
+      }
       assert.equal(broker.taskStatus("verify-13").passed, !errorCode);
     } finally {
       summary = await broker.close();
