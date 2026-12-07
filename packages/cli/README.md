@@ -1,12 +1,14 @@
 # chainlesschain CLI
 
-## CLI 0.166.180 and IDE pairing
+## Public CLI 0.166.180 and IDE pairing
 
-This package is **0.166.180**. Install it with `npm i -g chainlesschain@0.166.180 --registry https://registry.npmjs.org`, restart the host, and run `cc doctor`. The matching IDE versions are Open VSX **0.37.216** and JetBrains **0.4.230**. IDE publishing follows the CLI. [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.180)
+CLI **0.166.180** and Open VSX **0.37.216** are public. JetBrains **0.4.230** is listed and its download has been verified. Both new extensions recommend CLI **0.166.180**. Install with `npm i -g chainlesschain@0.166.180 --registry https://registry.npmjs.org`, restart the host, and run `cc doctor`. [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.180) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.216) · [JetBrains public download](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1233464) · [Upgrade notes](https://docs.chainlesschain.com/chainlesschain/cli-ide-update-2026-12-07-180.html)
 
-The shared CLI provider projection removes verified duplicates from read-only tool results. The new VERIFY01 profile uses the provider's context limit and records metered usage for every request. Independent acceptance determines the task results. The release status is **NOT_PAID_READY**, **NOT_ADMITTED**, and automatic promotion **HOLD**.
+The CLI removes verified duplicate content from read-only tool results before sending them to the model. VERIFY01 uses the provider’s context limit and records metered usage for each request. The exact release commit passed CLI CI and CLI Strict Sandbox on Linux, Windows, and macOS. Release status is **NOT_PAID_READY / NOT_ADMITTED / HOLD**. [Runtime design](https://design.chainlesschain.com/release-runtime-update-2026-12-07-180.html) · [Publication evidence](https://github.com/longfa/chainlesschain/blob/main/docs/research/cli/evidence/release180-public/publication.json)
 
-## Public CLI 0.166.179 and IDE pairing
+Public CLI 0.166.179 passed 4/45 in the completed 36+9 round and 1/9 independent first runs. 36 samples reached the campaign context limit. [Sample results](https://github.com/longfa/chainlesschain/tree/main/docs/research/cli/verify01-lk-public179-20261207)
+
+## Previous public CLI 0.166.179
 
 CLI **0.166.179** and Open VSX **0.37.215** are public. JetBrains **0.4.229** is public and its download has been verified. Both new extensions recommend CLI **0.166.179**. Install with `npm i -g chainlesschain@0.166.179 --registry https://registry.npmjs.org`, restart the host, and run `cc doctor`. [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.179) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.215) · [JetBrains public download](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1233314) · [Upgrade notes](https://docs.chainlesschain.com/chainlesschain/cli-ide-update-2026-12-07-179.html)
 

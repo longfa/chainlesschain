@@ -4,7 +4,7 @@ layout: home
 hero:
   name: ChainlessChain
   text: 去中心化个人 AI 管理平台
-  tagline: "CLI 0.166.179 与 Open VSX 0.37.215 已公开"
+  tagline: "CLI 0.166.180 与 Open VSX 0.37.216 已公开"
   image:
     src: /logo.png
     alt: ChainlessChain Logo
@@ -22,8 +22,8 @@ hero:
 features:
   - icon: ⚠️
     title: 会话恢复与可中断读取
-    details: "安装 CLI 0.166.179，使用 cc doctor 核对 IDE 的 CLI 路径与版本。"
-    link: /chainlesschain/cli-ide-update-2026-12-07-179
+    details: "安装 CLI 0.166.180，使用 cc doctor 核对 IDE 的 CLI 路径与版本。"
+    link: /chainlesschain/cli-ide-update-2026-12-07-180
   - icon: 🔗
     title: CLI / IDE 与桌面目标草稿
     details: "CLI .140 修复损坏工具参数恢复与可信摘要；桌面目标草稿互通仍需匹配客户端构建、显式授权及原生确认，CLI 或插件发布不能替代产品验收。"
@@ -74,8 +74,8 @@ features:
     link: /chainlesschain/desktop-model-governance
   - icon: 🧑‍💻
     title: CLI 和 IDE 配套版本
-    details: "Open VSX 0.37.215 推荐 CLI 0.166.179。JetBrains 0.4.229 已公开上架并完成下载核验。 使用 /model 切换下一轮模型。"
-    link: /chainlesschain/cli-ide-update-2026-12-07-179
+    details: "Open VSX 0.37.216 推荐 CLI 0.166.180。JetBrains 0.4.230 已公开上架并通过下载核验。 使用 /model 切换下一轮模型。"
+    link: /chainlesschain/cli-ide-update-2026-12-07-180
   - icon: 🔐
     title: 安全优先
     details: 本地优先、权限控制、会话恢复、Process Broker、跨平台沙箱与加密配置清单共同保护 Agent 执行边界。
@@ -102,9 +102,9 @@ features:
 
 ## 当前公开版本（2026-12-07）
 
-CLI **0.166.179** 与 Open VSX **0.37.215** 已公开。JetBrains **0.4.229** 已公开上架并完成下载核验。 两个新版插件都推荐 CLI **0.166.179**。 CLI 根据同一自定义端点及会话的已结算用量校准后续输入估算。下一轮 VERIFY01 使用供应商的上下文上限，并记录每次请求的计量用量。
+CLI **0.166.180** 与 Open VSX **0.37.216** 已公开。JetBrains **0.4.230** 已公开上架并通过下载核验。 两个新版插件都推荐 CLI **0.166.180**。 CLI 会从发送给模型的只读工具结果中去除可核对的重复内容。本轮 VERIFY01 使用供应商的上下文上限，并记录每次请求的计量用量。
 
-公开 CLI 0.166.179 的 36+9 验收通过 4/45，独立首次运行通过 1/9。其中 36 项触发本轮的上下文上限。 [逐项结果](https://github.com/longfa/chainlesschain/tree/main/docs/research/cli/verify01-lk-public179-20261207) · [运行时设计](https://design.chainlesschain.com/release-runtime-update-2026-12-07-179.html) · [升级指南](https://docs.chainlesschain.com/chainlesschain/cli-ide-update-2026-12-07-179.html)
+公开 CLI 0.166.179 的 36+9 验收通过 4/45，独立首次运行通过 1/9。其中 36 项触发本轮的上下文上限。 [逐项结果](https://github.com/longfa/chainlesschain/tree/main/docs/research/cli/verify01-lk-public179-20261207) · [运行时设计](https://design.chainlesschain.com/release-runtime-update-2026-12-07-180.html) · [升级指南](https://docs.chainlesschain.com/chainlesschain/cli-ide-update-2026-12-07-180.html)
 
 ## 历史发行与源码核对（2026-11-21）
 

@@ -137,8 +137,8 @@ export default defineConfig({
             link: "/modules/110-agent-platform-release-boundaries",
           },
           {
-            text: "CLI .179 上下文预算",
-            link: "/release-runtime-update-2026-12-07-179",
+            text: "CLI .180 上下文策略",
+            link: "/release-runtime-update-2026-12-07-180",
           },
           {
             text: "CLI .168 交付核对与终态诊断",
