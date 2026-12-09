@@ -44,7 +44,22 @@ test("native preparation backs off only for classpath 429s within the original d
       },
     });
     if (passes) await runPreparation;
-    else await assert.rejects(runPreparation, /exited 1\/null/);
+    else if (logs.at(-1) === rateLimit) {
+      await assert.rejects(runPreparation, (error) => {
+        assert.equal(error.code, "gradle-classpath-http-429");
+        assert.match(error.cause.message, /exited 1\/null/);
+        assert.ok(
+          error.message.endsWith(`HTTP 429 (see ${labels.at(-1)}.log)`),
+        );
+        return true;
+      });
+    } else {
+      await assert.rejects(runPreparation, (error) => {
+        assert.match(error.message, /exited 1\/null/);
+        assert.equal(error.code, undefined);
+        return true;
+      });
+    }
     assert.deepEqual(delays, expectedDelays);
     assert.deepEqual(
       labels,

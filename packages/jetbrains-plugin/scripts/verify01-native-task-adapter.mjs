@@ -30,6 +30,7 @@ import {
 } from "../../cli/src/lib/secure-file-identity.js";
 
 const pkg = fileURLToPath(new URL("../", import.meta.url));
+const GRADLE_RATE_LIMIT = "gradle-classpath-http-429";
 const digest = (bytes) =>
   "sha256:" + createHash("sha256").update(bytes).digest("hex");
 
@@ -53,21 +54,28 @@ export async function prepareNativeUi({
       const log = path.join(outputDir, `${label}.log`);
       const delayMs = (index + 1) * 30000;
       if (
-        index === labels.length - 1 ||
         error.cleanupUnconfirmed ||
         !preparation.closed ||
         !Number.isInteger(code) ||
         code === 0 ||
         preparation.child.signalCode !== null ||
         error.message !== `${stage} exited ${code}/null` ||
-        Date.now() + delayMs >= deadline ||
         (fs.statSync(log, { throwIfNoEntry: false })?.size ?? Infinity) >
           512 * 1024 ||
         !isGradlePreparationRateLimit(fs.readFileSync(log, "utf8"))
       )
         throw error;
-      await wait(delayMs);
-      if (Date.now() >= deadline) throw error;
+      if (index < labels.length - 1 && Date.now() + delayMs < deadline) {
+        await wait(delayMs);
+        if (Date.now() < deadline) continue;
+      }
+      throw Object.assign(
+        new Error(
+          `${error.message}: Gradle classpath dependency download returned HTTP 429 (see ${label}.log)`,
+          { cause: error },
+        ),
+        { code: GRADLE_RATE_LIMIT },
+      );
     }
   }
 }
@@ -632,6 +640,7 @@ export async function runJetBrainsNativeTask({
   } catch (error) {
     result.failure = error.message;
     result.failureStage = stage;
+    if (error.code === GRADLE_RATE_LIMIT) result.failureCode = error.code;
     if (error.cleanupUnconfirmed) {
       result.cleanupUnconfirmed = true;
       result.cleanupFailure = error.cleanupFailure || error.message;

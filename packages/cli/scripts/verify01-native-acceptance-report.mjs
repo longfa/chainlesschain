@@ -122,7 +122,14 @@ export function collectNativeAcceptance({
         generationPassed: row.generationPassed,
         candidateAcceptancePassed: row.candidateAcceptancePassed,
         passed: row.passed,
-        generationFailure: row.model?.failureCategory ?? null,
+        generationFailure:
+          (row.host?.failureStage === "host_preparation" &&
+            row.host.failureCode) ||
+          row.model?.failureCategory ||
+          null,
+        ...(row.host?.failureStage
+          ? { generationFailureStage: row.host.failureStage }
+          : {}),
         failure: row.failure ?? row.check?.detail ?? null,
         diagnostics: row.check?.failure ?? null,
         setupReceiptDigest: row.setup?.receiptDigest ?? null,

@@ -134,6 +134,33 @@ test("an explicit macOS substitute binds the original task and actual host", (t)
   assert.throws(() => collectNativeAcceptance(f.options));
 });
 
+test("pre-model host failure survives an empty model trace in the report", (t) => {
+  const f = fixture(t);
+  Object.assign(f.row, {
+    generationPassed: false,
+    candidateAcceptancePassed: false,
+    passed: false,
+    host: {
+      passed: false,
+      failureCode: "gradle-classpath-http-429",
+      failureStage: "host_preparation",
+    },
+    model: { failureCategory: "no-result-event" },
+  });
+  f.save();
+  const [sample] = collectNativeAcceptance(f.options).samples;
+  assert.equal(sample.passed, false);
+  assert.equal(sample.generationFailure, "gradle-classpath-http-429");
+  assert.equal(sample.generationFailureStage, "host_preparation");
+
+  delete f.row.host.failureCode;
+  delete f.row.host.failureStage;
+  f.save();
+  const [olderSample] = collectNativeAcceptance(f.options).samples;
+  assert.equal(olderSample.generationFailure, "no-result-event");
+  assert.equal(olderSample.generationFailureStage, undefined);
+});
+
 test("substituted identities, unexpected samples and duplicates are rejected", (t) => {
   const f = fixture(t);
   f.summary.deliverySourceCommit = "d".repeat(40);

@@ -18,6 +18,7 @@ import {
   LK_PUBLIC_ASSERTION_POLICY,
   LK_SOURCE_FIXTURE_POLICY,
   LK_DELIVERY_FIXTURE_POLICY,
+  LK_BEHAVIOR_REPLAY_POLICY,
   LK_WIDER_CONTEXT_BUDGETS,
   LK_WIDER_CONTEXT_ID,
   LK_CONTEXT_65536_BUDGETS,
@@ -25,6 +26,7 @@ import {
   LK_PROVIDER_CONTEXT_BUDGETS,
   LK_PROVIDER_CONTEXT_ID,
   lkFollowupGuidance,
+  lkPlanningContextWindow,
 } from "../scripts/verify01-lk-followup.mjs";
 import {
   assertNativeProviderIdentity,
@@ -232,6 +234,41 @@ test("delivery fixture guidance keeps the provider window and historical prompts
   next.lkFollowup.id = next.cohort.id = LK_CONTEXT_65536_ID;
   next.diagnosticExecution = { contextWindowTokens: 65536 };
   assert.throws(() => nativeExecutionBudgets(next, "lk"), /prompt policy/);
+});
+
+test("replay guidance targets observed coverage gaps without changing frozen prompts or provider context", () => {
+  const historical = structuredClone(manifest);
+  historical.lkFollowup.id = historical.cohort.id = LK_PROVIDER_CONTEXT_ID;
+  historical.lkFollowup.budgets = LK_EXTENDED_OUTPUT_BUDGETS;
+  historical.diagnosticExecution = { contextPolicy: "provider" };
+  historical.lkFollowup.promptPolicy = LK_DELIVERY_FIXTURE_POLICY;
+  const next = structuredClone(historical);
+  next.lkFollowup.promptPolicy = LK_BEHAVIOR_REPLAY_POLICY;
+
+  for (const [taskId, expectation] of [
+    ["verify-03", /actual pricing result shape/],
+    ["verify-04", /public usage aggregator/],
+    ["verify-06", /real task decomposition/],
+    ["verify-08", /alternate existing parent/],
+    ["verify-09", /metadata of individual items/],
+    ["verify-11", /same persisted question snapshot/],
+    ["verify-25", /appears in the directory/],
+    ["verify-28", /draftFields descriptors/],
+    ["verify-30", /image inspection succeeds/],
+    ["verify-33", /at least two attachments/],
+    ["verify-35", /terminal bad-request condition/],
+  ]) {
+    assert.doesNotMatch(
+      lkFollowupGuidance(historical, "lk", taskId, "task"),
+      expectation,
+    );
+    assert.match(lkFollowupGuidance(next, "lk", taskId, "task"), expectation);
+  }
+  assert.deepEqual(
+    nativeExecutionBudgets(next, "lk"),
+    LK_PROVIDER_CONTEXT_BUDGETS,
+  );
+  assert.equal(lkPlanningContextWindow(next.lkFollowup.id), undefined);
 });
 
 test("opt-in LK assertions exercise each public operation and verify unknown fixture membership", () => {

@@ -57,3 +57,25 @@ Windows JetBrains 首次运行生成的定价测试假设 `estimateCost()` 返�
 - `verify-30` 首次运行第 12 次请求出现 LK 上游流错误。隔离复跑未通过。原版基线 21/21，候选 4/4。行为对照触发普通异常，正向用例没有将该调用包在断言中。[复跑](https://github.com/longfa/chainlesschain/actions/runs/47844578274) · [独立验收](https://github.com/longfa/chainlesschain/actions/runs/47844578274/artifacts/16073161639)
 - `first-run-linux-vscode` 首次运行第 35 次请求出现 LK 上游流错误。隔离复跑通过。[复跑](https://github.com/longfa/chainlesschain/actions/runs/47844596891) · [独立验收](https://github.com/longfa/chainlesschain/actions/runs/47844596891/artifacts/16072842513)
 - `first-run-linux-jetbrains` 首次运行Gradle 下载依赖时连续收到 HTTP 429，模型未启动。隔离复跑未通过。原版基线 31/31。候选用例替换了整个分解方法，同时要求其内部模型回调发生，正向用例失败。[复跑](https://github.com/longfa/chainlesschain/actions/runs/47846037435) · [独立验收](https://github.com/longfa/chainlesschain/actions/runs/47846037435/artifacts/16073767883)
+
+## 2026-12-09 工程复核
+
+按上表的 15 个失败样本复核了原始交付、隔离复跑和行为对照。原轮成绩仍为 30/45。本次结果来自离线复跑和归档回放，完整 45 样本尚未重新运行。
+
+| 触发样本                                  | 修复和复测结果                                                                                                                                                                             |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `verify-03`                               | 补齐已知模型和未列出的 Opus 代际。归档夹具修正后 4/4 通过，定价行为对照检出 1 条断言失败。                                                                                                 |
+| `verify-08`、`first-run-darwin-vscode`    | 对同一个分支内容，核对匹配的父会话和另一个确实存在的父会话。当前 `verify-08.test.js` 覆盖两种来源。                                                                                        |
+| `verify-09`、`first-run-darwin-jetbrains` | 保持内容和序号一致，单独改变压缩后的逐项来源摘要。归档夹具修正后分别为 4/4 和 2/2，行为对照各检出 1 条断言失败。                                                                           |
+| `verify-11`                               | 同一个持久化快照在原会话成功恢复，在另一个会话被拒绝。当前源码两个对照均符合预期。                                                                                                         |
+| `verify-25`                               | 正向夹具 3/3 通过。两种草稿丢失场景现在先检查草稿存在，按预期在对应断言失败。                                                                                                              |
+| `verify-28`                               | 补齐 VS Code 实际发送的 `draftFields` 后从 0/4 提升到 4/4。迟到快照覆盖新编辑的对照检出 `input` 和 `change` 两个失败。                                                                     |
+| `verify-30`                               | LK 第 12 次请求的流错误有本地回放覆盖。完整 APNG 夹具复核累计画布像素和备用画布帧数，基线 3/3，两种归档行为对照分别命中 1 条断言。                                                         |
+| `verify-33`                               | 两张附件分别可用、合计恰好 20 MiB 和超出 1 字节的四个对照均符合预期。                                                                                                                      |
+| `verify-35`                               | 将终止错误改为 HTTP 400，保留模型不存在时的回退对照。修正夹具 27/27 通过。                                                                                                                 |
+| `first-run-win32-jetbrains`               | 按真实定价返回值检查 `matched`、`free`、费率和总价。夹具 5/5，行为对照检出 1 条断言失败。                                                                                                  |
+| `first-run-linux-cli`                     | 补充 `aggregateUsage` 到 `priceRollup` 的公开调用回归。相同未缓存输入下，缓存变化使总输入在 272,000 上下分桶，两桶和实际费用均通过校验。                                                   |
+| `first-run-linux-vscode`                  | 原始第 35 次请求在 LK 流内失败。归档隔离复跑通过，本地 broker 重放该错误并验证保留错误证据。                                                                                               |
+| `first-run-linux-jetbrains`               | 回放三次 Gradle 准备日志，保留 `host_preparation`、`gradle-classpath-http-429` 和最终日志文件，模型请求数为 0。保留真实分解方法后，隔离复跑的候选夹具基线 2/2，行为对照检出 1 条断言失败。 |
+
+后续 provider-context 清单可显式选择 `source-verified-behavioral-controls-v7` 作为 `lkFollowup.promptPolicy`。该策略使用服务商的上下文限制，沿用逐请求 usage 和服务商错误证据。

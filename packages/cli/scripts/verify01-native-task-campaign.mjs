@@ -1648,6 +1648,7 @@ export async function runNativeCampaign(options) {
         failure: result.failure || null,
         restartRequired: entry !== "cli",
         ...(result.failureCode ? { failureCode: result.failureCode } : {}),
+        ...(result.failureStage ? { failureStage: result.failureStage } : {}),
         ...(result.candidateCheckpoint
           ? { candidateCheckpoint: result.candidateCheckpoint }
           : {}),

@@ -18,6 +18,8 @@ export const LK_SOURCE_FIXTURE_POLICY =
   "source-verified-behavioral-controls-v5";
 export const LK_DELIVERY_FIXTURE_POLICY =
   "source-verified-behavioral-controls-v6";
+export const LK_BEHAVIOR_REPLAY_POLICY =
+  "source-verified-behavioral-controls-v7";
 export const LK_FOLLOWUP_BUDGETS = Object.freeze({
   modelTurns: 40,
   physicalRequests: 48,
@@ -113,7 +115,9 @@ export function lkFollowupBudgets(manifest, provider) {
       ...(providerContext || profile.id === LK_CONTEXT_65536_ID
         ? [LK_SOURCE_FIXTURE_POLICY]
         : []),
-      ...(providerContext ? [LK_DELIVERY_FIXTURE_POLICY] : []),
+      ...(providerContext
+        ? [LK_DELIVERY_FIXTURE_POLICY, LK_BEHAVIOR_REPLAY_POLICY]
+        : []),
     ].includes(profile.promptPolicy),
     "unknown LK follow-up prompt policy",
   );
@@ -193,6 +197,31 @@ const deliveryFixtureControls = Object.freeze({
     "Check the fallback's returned values and selected route. Compare returned data structurally when the API adds route metadata. Independently assert which provider calls occurred and which classified errors reached the caller.",
 });
 
+const behaviorReplayControls = Object.freeze({
+  "verify-03":
+    "Verify a released model and an unsupported generation for each provider family named by the task. Read the actual pricing result shape before asserting the unsupported case.",
+  "verify-04":
+    "Run the public usage aggregator over the request rows before calculating the charge. Keep uncached input equal and vary cached input across the actual request threshold. Compare the aggregated buckets and their expected costs.",
+  "verify-06":
+    "Keep the real task decomposition and dispatch methods in the test. Stub their external model or notification callbacks. Show the admitted control calls the dependency and the denied control stops before it.",
+  "verify-08":
+    "Exercise both the correct parent and an alternate existing parent. Hold the branch body constant for the rejection case and prove that the alternate parent cannot reuse another parent's history.",
+  "verify-09":
+    "Check the history-origin metadata of individual items on the compaction path, in addition to the cutoff and page shape. Build a valid item first, then change only its origin evidence.",
+  "verify-11":
+    "Take the same persisted question snapshot through restoration in its own session and in a different existing session. Verify the actual restored record or rejection for each, including after readback.",
+  "verify-25":
+    "Assert that publication returned the expected error and that the durable draft still appears in the directory before reading its metadata or opening it for recovery.",
+  "verify-28":
+    "Build the render message through the host's question-field adapter or include its draftFields descriptors derived from the actual schema. Show that the untouched positive form produces the expected stable keys before testing deferred updates.",
+  "verify-30":
+    "Use complete animation containers with valid frame records and encoded image data. Assert that image inspection succeeds and reports the expected counts at each accepted boundary. At the first rejected value, assert the specific frame or pixel budget error from the same entry point.",
+  "verify-33":
+    "Drive at least two attachments through the host validation handshake. Keep the valid first attachment constant, then test the assembled byte total at the limit and one step over. Assert the dispatch and preview state in both cases.",
+  "verify-35":
+    "Check model-endpoint not-found behavior separately from a terminal bad-request condition. Verify both the status and endpoint that produced the error before asserting fallback call counts.",
+});
+
 export function lkFollowupGuidance(manifest, provider, taskId, sampleKind) {
   if (!lkFollowupBudgets(manifest, provider)) return "";
   const original = `\nFollow-up execution policy ${manifest.lkFollowup.id} (a separate cohort; historical results are unchanged).
@@ -207,7 +236,10 @@ ${controls[taskId] || "Cover every stated behavior using source-verified positiv
     sampleKind === "first-run"
       ? "\nFor this independent first run, establish one working positive fixture from the source before composing the edge cases. Trace its real call path and fixture dependencies before reusing it for each rejection check."
       : "";
+  const behaviorReplay =
+    manifest.lkFollowup.promptPolicy === LK_BEHAVIOR_REPLAY_POLICY;
   const deliveryFixture =
+    behaviorReplay ||
     manifest.lkFollowup.promptPolicy === LK_DELIVERY_FIXTURE_POLICY;
   const sourceFixture =
     deliveryFixture ||
@@ -223,6 +255,10 @@ ${controls[taskId] || "Cover every stated behavior using source-verified positiv
     deliveryFixture && deliveryFixtureControls[taskId]
       ? `\n${deliveryFixtureControls[taskId]}`
       : "";
+  const behaviorReplayReadback =
+    behaviorReplay && behaviorReplayControls[taskId]
+      ? `\n${behaviorReplayControls[taskId]}`
+      : "";
   const requirementReadback = publicAssertions
     ? "\nBefore writing, map each public acceptance requirement to the public operation and observable assertion that will exercise it. Before delivery, locate each call and assertion in the saved candidate. Add the missing case when the candidate covers only setup or a related operation. For a numeric boundary test, calculate and assert the total of the assembled fixture, then vary only the tested quantity across the limit."
     : "";
@@ -234,7 +270,7 @@ ${controls[taskId] || "Cover every stated behavior using source-verified positiv
     manifest.lkFollowup.promptPolicy === LK_FIXTURE_READBACK_POLICY
       ? "\n- After a setup operation intended to change persisted state, read it back through its authoritative API and check that the intended value actually changed before testing a cache or projection. Keep immutable identity fields fixed and use a supported state transition. For provenance tests, validate both fixtures' content and structure before introducing the one identity mismatch."
       : "";
-  return `${original}${requirementReadback}${sourceFixtureReadback}${deliveryFixtureReadback}
+  return `${original}${requirementReadback}${sourceFixtureReadback}${deliveryFixtureReadback}${behaviorReplayReadback}
 
 Candidate readback before delivery:
 - Check each non-local JavaScript identifier against its import or declaration and each import against the deliverable's own directory.
