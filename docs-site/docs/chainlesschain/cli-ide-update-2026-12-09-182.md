@@ -24,6 +24,8 @@ cc doctor
 
 IDE 使用同一 CLI 处理模型请求、任务恢复和工具执行。部署到指定域名时，CLI 会从项目脚本、配置或 SSH 别名解析服务器与应用，通过已知 SSH 主机执行部署，再通过指定域名验证应用。[SSH 修改](https://github.com/longfa/chainlesschain/commit/077aa2c364)
 
+主线 `2370a82ce3` 在恢复任务时优先检索相关文件的位置、片段范围和版本。公开版 CLI 的构建提交为 `1ca0bf1604`。 [任务记录和恢复](./ide-task-worklog)
+
 ## 配置参考
 
 LK 默认每隔 60 秒重试符合条件的请求。在启动 CLI 前设置 `CC_LK_RETRY_SECONDS=20` 可改为 20 秒。服务端返回更长的 `Retry-After` 时，以服务端为准。[LK 配置](https://github.com/longfa/chainlesschain/blob/main/docs/configuration/lk-api-channel.md)
