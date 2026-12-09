@@ -200,7 +200,10 @@ import {
   recordSessionBudgetUsage,
   rejectSessionBudgetUsageUnknown,
 } from "../lib/session-budget-usage.js";
-import { classifyStreamRetryReason } from "../lib/stream-retry.js";
+import {
+  formatLkRetryNotice,
+  streamRetryObservation,
+} from "../lib/stream-retry.js";
 import {
   SideEffectLedger,
   reconcileSideEffects,
@@ -4256,17 +4259,19 @@ async function runAgentHeadlessStreamInWorkspace(
       emit({
         type: "stream_retry",
         attempt,
-        message: "API connection dropped — retrying",
+        message:
+          formatLkRetryNotice(telemetry.retryDelayMs) ||
+          "API connection dropped — retrying",
       });
       if (persist) {
         try {
-          store.appendLlmRetryCompact(sessionId, {
-            attempt,
-            durationMs: telemetry.durationMs,
-            provider: telemetry.provider || provider,
-            model: telemetry.model || model,
-            reason: classifyStreamRetryReason(error),
-          });
+          store.appendLlmRetryCompact(
+            sessionId,
+            streamRetryObservation(attempt, error, telemetry, {
+              provider,
+              model,
+            }),
+          );
         } catch (persistenceError) {
           throw markRuntimeLedgerPersistenceError(persistenceError);
         }

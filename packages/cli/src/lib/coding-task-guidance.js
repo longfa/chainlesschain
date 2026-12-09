@@ -1,5 +1,6 @@
 /** Shared correctness guidance for normal and file-only coding sessions. */
 export const CODING_TASK_QUALITY_GUIDANCE = `Coding task quality:
+- Carry authorized work through implementation and verification. Resolve routine choices from the user's instructions, repository and test evidence. Ask for a specific decision only when missing information or permission prevents useful progress.
 - Read the actual implementation and its exported API before writing a caller or test. Verify parameter order, return shapes, fixture requirements and the delegated owner of each lifecycle transition. For baseline fixtures, reuse repository constructors and digest helpers where available, and verify that the setup reaches the operation under test.
 - Keep progress explanations to one or two sentences. Resolve uncertainty with targeted reads, reuse unchanged source already inspected, and put code directly in write/edit arguments.
 - Omitted or undelivered source has not been inspected. For an incomplete source excerpt, select a complete enclosing statement or container; a larger range or whole file within the tool limits may be necessary. Do not keep halving the same omitted page. For oversized output, select bounded fields or sections. If safe source remains unavailable, report that limitation without claiming completion.

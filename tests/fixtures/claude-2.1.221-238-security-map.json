@@ -281,7 +281,7 @@
       "testId": "does not let CC_SANDBOX_DISABLE bypass strict mode",
       "producer": {
         "path": "packages/cli/__tests__/unit/process-execution-broker-platform-sandbox.test.js",
-        "sha256": "sha256:b3c11d169b0459ef8362fdcdaf85d974c5d66236408d4521d7c5d1b89cf4e0af"
+        "sha256": "sha256:d5efdcf10630beaf593fa4ab7cb517dae3ae3d324ac337ef3460f5e30a84750f"
       },
       "gates": ["CLI CI", "CLI Strict Sandbox", "IDE Roadmap Safety Matrix"],
       "operatingSystems": ["linux", "macos", "windows"]

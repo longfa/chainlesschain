@@ -1,4 +1,7 @@
-import { providerFetch } from "./formal-budget-provider-scope.js";
+import {
+  hasFormalBudgetProviderScope,
+  providerFetch,
+} from "./formal-budget-provider-scope.js";
 /**
  * Chat Core — transport-independent streaming chat logic
  *
@@ -29,6 +32,9 @@ import {
   cancelProviderStreamReader,
   createChatCompletionsStreamError,
   isRetryableStreamError,
+  resolveLkOutageRetryDelay,
+  resolveLkOutageRetryInterval,
+  resolveLkOutageRetryLimit,
   STREAM_RETRY_BASE_MS,
   resolveStreamRetryMax,
   captureStreamRetryMetadata,
@@ -275,7 +281,9 @@ export async function streamOpenAI(
       `${normalizeProviderBaseUrl(baseUrl)}/chat/completions`,
       {
         method: "POST",
-        ...(options.requirePreDispatch ? { redirect: "error" } : {}),
+        ...(options.requirePreDispatch || options.lkOutageIntervalMs
+          ? { redirect: "error" }
+          : {}),
         headers: {
           "Content-Type": "application/json",
           ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
@@ -299,13 +307,14 @@ export async function streamOpenAI(
       ? new Error(
           `API request stalled (no response in ${STREAM_STALL_MS / 1000}s)`,
         )
-      : options.requirePreDispatch
+      : options.requirePreDispatch || options.lkOutageIntervalMs
         ? markProviderConnectFailure(e)
         : e;
   }
 
   if (!response.ok) {
     guard.stop();
+    if (options.lkOutageIntervalMs) cancelProviderStreamReader(response.body);
     throw attachStreamRetryMetadata(
       new Error(`API error: ${response.status} ${response.statusText}`),
       captureStreamRetryMetadata(response),
@@ -433,6 +442,7 @@ export async function streamAnthropic(
       `${normalizeProviderBaseUrl(baseUrl)}/messages`,
       {
         method: "POST",
+        ...(options.lkOutageIntervalMs ? { redirect: "error" } : {}),
         headers: {
           "Content-Type": "application/json",
           "x-api-key": apiKey,
@@ -456,11 +466,14 @@ export async function streamAnthropic(
       ? new Error(
           `Anthropic request stalled (no response in ${STREAM_STALL_MS / 1000}s)`,
         )
-      : e;
+      : options.lkOutageIntervalMs
+        ? markProviderConnectFailure(e)
+        : e;
   }
 
   if (!response.ok) {
     guard.stop();
+    if (options.lkOutageIntervalMs) cancelProviderStreamReader(response.body);
     throw attachStreamRetryMetadata(
       new Error(`Anthropic error: ${response.status} ${response.statusText}`),
       captureStreamRetryMetadata(response),
@@ -574,6 +587,7 @@ export async function streamGemini(
       geminiGenerateContentUrl(baseUrl, model, { stream: true }),
       {
         method: "POST",
+        ...(options.lkOutageIntervalMs ? { redirect: "error" } : {}),
         headers: {
           "Content-Type": "application/json",
           "x-goog-api-key": apiKey,
@@ -590,11 +604,14 @@ export async function streamGemini(
       ? new Error(
           `Gemini request stalled (no response in ${STREAM_STALL_MS / 1000}s)`,
         )
-      : error;
+      : options.lkOutageIntervalMs
+        ? markProviderConnectFailure(error)
+        : error;
   }
 
   if (!response.ok || !response.body) {
     guard.stop();
+    if (options.lkOutageIntervalMs) cancelProviderStreamReader(response.body);
     throw attachStreamRetryMetadata(
       new Error(`Gemini error: ${response.status} ${response.statusText}`),
       captureStreamRetryMetadata(response),
@@ -690,6 +707,11 @@ export async function streamGemini(
 export async function* chatStream(messages, options) {
   assertCustomProviderConnection(options.provider, options);
   const { provider, model, baseUrl, apiKey, sessionId } = options;
+  const lkOutageIntervalMs =
+    provider === "ollama" || hasFormalBudgetProviderScope()
+      ? null
+      : resolveLkOutageRetryInterval(baseUrl);
+  const requestOptions = { ...options, lkOutageIntervalMs };
 
   // Token queue + waiter promise. onToken (called synchronously by each
   // streamX impl per delta) pushes onto the queue and wakes the generator
@@ -757,7 +779,7 @@ export async function* chatStream(messages, options) {
         onToken,
         onUsage,
         options.onStall,
-        options,
+        requestOptions,
       );
   } else if (provider === "gemini") {
     const providerDef = BUILT_IN_PROVIDERS.gemini;
@@ -781,7 +803,7 @@ export async function* chatStream(messages, options) {
         onToken,
         onUsage,
         options.onStall,
-        options,
+        requestOptions,
       );
   } else {
     const providerDef = resolveProviderDefinition(provider);
@@ -803,7 +825,7 @@ export async function* chatStream(messages, options) {
         onToken,
         onUsage,
         options.onStall,
-        { ...options, requirePreDispatch: provider === "custom" },
+        { ...requestOptions, requirePreDispatch: provider === "custom" },
       );
   }
 
@@ -814,30 +836,34 @@ export async function* chatStream(messages, options) {
     try {
       // Budget honors CC_MAX_RETRIES / CLAUDE_CODE_MAX_RETRIES (capped 15),
       // same as the agent path.
-      const maxRetries = resolveStreamRetryMax();
+      const maxRetries = lkOutageIntervalMs
+        ? resolveLkOutageRetryLimit()
+        : resolveStreamRetryMax();
       let attempt = 0;
       for (;;) {
         throwIfAborted(options.signal);
         try {
           return await providerCall();
         } catch (err) {
-          // Retry ONLY a transient connection drop that hit before any token
-          // reached the user (tokensEmitted === 0) — otherwise the re-issue
-          // would duplicate the visible answer. Mirrors agent-core's
-          // zero-output retry safety (cc agent parity). Stall aborts (180s) and
-          // HTTP/auth errors are not retryable and surface immediately.
-          if (
-            attempt >= maxRetries ||
-            tokensEmitted > 0 ||
-            (provider === "custom" && !providerRequestWasNotSent(err)) ||
-            !isRetryableStreamError(err, options.signal)
+          // Reissuing a request after any visible token duplicates output.
+          // LK extends recovery to explicit service-unavailable responses.
+          if (attempt >= maxRetries || tokensEmitted > 0) throw err;
+          let delayMs;
+          if (lkOutageIntervalMs) {
+            delayMs = resolveLkOutageRetryDelay(
+              err,
+              lkOutageIntervalMs,
+              options.signal,
+            );
+          } else if (
+            (provider !== "custom" || providerRequestWasNotSent(err)) &&
+            isRetryableStreamError(err, options.signal)
           ) {
-            throw err;
+            delayMs = resolveStreamRetryDelay(err, attempt + 1, {
+              baseDelayMs: STREAM_RETRY_BASE_MS,
+            });
           }
-          const delayMs = resolveStreamRetryDelay(err, attempt + 1, {
-            baseDelayMs: STREAM_RETRY_BASE_MS,
-          });
-          if (delayMs === null) throw err;
+          if (delayMs == null) throw err;
           attempt++;
           if (typeof options.onStreamRetry === "function") {
             try {

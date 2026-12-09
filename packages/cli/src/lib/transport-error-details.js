@@ -46,6 +46,12 @@ const CONNECT_FAILURES = new Set([
   "ENETUNREACH",
   "UND_ERR_CONNECT_TIMEOUT",
 ]);
+const STREAM_FAILURE_CATEGORIES = new Set([
+  "upstream_failure",
+  "quota_exhausted",
+  "rate_limited",
+  "unknown",
+]);
 const beforeDispatch = new WeakSet();
 const unknownOutcome = new WeakSet();
 
@@ -82,6 +88,58 @@ export function describeProviderFailure(error, providerDetails) {
     stage: "request_transport",
     request_state: providerRequestWasNotSent(error) ? "not_sent" : "unknown",
   };
+}
+
+/** Evidence for the usage ledger, without upstream text or request identifiers. */
+export function snapshotProviderFailure(error, providerDetails) {
+  const failure = describeProviderFailure(error, providerDetails);
+  if (!failure) return undefined;
+  const transport = transportErrorDetails(error);
+  return projectProviderFailure({
+    ...failure,
+    http_status: data(error, "status"),
+    transport_code: transport?.causeCode || transport?.code,
+    stream_category: data(providerDetails, "category"),
+    output_received: data(providerDetails, "outputReceived"),
+  });
+}
+
+/** Project again when persisting supplied events or reading historical rows. */
+export function projectProviderFailure(value) {
+  const stage = data(value, "stage");
+  const requestState = data(value, "request_state");
+  if (stage === "provider_request" && requestState === "response_received") {
+    const status = data(value, "http_status");
+    const category = data(value, "stream_category");
+    const outputReceived = data(value, "output_received");
+    return {
+      stage,
+      request_state: requestState,
+      ...(Number.isInteger(status) && status >= 400 && status <= 599
+        ? { http_status: status }
+        : {}),
+      ...(STREAM_FAILURE_CATEGORIES.has(category)
+        ? {
+            stream_category: category,
+            ...(typeof outputReceived === "boolean"
+              ? { output_received: outputReceived }
+              : {}),
+          }
+        : {}),
+    };
+  }
+  if (
+    stage === "request_transport" &&
+    (requestState === "not_sent" || requestState === "unknown")
+  ) {
+    const code = data(value, "transport_code");
+    return {
+      stage,
+      request_state: requestState,
+      ...(CODES.has(code) ? { transport_code: code } : {}),
+    };
+  }
+  return undefined;
 }
 
 // Never invoke accessors, coercion hooks or Proxy traps. Native Error.name is

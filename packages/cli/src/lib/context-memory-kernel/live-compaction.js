@@ -12,7 +12,10 @@ import {
   planContext,
 } from "@chainlesschain/context-memory-kernel";
 import { sessionExists } from "../../harness/jsonl-session-store.js";
-import { isLocalCompactionResult } from "../../harness/prompt-compressor.js";
+import {
+  estimateMessagesTokens,
+  isLocalCompactionResult,
+} from "../../harness/prompt-compressor.js";
 import {
   buildExtractiveHandoff,
   formatStructuredHandoff,
@@ -24,7 +27,6 @@ import {
 } from "./message-adapter.js";
 import { JsonlSessionContextPort } from "./jsonl-session-context-port.js";
 import { createCliContextMemoryRuntime } from "./runtime.js";
-import { imageTransportEstimate } from "../image-token-estimate.js";
 import { fileReadProgressBody } from "../read-file-page.js";
 import { projectRuntimeTokenUsage } from "../runtime-usage-ledger.js";
 import { isCompactionHostBase } from "../compaction-host-provenance.js";
@@ -44,34 +46,14 @@ export function getRejectedCompactionUsage(error) {
     : null;
 }
 
-function estimatedTokens(messages) {
-  return Math.max(
-    0,
-    (Array.isArray(messages) ? messages : []).reduce((total, message) => {
-      const content =
-        typeof message?.content === "string"
-          ? message.content
-          : JSON.stringify(message?.content ?? "");
-      const image = imageTransportEstimate([message]);
-      return (
-        total +
-        Math.max(
-          1,
-          Math.ceil((Buffer.byteLength(content, "utf8") - image.bytes) / 4) +
-            image.tokens,
-        )
-      );
-    }, 0),
-  );
+function contextTokens(items) {
+  return items.reduce((total, item) => total + item.tokenEstimate, 0);
 }
 
 function compactionStats(event, outputMessages, summaryStats, trigger) {
   const originalMessages = Number(event.metadata?.inputMessageCount) || 0;
   const originalTokens = Number(event.metadata?.originalTokens) || 0;
-  const compressedTokens = event.outputItems.reduce(
-    (total, item) => total + item.tokenEstimate,
-    0,
-  );
+  const compressedTokens = estimateMessagesTokens(outputMessages);
   return {
     ...(summaryStats || {}),
     strategy: event.strategy,
@@ -455,20 +437,14 @@ export async function compactLiveMessagesCanonical(
     throw error;
   }
   if (persistentSession) {
-    const authority =
-      verifiedAuthoritySnapshot ||
-      (await runtime.sessionPort.readSnapshot(sessionId));
-    const inputItems = messagesToContextItems(messages, {
-      sessionId,
-      allowExternalization: true,
-      requiredUserMessages,
-    });
+    verifiedAuthoritySnapshot ??=
+      await runtime.sessionPort.readSnapshot(sessionId);
     const inputDigest = canonicalDigest(
-      inputItems.map((item) => item.digest),
+      initialItems.map((item) => item.digest),
       "chainlesschain.cli-live-message-set/v1",
     );
     const authorityDigest = canonicalDigest(
-      authority.items.map((item) => item.digest),
+      verifiedAuthoritySnapshot.items.map((item) => item.digest),
       "chainlesschain.cli-live-message-set/v1",
     );
     if (inputDigest !== authorityDigest) {
@@ -483,15 +459,18 @@ export async function compactLiveMessagesCanonical(
   const provider = options.provider || "provider.local";
   const model = options.model || "default";
   const memoryRevision = await runtime.memoryPort.getRevision();
-  const compactionPolicy = {
-    ...kernelBudget(
-      compressor,
-      messagesToContextItems(
-        ephemeralMessages.map(({ message }) => message),
-        { sessionId, allowExternalization: false },
-      ).reduce((total, item) => total + item.tokenEstimate, 0),
-      messages,
+  const originalTokens = estimateMessagesTokens(messages);
+  const ephemeralTokens = contextTokens(
+    messagesToContextItems(
+      ephemeralMessages.map(({ message }) => message),
+      {
+        sessionId,
+        allowExternalization: false,
+      },
     ),
+  );
+  const compactionPolicy = {
+    ...kernelBudget(compressor, ephemeralTokens, messages),
     sink: provider,
     scopeAdmissions: [{ scope: "session", scopeId: sessionId }],
     policyVersion: "cli-context-policy-v1",
@@ -499,6 +478,53 @@ export async function compactLiveMessagesCanonical(
     memoryRevision,
     now: operationNow,
   };
+  // A message-count trigger can fire even when every context item fits.
+  // Preserve previously recorded operations (including pending paid usage)
+  // and use the same planner as settlement before skipping a fresh write.
+  if (
+    trigger === "auto" &&
+    contextTokens(initialItems) + ephemeralTokens <=
+      compactionPolicy.modelWindowTokens -
+        compactionPolicy.reservedOutputTokens &&
+    !(await runtime.sessionPort.readCompactionOperation(operationId))
+  ) {
+    const snapshot =
+      verifiedAuthoritySnapshot ||
+      (await runtime.sessionPort.readSnapshot(sessionId));
+    const plan = planContext({
+      ...compactionPolicy,
+      items: initialItems,
+      sessionHead: snapshot.head,
+    });
+    if (
+      plan.dropped.length === 0 &&
+      isDeepStrictEqual(
+        contextItemsToMessages(plan.selected, { sessionId }),
+        messages,
+      )
+    ) {
+      for (const binding of requiredUserBindings)
+        resolveTaskBinding(messagesInput, binding);
+      const liveTokens = estimateMessagesTokens(liveMessages);
+      return {
+        messages: liveMessages,
+        stats: {
+          strategy: "none",
+          originalMessages: liveMessages.length,
+          compressedMessages: liveMessages.length,
+          originalTokens: liveTokens,
+          compressedTokens: liveTokens,
+          saved: 0,
+        },
+        receipt: {
+          status: "unchanged",
+          operationId,
+          sessionId,
+          inputHead: snapshot.head,
+        },
+      };
+    }
+  }
   let settledOutputItems = null;
   {
     const appendCompaction = runtime.sessionPort.appendCompaction.bind(
@@ -567,7 +593,7 @@ export async function compactLiveMessagesCanonical(
       allowFallback: false,
       metadata: {
         inputMessageCount: messages.length,
-        originalTokens: estimatedTokens(messages),
+        originalTokens,
         trigger,
         provider,
         model,
@@ -727,6 +753,8 @@ export async function compactLiveMessagesCanonical(
   requiredUserBindings.forEach((_, index) => {
     advanceTaskBinding(options.requiredUserBindings[index], restoredMessages);
   });
+  const liveTokens = estimateMessagesTokens(liveMessages);
+  const compressedTokens = estimateMessagesTokens(restoredMessages);
   return {
     messages: restoredMessages,
     stats: {
@@ -735,12 +763,9 @@ export async function compactLiveMessagesCanonical(
         receipt.status === "degraded" ? "deterministic-fallback" : "canonical",
       originalMessages: liveMessages.length,
       compressedMessages: restoredMessages.length,
-      originalTokens: estimatedTokens(liveMessages),
-      compressedTokens: estimatedTokens(restoredMessages),
-      saved: Math.max(
-        0,
-        estimatedTokens(liveMessages) - estimatedTokens(restoredMessages),
-      ),
+      originalTokens: liveTokens,
+      compressedTokens,
+      saved: Math.max(0, liveTokens - compressedTokens),
       canonicalAlreadySettled: true,
       canonicalReceipt: receipt,
     },

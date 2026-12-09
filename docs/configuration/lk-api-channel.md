@@ -1,7 +1,7 @@
 # LK API 聚合渠道
 
 平台文档已列出 [GPT-6.2 Sol](https://chainlesschain.net/apidoc#model/gpt-6.2-sol) 和 [GPT-6.2 Astra](https://chainlesschain.net/apidoc#model/gpt-6.2-astra)，两者支持 OpenAI Chat Completions 和 Responses。
-主地址 `https://api.vv666.ai`，备用 `https://api.lk666.ai`，手动切换地址；不会自动重发生成请求。
+主地址 `https://api.vv666.ai`，备用 `https://api.lk666.ai`，地址由用户选择。
 
 CLI **0.166.161** 已在 npm 公开。配套 IDE 为 Open VSX **0.37.196** 和 JetBrains **0.4.211**。[更新说明与商店状态](../../docs-site/docs/chainlesschain/cli-ide-update-2026-11-23-161.md)
 
@@ -20,6 +20,14 @@ CLI 和 Web 工作台会在打开模型配置时请求平台公开目录。配�
 | Gemini                  | `gemini-4-carbon`              | `https://api.vv666.ai/v1beta`                | `https://api.vv666.ai/v1beta` |
 
 保存的旧别名按相同模型系列迁移：`tt-6.1-sol` → `gpt-6.1-sol`，`tt-6-luna` → `gpt-6-luna`，`fb-5-2` → `claude-fable-5-2`，`gem-3.8-flash` → `gemini-3.8-flash`。未知自定义别名保留，不切换到其他系列。
+
+## 接口故障时自动续跑
+
+CLI 和桌面端的 LK 对话遇到连接未建立或 HTTP 503、529 时，会在同一地址重试。默认间隔 60 秒，启动客户端前设置环境变量 `CC_LK_RETRY_SECONDS=20` 可改为 20 秒。若 LK 返回更长的 `Retry-After`，按服务端的等待时间重试。
+
+接口恢复后，仍在运行的任务从等待中的模型请求继续执行，之前完成的工具步骤只执行一次。等待期间可以取消任务。密钥无效、额度不足、已收到部分输出或上游执行结果不明时，客户端会显示原有的错误提示或保留已收到的输出。重启后，已结束的 CLI 任务需要手动恢复原会话。
+
+CLI 会话账本的 `llm_retry` 记录失败请求的耗时和下一次重试的等待时间。模型用量未确认时，`model_usage_unknown` 会记录可确认的失败阶段、HTTP 状态或连接错误码。
 
 ## 动态价格与账单
 

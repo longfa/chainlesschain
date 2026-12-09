@@ -193,7 +193,7 @@ it.each([true, false])(
           )
           .map(({ type, reason, code }) => ({ type, reason, code })),
       ),
-    ).toHaveLength(automatic ? 2 : 0);
+    ).toHaveLength(0);
     if (automatic) {
       const resumeChat = vi.fn(async (messages) => {
         expect(
@@ -459,6 +459,7 @@ it("preserves complete rounds, durable provenance, display origins and restart r
   const result = await compactLiveMessagesCanonical([host, ...live], {
     sessionId: id,
     compressor,
+    trigger: "manual",
   });
   expect(result.receipt.status).toBe("committed");
   expect(result.messages[0]).toBe(host);
@@ -527,6 +528,7 @@ it("preserves complete rounds, durable provenance, display origins and restart r
   expect(
     (
       await compactLiveMessagesCanonical(branch, {
+        trigger: "manual",
         sessionId: "tool-branch",
         compressor,
       })
@@ -594,6 +596,7 @@ it("rejects a concurrent user arriving during canonical settlement", async () =>
     compactLiveMessagesCanonical(live, {
       sessionId: id,
       compressor,
+      trigger: "manual",
       commit(stats, messages, settlement) {
         appendUserMessage(id, "Concurrent user");
         return appendCompactEventIfMessagesMatch(
@@ -673,6 +676,14 @@ it("compresses settled tool history while keeping the archive and ephemeral poli
   expect(durable.some((message) => message.content === nudge.content)).toBe(
     false,
   );
+  const commit = readVerifiedEvents(id).findLast(
+    (event) => event.type === "compact",
+  ).data;
+  expect(commit.originalTokens).toBe(
+    estimateMessagesTokens(live.filter((message) => message !== nudge)),
+  );
+  expect(commit.compressedTokens).toBe(estimateMessagesTokens(durable));
+  expect(commit.saved).toBe(result.stats.saved);
   expect(
     durable.some(
       (message) =>
@@ -972,7 +983,7 @@ it.each([
   ).toBe(false);
 });
 
-it("preserves adjacent resumed user authority through provider normalization and tool compaction", async () => {
+it("preserves adjacent resumed user authority when a scheduled compaction retains all tool rounds", async () => {
   const id = "resume-adjacent-tool-round";
   startSession(id, {});
   appendUserMessage(id, "Previous unanswered request");
@@ -1062,8 +1073,8 @@ it("preserves adjacent resumed user authority through provider normalization and
     durable.filter((message) => message.content === "Resume completed 4"),
   ).toHaveLength(1);
   expect(
-    readVerifiedEvents(id).filter((event) => event.type === "compact").length,
-  ).toBeGreaterThan(0);
+    readVerifiedEvents(id).filter((event) => event.type === "compact"),
+  ).toHaveLength(0);
 });
 
 it.each([

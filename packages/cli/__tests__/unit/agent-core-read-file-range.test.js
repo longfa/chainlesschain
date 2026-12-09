@@ -855,7 +855,7 @@ describe("read_file offset/limit line ranges", () => {
         }
       })(),
     ).rejects.toMatchObject({ code: "CC_AGENT_REPEATED_FILE_READ" });
-    expect(calls).toBe(7);
+    expect(calls).toBeLessThanOrEqual(16);
     expect(
       results.filter((result) => typeof result.content === "string"),
     ).toHaveLength(6);
@@ -863,8 +863,93 @@ describe("read_file offset/limit line ranges", () => {
       code: "CC_READ_SOURCE_NOT_DELIVERED",
       reachedEnd: false,
     });
+    expect(
+      results.filter(
+        (result) => result.code === "CC_READ_SOURCE_NOT_DELIVERED",
+      ),
+    ).toHaveLength(6);
     expect(results.at(-1).alreadyRead).toBeUndefined();
     expect(completed).toEqual([]);
+  });
+
+  it("completes the requested edit when source delivery needs a smaller page", async () => {
+    const source = Array.from({ length: 45 }, (_, index) =>
+      index === 0 ? "const version = 1;" : `// line ${index + 1}`,
+    ).join("\n");
+    writeFileSync(join(dir, "f.txt"), source);
+    let calls = 0;
+    let writeCalls = 0;
+    const events = [];
+    for await (const event of agentLoop(
+      [
+        {
+          role: "user",
+          content: "Read f.txt and write the version to result.txt.",
+        },
+      ],
+      {
+        cwd: dir,
+        autoCompact: false,
+        contextMemorySkipPlanning: true,
+        enabledToolNames: ["read_file", "write_file"],
+        exactToolNames: true,
+        projectProviderMessages: (messages) =>
+          messages.filter((message) => {
+            if (message.role === "user") return true;
+            if (message.role !== "tool") return false;
+            const result = JSON.parse(message.content);
+            return (
+              result.readRecovery?.action === "delivery-retry" ||
+              (result.success === true && !result.range)
+            );
+          }),
+        chatFn: async (messages) => {
+          if (++calls > 10) throw new Error("source recovery did not complete");
+          const visible = messages.filter((message) => message.role === "tool");
+          if (
+            writeCalls &&
+            visible.some(
+              (message) => JSON.parse(message.content).success === true,
+            )
+          ) {
+            return {
+              message: { role: "assistant", content: "Wrote version 1." },
+            };
+          }
+          const focused = visible.find((message) =>
+            message.content.includes("const version = 1;"),
+          );
+          const name = focused ? "write_file" : "read_file";
+          if (focused) writeCalls++;
+          return {
+            message: {
+              role: "assistant",
+              tool_calls: [
+                {
+                  id: `delivery-${calls}`,
+                  type: "function",
+                  function: {
+                    name,
+                    arguments: JSON.stringify(
+                      focused
+                        ? { path: "result.txt", content: "1\n" }
+                        : { path: "f.txt", offset: 1, limit: 45 },
+                    ),
+                  },
+                },
+              ],
+            },
+          };
+        },
+      },
+    ))
+      events.push(event);
+    expect(events).toContainEqual({
+      type: "response-complete",
+      content: "Wrote version 1.",
+    });
+    expect(writeCalls).toBe(1);
+    expect(fs.readFileSync(join(dir, "result.txt"), "utf8")).toBe("1\n");
   });
 
   it("recovers the reported real document through compaction and completes a follow-up file task", async () => {

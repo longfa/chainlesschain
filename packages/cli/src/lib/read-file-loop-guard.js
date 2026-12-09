@@ -8,6 +8,8 @@ import {
 } from "./retained-context-preview.js";
 const MAX_FILES = 12;
 const MAX_UNDELIVERED_READS = 6;
+const DELIVERY_RETRY_LINES = 20;
+const DELIVERY_RETRY_MAX_CHARS = 6000;
 
 function keyFor(filePath, args) {
   return JSON.stringify([
@@ -124,6 +126,7 @@ export class ReadFileLoopGuard {
           }
         } else {
           undelivered++;
+          entry.lastUndeliveredSpan = pending.page.readSpan;
           if (pending.reread) entry.rereads.delete(pending.reread);
           if (pending.restoring) entry.contextRestoreOffered = false;
         }
@@ -133,6 +136,10 @@ export class ReadFileLoopGuard {
       entry.undeliveredReads = delivered
         ? 0
         : entry.undeliveredReads + undelivered;
+      if (delivered) {
+        entry.lastUndeliveredSpan = null;
+        entry.deliveryRetryOffered = false;
+      }
       entry.pendingPages = [];
       // Execution reserves ranges synchronously for parallel reads. Only
       // source actually selected for the provider becomes historical coverage.
@@ -267,17 +274,49 @@ export class ReadFileLoopGuard {
         readProgress: { newContent: false },
       };
     }
+    let deliveryRetry = false;
     if (entry.undeliveredReads >= MAX_UNDELIVERED_READS) {
-      return {
-        path: filePath,
-        fileVersion,
-        code: "CC_READ_SOURCE_NOT_DELIVERED",
-        error:
-          "Repeated file reads did not deliver source content to the model. Report this limitation or use a focused search; do not claim the file was read.",
-        contentOmitted: true,
-        reachedEnd: false,
-        readRecovery: { action: "source-unavailable" },
-      };
+      if (!entry.deliveryRetryOffered) {
+        // The provider may be unable to fit the original page. Keep the
+        // requested cursor and give a smaller (or different) section one
+        // chance to be delivered before closing this file's retry allowance.
+        const limit = Number(args.limit);
+        const candidate = readPage(
+          {
+            ...args,
+            offset: args.offset ?? 1,
+            limit:
+              Number.isSafeInteger(limit) && limit > 0
+                ? Math.min(limit, DELIVERY_RETRY_LINES)
+                : DELIVERY_RETRY_LINES,
+          },
+          DELIVERY_RETRY_MAX_CHARS,
+        );
+        const previous = entry.lastUndeliveredSpan;
+        const next = candidate.readSpan;
+        if (
+          !candidate.error &&
+          next &&
+          next.end > next.start &&
+          (next.start !== previous?.start || next.end !== previous?.end) &&
+          !this.isPageVisible(candidate)
+        ) {
+          page = candidate;
+          deliveryRetry = true;
+        }
+      }
+      if (!deliveryRetry) {
+        return {
+          path: filePath,
+          fileVersion,
+          code: "CC_READ_SOURCE_NOT_DELIVERED",
+          error:
+            "The file content was not retained in the model request. Use a focused search for the missing section or continue with other evidence.",
+          contentOmitted: true,
+          reachedEnd: false,
+          readRecovery: { action: "source-unavailable" },
+        };
+      }
     }
     let span = page.readSpan;
     let reread;
@@ -287,7 +326,7 @@ export class ReadFileLoopGuard {
     );
     const explicitRange =
       Number(args.offset) > 0 && Number(args.limit) > 0 && !page.truncated;
-    let targeted = explicitRange;
+    let targeted = explicitRange || deliveryRetry;
     const coveredPrefix = entry.spans.some(
       ([start, end]) => start <= span.start && end > span.start,
     );
@@ -341,7 +380,7 @@ export class ReadFileLoopGuard {
         if (restoring) page.readRecovery.fileVersion = fileVersion;
       } else {
         const unread = entry.spans[0]?.[0] === 0 ? entry.spans[0][1] : 0;
-        if (unread < span.total && !explicitRange) {
+        if (unread < span.total && !explicitRange && !deliveryRetry) {
           const requestedRange = page.range;
           page = continuePage(unread);
           if (page.error || !page.readSpan) return page;
@@ -424,6 +463,10 @@ export class ReadFileLoopGuard {
           };
         }
       }
+    }
+    if (deliveryRetry) {
+      entry.deliveryRetryOffered = true;
+      page.readRecovery = { action: "delivery-retry" };
     }
     entry.spans = mergeSpan(entry.spans, page.readSpan);
     entry.total = page.readSpan.total;
@@ -512,7 +555,9 @@ export class ReadFileLoopGuard {
       tool === "read_file" &&
       result?.code === "CC_READ_SOURCE_NOT_DELIVERED"
     ) {
-      this.repeatedBatches = Math.max(this.repeatedBatches, 6);
+      // A delivery limit applies to one file. The rest of the batch can
+      // still produce new source or complete an action.
+      if (this.batch) this.batch.duplicates++;
       return;
     }
     if (
@@ -528,6 +573,8 @@ export class ReadFileLoopGuard {
       if (result?.readRecovery?.action === "edit-anchor-refresh")
         this.batch.advanced = true;
       if (result?.readRecovery?.action === "context-restore")
+        this.batch.advanced = true;
+      if (result?.readRecovery?.action === "delivery-retry")
         this.batch.advanced = true;
       if (result?.readProgress?.newContent === true) this.batch.advanced = true;
       if (result?.readProgress?.newContent === false) this.batch.duplicates++;

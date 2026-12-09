@@ -114,9 +114,10 @@ export class TaskWorklog {
   constructor({ cwd, sessionId, runtime, readCheckpoint, env }) {
     this.cwd = cwd;
     this.sessionId = sessionId;
+    const sessionPort = new JsonlSessionContextPort({ sessionId });
     this.createRuntime = runtime
       ? () => runtime
-      : () => createCliContextMemoryRuntime({ sessionId, env });
+      : () => createCliContextMemoryRuntime({ sessionId, sessionPort, env });
     this.runtime = this.createRuntime();
     if (this.runtime.decision && !this.runtime.decision.canonical)
       throw new Error(
@@ -125,8 +126,10 @@ export class TaskWorklog {
     this.readCheckpoint =
       readCheckpoint ||
       ((id) =>
-        new JsonlSessionContextPort({ sessionId: id }).readTaskCheckpoint()
-          .checkpoint);
+        (id === sessionId
+          ? sessionPort
+          : new JsonlSessionContextPort({ sessionId: id })
+        ).readTaskCheckpoint().checkpoint);
     const checkpoint = this.readCheckpoint(sessionId);
     if (checkpoint) verifyTaskCheckpoint(checkpoint, sessionId);
     this.revision = checkpoint?.revision || 0;
@@ -241,8 +244,9 @@ export class TaskWorklog {
         result.error ||
         result.success === false ||
         result.isError === true ||
-        (Number.isInteger(result.exitCode) && result.exitCode !== 0) ||
-        (Number.isInteger(result.exit_code) && result.exit_code !== 0);
+        (result.success !== true &&
+          ((Number.isInteger(result.exitCode) && result.exitCode !== 0) ||
+            (Number.isInteger(result.exit_code) && result.exit_code !== 0)));
       if (call) call.status = failed ? "failed" : "result received";
       // Extract diagnostics before truncating/JSON-escaping stdout. Successful
       // log retrieval can contain a failed test even though gh itself exited 0.
@@ -461,16 +465,15 @@ function writeProjection(cwd, sessionId, markdown) {
       },
     });
   } catch (error) {
-    writeError = error;
-    throw error;
-  } finally {
-    try {
-      validatePath();
-      if (fs.existsSync(temporary)) fs.unlinkSync(temporary);
-    } catch (error) {
-      // Never follow a redirected directory to clean up, or hide the original
-      // write failure behind a second transient lock on its temporary file.
-      if (!writeError) throw error;
-    }
+    writeError = { cause: error };
   }
+  try {
+    validatePath();
+    if (fs.existsSync(temporary)) fs.unlinkSync(temporary);
+  } catch (error) {
+    // Never follow a redirected directory to clean up, or hide the original
+    // write failure behind a second transient lock on its temporary file.
+    if (!writeError) throw error;
+  }
+  if (writeError) throw writeError.cause;
 }

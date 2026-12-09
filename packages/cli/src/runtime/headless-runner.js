@@ -92,7 +92,10 @@ import {
   markRuntimeOnlySessionMessage,
   projectCanonicalResumeMessages,
 } from "../lib/session-message-provenance.js";
-import { classifyStreamRetryReason } from "../lib/stream-retry.js";
+import {
+  formatLkRetryNotice,
+  streamRetryObservation,
+} from "../lib/stream-retry.js";
 import {
   SideEffectLedger,
   reconcileSideEffects,
@@ -3198,16 +3201,19 @@ async function runAgentHeadlessInWorkspace(
     // and, when a hard inactivity timeout is set, when it will auto-retry. Plain
     // text (no chalk) since headless stderr is frequently piped/non-TTY.
     onStreamRetry: (attempt, error, telemetry = {}) => {
-      writeErr(`  ⟳ connection dropped — retrying (attempt ${attempt})…\n`);
+      const notice =
+        formatLkRetryNotice(telemetry.retryDelayMs) ||
+        "connection dropped — retrying";
+      writeErr(`  ⟳ ${notice} (attempt ${attempt})…\n`);
       if (persist) {
         persistRuntimeLedgerWrite(() =>
-          store.appendLlmRetryCompact(sessionId, {
-            attempt,
-            durationMs: telemetry.durationMs,
-            provider: telemetry.provider || provider,
-            model: telemetry.model || model,
-            reason: classifyStreamRetryReason(error),
-          }),
+          store.appendLlmRetryCompact(
+            sessionId,
+            streamRetryObservation(attempt, error, telemetry, {
+              provider,
+              model,
+            }),
+          ),
         );
       }
     },

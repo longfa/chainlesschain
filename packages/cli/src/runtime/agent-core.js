@@ -13,6 +13,7 @@ import {
 } from "./message-roles.js";
 import {
   providerFetch,
+  hasFormalBudgetProviderScope,
   requireUnscopedToolExecution,
 } from "../lib/formal-budget-provider-scope.js";
 import { isFormalBudgetError } from "../lib/formal-budget-errors.js";
@@ -140,6 +141,7 @@ import {
 import broker from "../lib/process-execution-broker/index.js";
 import os from "os";
 import { createHash, randomUUID } from "node:crypto";
+import { createRequire } from "node:module";
 import skillInvocationReceipt from "@chainlesschain/session-core/skill-invocation-receipt";
 import { isProxy } from "node:util/types";
 import {
@@ -153,6 +155,9 @@ import {
 import { isEvolutionIngressFailure } from "../lib/model-failure-policy.js";
 
 const { startSkillInvocation, settleSkillInvocation } = skillInvocationReceipt;
+const { carryInheritedWindowsPath } = createRequire(import.meta.url)(
+  "../lib/process-execution-broker/windows-inherited-path.cjs",
+);
 import sharedCodingAgentPolicy from "./coding-agent-policy.cjs";
 import sharedShellPolicy from "./coding-agent-shell-policy.cjs";
 import sharedPermissionRules from "../lib/permission-rules.cjs";
@@ -235,7 +240,11 @@ import {
   CHAT_COMPLETIONS_STREAM_FAILED,
   cancelProviderStreamReader,
   isRetryableStreamError,
+  providerStreamErrorDetails,
   STREAM_RETRY_BASE_MS,
+  resolveLkOutageRetryDelay,
+  resolveLkOutageRetryInterval,
+  resolveLkOutageRetryLimit,
   resolveStreamRetryMax,
   captureStreamRetryMetadata,
   attachStreamRetryMetadata,
@@ -246,6 +255,7 @@ import {
   markProviderConnectFailure,
   markUnknownProviderOutcome,
   providerRequestWasNotSent,
+  snapshotProviderFailure,
 } from "../lib/transport-error-details.js";
 import {
   annotateLines,
@@ -5943,7 +5953,7 @@ async function executeToolInner(
             };
           }
           const fileVersion = `${fileStat.size}:${fileStat.mtimeMs}:${fileStat.ctimeMs}`;
-          const cacheKeyFor = (request) =>
+          const cacheKeyFor = (request, pageBudget) =>
             JSON.stringify([
               canonicalPath,
               request.offset ?? null,
@@ -5951,6 +5961,7 @@ async function executeToolInner(
               request.column ?? null,
               args.hashed === true,
               args.raw === true,
+              pageBudget ?? null,
             ]);
           const initialCached = readFileCache?.get(cacheKeyFor(args));
           // Guarded reads can need a continuation or a bounded recovery page.
@@ -5988,8 +5999,12 @@ async function executeToolInner(
                 : null;
             return rendered;
           };
-          const readPage = (request) => {
-            const cacheKey = cacheKeyFor(request);
+          const readPage = (request, maxChars = MAX_TOOL_RESULT_CHARS) => {
+            const pageBudget = Math.min(maxChars, MAX_TOOL_RESULT_CHARS);
+            const cacheKey = cacheKeyFor(
+              request,
+              pageBudget === MAX_TOOL_RESULT_CHARS ? null : pageBudget,
+            );
             const cached = readFileCache?.get(cacheKey);
             if (cached?.fileVersion === fileVersion)
               return structuredClone(cached.page);
@@ -6001,8 +6016,8 @@ async function executeToolInner(
               // small preview. A task-specific search can then avoid a full scan.
               maxChars:
                 outline && request.offset == null && request.limit == null
-                  ? Math.min(MAX_TOOL_RESULT_CHARS, 12000)
-                  : MAX_TOOL_RESULT_CHARS,
+                  ? Math.min(pageBudget, 12000)
+                  : pageBudget,
               outline,
             });
             if (nbView) page.notebook = true;
@@ -6718,9 +6733,10 @@ async function executeToolInner(
         },
         { env: shellParentEnvironment },
       );
-      const shellChildEnvironment = Object.freeze({
-        ...credentialProxyResult.env,
-      });
+      const shellChildEnvironment = carryInheritedWindowsPath(
+        process.env,
+        Object.freeze({ ...credentialProxyResult.env }),
+      );
       const sandboxChildEnvironment = agentIdentityEnvironment;
       const shellExecutionDescriptor = createShellExecutionDescriptor({
         args,
@@ -7913,9 +7929,11 @@ async function executeToolInner(
           readOnly,
         });
       }
+      const ancestryCheck =
+        gitArgs[0] === "merge-base" && gitArgs.includes("--is-ancestor");
+      const ignoreCheck = gitArgs[0] === "check-ignore";
       if (
-        gitArgs[0] === "merge-base" &&
-        gitArgs.includes("--is-ancestor") &&
+        (ancestryCheck || ignoreCheck) &&
         (res.status === 0 || res.status === 1)
       ) {
         return attachDescriptor({
@@ -7926,7 +7944,9 @@ async function executeToolInner(
           command: normalizedCommand,
           readOnly: true,
           predicateResult: res.status === 0,
-          hint: "merge-base --is-ancestor completed: predicateResult indicates whether the first commit is an ancestor of the second. Exit code 1 means false, not a tool failure; no shell echo is needed.",
+          hint: ancestryCheck
+            ? "merge-base --is-ancestor completed. predicateResult indicates whether the first commit is an ancestor of the second."
+            : "check-ignore completed. predicateResult indicates whether Git ignores any of the specified paths.",
         });
       }
       if (res.status !== 0) {
@@ -11140,6 +11160,7 @@ function* _drainSubAgentUsage(sink) {
         type: "model-usage-unknown",
         ...boundary,
         code: u.code || "provider_transport_outcome_unknown",
+        ...(u.failure ? { failure: u.failure } : {}),
         ...(u.ledgerPersisted === true ? { ledgerPersisted: true } : {}),
       };
       continue;
@@ -12693,6 +12714,48 @@ async function chatWithToolsAdmitted(
     return data;
   }
 
+  const retryDisabled =
+    options.workflowEffectId || options.disableTransportRetry === true;
+  const lkOutageIntervalMs =
+    retryDisabled || hasFormalBudgetProviderScope()
+      ? null
+      : resolveLkOutageRetryInterval(baseUrl);
+  const fetchModel = lkOutageIntervalMs
+    ? (url, init) =>
+        providerFetch(url, { ...init, redirect: "error" }).catch((error) => {
+          throw markProviderConnectFailure(error);
+        })
+    : providerFetch;
+  const retryModel = (operation, requestModel) =>
+    _retryStreamingChat(operation, {
+      signal,
+      lkOutageIntervalMs,
+      retries: retryDisabled ? 0 : undefined,
+      requirePreDispatch: provider === "custom",
+      strictRetryObserver: options.strictUsageTelemetry === true,
+      onRetry:
+        typeof options.onStreamRetry === "function"
+          ? (attempt, error, telemetry) =>
+              options.onStreamRetry(attempt, error, {
+                ...telemetry,
+                provider,
+                model: requestModel,
+              })
+          : undefined,
+    });
+  const fetchJsonResponse = async (url, init, requestModel) => {
+    const request = async () => {
+      const response = await fetchModel(url, init).catch((error) => {
+        throw provider === "custom" ? markProviderConnectFailure(error) : error;
+      });
+      if (!response.ok) {
+        throw await createProviderResponseError(provider, response);
+      }
+      return response;
+    };
+    return lkOutageIntervalMs ? retryModel(request, requestModel) : request();
+  };
+
   if (provider === "anthropic") {
     const key = apiKey;
     if (!key) throw new Error("ANTHROPIC_API_KEY required");
@@ -12801,7 +12864,7 @@ async function chatWithToolsAdmitted(
     // and forward text deltas live, assembling tool_use blocks back into the
     // same {message, usage} shape the non-streaming path returns.
     if (typeof options.onToken === "function") {
-      return await _retryStreamingChat(
+      return await retryModel(
         () =>
           _chatAnthropicStreaming(
             `${url}/messages`,
@@ -12813,42 +12876,26 @@ async function chatWithToolsAdmitted(
             options.onStall,
             options.streamStallMs,
             options.streamStallTimeoutMs,
+            fetchModel,
           ),
-        {
-          signal,
-          retries:
-            options.workflowEffectId || options.disableTransportRetry === true
-              ? 0
-              : undefined,
-          strictRetryObserver: options.strictUsageTelemetry === true,
-          ...(typeof options.onStreamRetry === "function"
-            ? {
-                onRetry: (attempt, error, telemetry) =>
-                  options.onStreamRetry(attempt, error, {
-                    ...telemetry,
-                    provider: "anthropic",
-                    model: effModel,
-                  }),
-              }
-            : {}),
-        },
+        effModel,
       );
     }
 
-    const response = await providerFetch(`${url}/messages`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-api-key": key,
-        "anthropic-version": "2023-06-01",
+    const response = await fetchJsonResponse(
+      `${url}/messages`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-api-key": key,
+          "anthropic-version": "2023-06-01",
+        },
+        signal,
+        body: JSON.stringify(body),
       },
-      signal,
-      body: JSON.stringify(body),
-    });
-
-    if (!response.ok) {
-      throw await createProviderResponseError("anthropic", response);
-    }
+      effModel,
+    );
 
     const data = await response.json();
     const normalized = _normalizeAnthropicResponse(data);
@@ -12946,7 +12993,7 @@ async function chatWithToolsAdmitted(
       { messages, tools },
     );
     if (typeof options.onToken === "function") {
-      return await _retryStreamingChat(
+      return await retryModel(
         (attempt = 0) =>
           _chatOpenAIResponsesStreaming(
             `${url}/responses`,
@@ -12961,25 +13008,9 @@ async function chatWithToolsAdmitted(
             supportsOpenAIRequestIdentity
               ? _physicalProviderRequestId(providerRequestId, attempt)
               : null,
+            fetchModel,
           ),
-        {
-          signal,
-          retries:
-            options.workflowEffectId || options.disableTransportRetry === true
-              ? 0
-              : undefined,
-          strictRetryObserver: options.strictUsageTelemetry === true,
-          ...(typeof options.onStreamRetry === "function"
-            ? {
-                onRetry: (attempt, error, telemetry) =>
-                  options.onStreamRetry(attempt, error, {
-                    ...telemetry,
-                    provider,
-                    model: effectiveModel,
-                  }),
-              }
-            : {}),
-        },
+        effectiveModel,
       );
     }
 
@@ -12987,14 +13018,14 @@ async function chatWithToolsAdmitted(
     // tools. Apply the same bounded transport retry and usage settlement used
     // by streaming; HTTP/provider verdicts and governed workflow calls retain
     // their existing no-replay rules.
-    return await _retryStreamingChat(
+    return await retryModel(
       (attempt = 0) =>
         _withResponsesRequestDeadline(
           async (requestSignal) => {
             const requestId = supportsOpenAIRequestIdentity
               ? _physicalProviderRequestId(providerRequestId, attempt)
               : null;
-            const response = await providerFetch(`${url}/responses`, {
+            const response = await fetchModel(`${url}/responses`, {
               method: "POST",
               headers: {
                 "Content-Type": "application/json",
@@ -13030,24 +13061,7 @@ async function chatWithToolsAdmitted(
           signal,
           options.streamStallTimeoutMs,
         ),
-      {
-        signal,
-        retries:
-          options.workflowEffectId || options.disableTransportRetry === true
-            ? 0
-            : undefined,
-        strictRetryObserver: options.strictUsageTelemetry === true,
-        ...(typeof options.onStreamRetry === "function"
-          ? {
-              onRetry: (attempt, error, telemetry) =>
-                options.onStreamRetry(attempt, error, {
-                  ...telemetry,
-                  provider,
-                  model: effectiveModel,
-                }),
-            }
-          : {}),
-      },
+      effectiveModel,
     );
   }
 
@@ -13068,7 +13082,7 @@ async function chatWithToolsAdmitted(
   // stream the SSE response, forward content deltas live, and reassemble the
   // delta-fragmented tool_calls into the standard {message, usage} shape.
   if (typeof options.onToken === "function") {
-    return await _retryStreamingChat(
+    return await retryModel(
       (attempt = 0) =>
         _chatOpenAIStreaming(
           `${url}/chat/completions`,
@@ -13092,55 +13106,36 @@ async function chatWithToolsAdmitted(
           supportsOpenAIRequestIdentity
             ? _physicalProviderRequestId(providerRequestId, attempt)
             : null,
+          fetchModel,
         ),
-      {
-        signal,
-        requirePreDispatch: provider === "custom",
-        retries:
-          options.workflowEffectId || options.disableTransportRetry === true
-            ? 0
-            : undefined,
-        strictRetryObserver: options.strictUsageTelemetry === true,
-        ...(typeof options.onStreamRetry === "function"
-          ? {
-              onRetry: (attempt, error, telemetry) =>
-                options.onStreamRetry(attempt, error, {
-                  ...telemetry,
-                  provider,
-                  model: effectiveModel,
-                }),
-            }
-          : {}),
-      },
+      effectiveModel,
     );
   }
 
-  const response = await providerFetch(`${url}/chat/completions`, {
-    method: "POST",
-    ...(provider === "custom" ? { redirect: "error" } : {}),
-    headers: {
-      "Content-Type": "application/json",
-      ...(key ? { Authorization: `Bearer ${key}` } : {}),
-      ...(supportsOpenAIRequestIdentity && providerRequestId
-        ? { "X-Client-Request-Id": providerRequestId }
-        : {}),
+  const response = await fetchJsonResponse(
+    `${url}/chat/completions`,
+    {
+      method: "POST",
+      ...(provider === "custom" ? { redirect: "error" } : {}),
+      headers: {
+        "Content-Type": "application/json",
+        ...(key ? { Authorization: `Bearer ${key}` } : {}),
+        ...(supportsOpenAIRequestIdentity && providerRequestId
+          ? { "X-Client-Request-Id": providerRequestId }
+          : {}),
+      },
+      signal,
+      body: JSON.stringify({
+        model: effectiveModel,
+        messages,
+        tools,
+        ...(options.maxOutputTokens
+          ? { max_tokens: options.maxOutputTokens }
+          : {}),
+      }),
     },
-    signal,
-    body: JSON.stringify({
-      model: effectiveModel,
-      messages,
-      tools,
-      ...(options.maxOutputTokens
-        ? { max_tokens: options.maxOutputTokens }
-        : {}),
-    }),
-  }).catch((error) => {
-    throw provider === "custom" ? markProviderConnectFailure(error) : error;
-  });
-
-  if (!response.ok) {
-    throw await createProviderResponseError(provider, response);
-  }
+    effectiveModel,
+  );
 
   const data = await response.json();
   if (!data.choices || !data.choices[0]) {
@@ -13447,13 +13442,9 @@ async function _withResponsesRequestDeadline(
 }
 
 /**
- * Run a streaming chat attempt with bounded auto-retry on transient API
- * connection drops (Claude-Code 2.1.181: "auto-retry for API connection drops
- * during thinking"). Only connection-level failures are retried (see
- * `_isRetryableStreamError`); user aborts and HTTP/status errors surface
- * immediately. Backoff is exponential and abort-aware. Transparent to the
- * caller: on success returns the attempt's result; on exhaustion rethrows the
- * last error — strictly better than today (one drop → instant error).
+ * Retry a model attempt after transient connection failures. Standard stream
+ * retries use bounded exponential backoff. LK outage recovery uses a fixed,
+ * cancellable interval and also recognizes explicit service unavailability.
  *
  * @param {() => Promise<any>} streamFn  invokes one `_chat*Streaming` attempt
  * @param {object} opts  { signal?, retries?, baseDelayMs?, onRetry?, strictRetryObserver?, sleep? }
@@ -13461,7 +13452,11 @@ async function _withResponsesRequestDeadline(
 export async function _retryStreamingChat(streamFn, opts = {}) {
   // Default budget honors CC_MAX_RETRIES / CLAUDE_CODE_MAX_RETRIES (capped 15);
   // an explicit opts.retries still wins (tests / callers that pin it).
-  const retries = opts.retries ?? resolveStreamRetryMax();
+  const retries =
+    opts.retries ??
+    (opts.lkOutageIntervalMs
+      ? resolveLkOutageRetryLimit()
+      : resolveStreamRetryMax());
   const base = opts.baseDelayMs ?? STREAM_RETRY_BASE_MS;
   const signal = opts.signal;
   const now = typeof opts.now === "function" ? opts.now : Date.now;
@@ -13472,18 +13467,26 @@ export async function _retryStreamingChat(streamFn, opts = {}) {
     try {
       return await streamFn(attempt);
     } catch (err) {
-      if (
-        attempt >= retries ||
-        (opts.requirePreDispatch && !providerRequestWasNotSent(err)) ||
-        !_isRetryableStreamError(err, signal)
-      )
-        throw err;
+      if (attempt >= retries) throw err;
       const attemptEndedAt = now();
-      const delayMs = resolveStreamRetryDelay(err, attempt + 1, {
-        baseDelayMs: base,
-        now: attemptEndedAt,
-      });
-      if (delayMs === null) throw err;
+      let delayMs;
+      if (opts.lkOutageIntervalMs) {
+        delayMs = resolveLkOutageRetryDelay(
+          err,
+          opts.lkOutageIntervalMs,
+          signal,
+          attemptEndedAt,
+        );
+      } else if (
+        (!opts.requirePreDispatch || providerRequestWasNotSent(err)) &&
+        _isRetryableStreamError(err, signal)
+      ) {
+        delayMs = resolveStreamRetryDelay(err, attempt + 1, {
+          baseDelayMs: base,
+          now: attemptEndedAt,
+        });
+      }
+      if (delayMs == null) throw err;
       attempt++;
       if (
         opts.strictRetryObserver === true &&
@@ -13499,6 +13502,7 @@ export async function _retryStreamingChat(streamFn, opts = {}) {
         try {
           const observation = opts.onRetry(attempt, err, {
             durationMs: Math.max(0, attemptEndedAt - attemptStartedAt),
+            ...(opts.lkOutageIntervalMs ? { retryDelayMs: delayMs } : {}),
           });
           if (observation && typeof observation.then === "function") {
             void Promise.resolve(observation).catch(() => {});
@@ -13706,8 +13710,9 @@ async function _chatAnthropicStreaming(
   onStall,
   stallMs,
   stallTimeoutMs,
+  fetchModel = providerFetch,
 ) {
-  const response = await providerFetch(apiUrl, {
+  const response = await fetchModel(apiUrl, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...extraHeaders },
     signal,
@@ -13773,8 +13778,9 @@ async function _chatOpenAIStreaming(
   stallMs,
   stallTimeoutMs,
   providerRequestId = null,
+  fetchModel = providerFetch,
 ) {
-  const response = await providerFetch(apiUrl, {
+  const response = await fetchModel(apiUrl, {
     method: "POST",
     ...(provider === "custom" ? { redirect: "error" } : {}),
     headers: {
@@ -13881,8 +13887,9 @@ async function _chatOpenAIResponsesStreaming(
   stallMs,
   stallTimeoutMs,
   providerRequestId = null,
+  fetchModel = providerFetch,
 ) {
-  const response = await providerFetch(apiUrl, {
+  const response = await fetchModel(apiUrl, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -16674,10 +16681,14 @@ export async function* agentLoop(messages, options) {
             return;
           }
           if (
-            stats.saved > 0 &&
+            (stats.saved > 0 ||
+              (stats.canonicalAlreadySettled === true &&
+                ["committed", "degraded"].includes(
+                  stats.canonicalReceipt?.status,
+                ))) &&
             !_sameMessageSnapshot(compacted, authorityExpectedMessages)
           ) {
-            const liveExpectedMessages = [...messages];
+            const liveExpectedMessages = authorityExpectedMessages;
             try {
               await _settleAutomaticCompaction({
                 messages,
@@ -17549,8 +17560,11 @@ export async function* agentLoop(messages, options) {
           )
         : null;
     } catch (error) {
-      // Never retain provider error text in the usage ledger. Pause on a fixed
-      // unknown settlement, then rethrow only after the consumer resumes.
+      // Retain only bounded provider evidence before surfacing the original error.
+      const failure = snapshotProviderFailure(
+        error,
+        providerStreamErrorDetails(error),
+      );
       yield {
         type: "model-usage-unknown",
         callId: modelUsageCall.callId,
@@ -17558,6 +17572,7 @@ export async function* agentLoop(messages, options) {
         model: modelUsageCall.model,
         source: modelUsageCall.source,
         code: "provider_call_failed",
+        ...(failure ? { failure } : {}),
       };
       await _awaitBackgroundUsageSettlement(
         backgroundSubAgents,
@@ -17606,6 +17621,7 @@ export async function* agentLoop(messages, options) {
       inputObservation?.settle(result);
     } else {
       changeReviewState.usageKnown = false;
+      const failure = snapshotProviderFailure(result?.streamFailure);
       yield {
         type: "model-usage-unknown",
         callId: modelUsageCall.callId,
@@ -17613,6 +17629,7 @@ export async function* agentLoop(messages, options) {
         model: modelUsageCall.model,
         source: modelUsageCall.source,
         code: "provider_usage_missing",
+        ...(failure ? { failure } : {}),
       };
     }
     throwIfAborted(signal);

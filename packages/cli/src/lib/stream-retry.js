@@ -19,6 +19,11 @@ import {
   throwIfAborted,
 } from "./abort-utils.js";
 import { isFormalBudgetError } from "./formal-budget-errors.js";
+import { isLkEndpoint } from "./llm-channel-presets.js";
+import {
+  providerRequestWasNotSent,
+  snapshotProviderFailure,
+} from "./transport-error-details.js";
 
 /** Bounded auto-retry budget for streaming connection drops (Claude-Code 2.1.181). */
 export const STREAM_RETRY_MAX = 2;
@@ -245,6 +250,61 @@ export function resolveStreamRetryDelay(error, attempt, options = {}) {
     : null;
 }
 
+export function resolveLkOutageRetryInterval(baseUrl, env = process.env) {
+  if (!isLkEndpoint(baseUrl)) return null;
+  return String(env.CC_LK_RETRY_SECONDS ?? "").trim() === "20"
+    ? 20_000
+    : 60_000;
+}
+
+export function resolveLkOutageRetryLimit(env = process.env) {
+  // Keep an explicitly configured retry budget, including zero.
+  const raw = env.CC_MAX_RETRIES ?? env.CLAUDE_CODE_MAX_RETRIES;
+  return raw?.trim() ? resolveStreamRetryMax(env) : Infinity;
+}
+
+export function formatLkRetryNotice(delayMs) {
+  return Number.isFinite(delayMs)
+    ? `LK temporarily unavailable. Retrying in ${Math.ceil(delayMs / 1000)}s`
+    : null;
+}
+
+export function resolveLkOutageRetryDelay(error, intervalMs, signal, now) {
+  if (
+    !error ||
+    signal?.aborted ||
+    isAbortError(error) ||
+    isFormalBudgetError(error) ||
+    [error, error.cause].some(
+      (cause) =>
+        cause?.noReplay ||
+        cause?.streamOutputVisible ||
+        cause?.isOutputBackpressureFailure,
+    )
+  ) {
+    return null;
+  }
+  const statuses = [
+    error.status,
+    error.statusCode,
+    error.cause?.status,
+    error.cause?.statusCode,
+  ].filter(isFailureStatus);
+  // 503 and 529 report service unavailability/overload. Gateway timeouts and
+  // disconnects after dispatch can leave a generation running upstream.
+  const unavailable =
+    statuses.length > 0 &&
+    statuses.every((status) => status === 503 || status === 529);
+  if (!unavailable && (statuses.length || !providerRequestWasNotSent(error))) {
+    return null;
+  }
+  return resolveStreamRetryDelay(error, 1, {
+    baseDelayMs: intervalMs,
+    maxDelayMs: 2_147_483_647,
+    now,
+  });
+}
+
 /** Wait without keeping an obsolete backoff alive after user cancellation. */
 export async function waitForStreamRetry(ms, signal, { sleep } = {}) {
   throwIfAborted(signal);
@@ -374,11 +434,15 @@ export function isRetryableStreamError(err, signal) {
  * error message: it can contain a request URL, tenant id, or proxy details.
  */
 export function classifyStreamRetryReason(err) {
+  if (err?.status === 503 || err?.status === 529) return "service_unavailable";
   const code = String(err?.code || err?.cause?.code || "").toUpperCase();
-  if (code === "ETIMEDOUT") return "timeout";
+  if (code === "ETIMEDOUT" || code === "UND_ERR_CONNECT_TIMEOUT")
+    return "timeout";
   if (["EAI_AGAIN", "ENOTFOUND"].includes(code)) return "dns";
   if (code === "ECONNREFUSED") return "connection_refused";
-  if (code === "ENETUNREACH") return "network_unreachable";
+  if (code === "ENETUNREACH" || code === "EHOSTUNREACH") {
+    return "network_unreachable";
+  }
   if (["ECONNRESET", "EPIPE", "UND_ERR_SOCKET"].includes(code)) {
     return "connection_reset";
   }
@@ -395,4 +459,18 @@ export function classifyStreamRetryReason(err) {
     return "connection_reset";
   }
   return "unknown";
+}
+
+export function streamRetryObservation(attempt, error, telemetry, defaults) {
+  const { retryDelayMs } = telemetry;
+  return {
+    attempt,
+    durationMs: telemetry.durationMs,
+    provider: telemetry.provider || defaults.provider,
+    model: telemetry.model || defaults.model,
+    reason: classifyStreamRetryReason(error),
+    ...(retryDelayMs != null
+      ? { retryDelayMs, failure: snapshotProviderFailure(error) }
+      : {}),
+  };
 }

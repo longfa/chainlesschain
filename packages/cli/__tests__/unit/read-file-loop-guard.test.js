@@ -19,7 +19,11 @@ function fixture({ maxChars = 2600 } = {}) {
       fileVersion: version,
       maxChars,
     };
-    const page = (options) => buildReadFilePage(content, options, info);
+    const page = (options, budget = maxChars) =>
+      buildReadFilePage(content, options, {
+        ...info,
+        maxChars: Math.min(maxChars, budget),
+      });
     return guard.read(request, info, page, (charOffset) => {
       const prefix = content.slice(0, charOffset);
       return page({
@@ -231,6 +235,60 @@ describe("ReadFileLoopGuard recovery", () => {
     expect(stopped.code).toBe("CC_READ_SOURCE_NOT_DELIVERED");
     expect(stopped.alreadyRead).toBeUndefined();
     expect(stopped.reachedEnd).toBe(false);
+  });
+
+  it("retries with a smaller page and restores normal reads after actual delivery", () => {
+    const { guard, batch } = fixture({ maxChars: 10000 });
+    guard.observeVisibleMessages([]);
+    for (let attempt = 0; attempt < 6; attempt++) {
+      expect(batch({ offset: 1, limit: 40 }).range.endLine).toBe(40);
+      guard.observeVisibleMessages([]);
+    }
+    const recovered = batch({ offset: 1, limit: 40 });
+    expect(recovered.readRecovery.action).toBe("delivery-retry");
+    expect(recovered.range).toMatchObject({ startLine: 1, endLine: 20 });
+    expect(recovered.nextRead).toMatchObject({ offset: 21, limit: 20 });
+
+    guard.observeVisibleMessages([
+      { role: "tool", content: JSON.stringify(recovered) },
+    ]);
+    expect(batch(recovered.nextRead).range).toMatchObject({
+      startLine: 21,
+      endLine: 40,
+    });
+    expect(guard.stalled).toBe(false);
+  });
+
+  it("keeps one unavailable file from ending a batch that made real progress", () => {
+    const guard = new ReadFileLoopGuard();
+    guard.startBatch();
+    guard.record("read_file", {
+      code: "CC_READ_SOURCE_NOT_DELIVERED",
+      error: "File content did not reach the model.",
+    });
+    expect(guard.stalled).toBe(false);
+    guard.record("read_file", { readProgress: { newContent: true } });
+    guard.finishBatch();
+    expect(guard.repeatedBatches).toBe(0);
+  });
+
+  it("bounds a single long line and preserves its column continuation during delivery recovery", () => {
+    const { guard, read } = fixture({ maxChars: 10_000 });
+    const source = "x".repeat(9500);
+    guard.observeVisibleMessages([]);
+    for (let attempt = 0; attempt < 6; attempt++) {
+      expect(
+        read({ offset: 1, limit: 1 }, source).content.length,
+      ).toBeGreaterThan(6000);
+      guard.observeVisibleMessages([]);
+    }
+    const recovered = read({ offset: 1, limit: 1 }, source);
+    expect(recovered.readRecovery.action).toBe("delivery-retry");
+    expect(recovered.content.length).toBeLessThan(6000);
+    expect(recovered.nextRead).toMatchObject({
+      offset: 1,
+      column: recovered.content.length + 1,
+    });
   });
 
   it("does not move the confirmed cursor backward after a focused earlier reread", () => {

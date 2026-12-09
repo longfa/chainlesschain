@@ -79,7 +79,10 @@ import {
   sessionExists,
   forkSession,
 } from "../harness/jsonl-session-store.js";
-import { classifyStreamRetryReason } from "../lib/stream-retry.js";
+import {
+  formatLkRetryNotice,
+  streamRetryObservation,
+} from "../lib/stream-retry.js";
 import {
   markRuntimeLedgerPersistenceError,
   projectRuntimeTokenUsage,
@@ -3810,7 +3813,7 @@ async function startAgentReplInWorkspaceOwned(
             model,
             env: options.contextMemoryEnv || process.env,
             persist: useJsonl && Boolean(sessionId),
-            trigger: "repl",
+            trigger: compressOptions.trigger === "auto" ? "auto" : "repl",
             ...(useJsonl && sessionId
               ? {
                   commit: (canonicalStats, output) => {
@@ -10550,20 +10553,21 @@ async function startAgentReplInWorkspaceOwned(
         // user instead of leaving them staring at a silent pause. To stderr so
         // it never corrupts the streamed answer on stdout.
         onStreamRetry: (attempt, error, telemetry = {}) => {
+          const notice =
+            formatLkRetryNotice(telemetry.retryDelayMs) ||
+            "connection dropped — retrying";
           process.stderr.write(
-            chalk.dim(
-              `  ⟳ connection dropped — retrying (attempt ${attempt})…\n`,
-            ),
+            chalk.dim(`  ⟳ ${notice} (attempt ${attempt})…\n`),
           );
           if (useJsonl && sessionId) {
             try {
-              appendLlmRetryCompact(sessionId, {
-                attempt,
-                durationMs: telemetry.durationMs,
-                provider: telemetry.provider || provider,
-                model: telemetry.model || activeModel,
-                reason: classifyStreamRetryReason(error),
-              });
+              appendLlmRetryCompact(
+                sessionId,
+                streamRetryObservation(attempt, error, telemetry, {
+                  provider,
+                  model: activeModel,
+                }),
+              );
             } catch (persistenceError) {
               throw markRuntimeLedgerPersistenceError(persistenceError);
             }
@@ -10960,6 +10964,7 @@ async function startAgentReplInWorkspaceOwned(
           } = await compactConversationWithProvider(messages, {
             compressor: _compressor,
             preserveCompletedExchange: true,
+            trigger: "auto",
             ..._compactOpts(messages),
           });
           const settlement = settleReplCompactionCandidate({

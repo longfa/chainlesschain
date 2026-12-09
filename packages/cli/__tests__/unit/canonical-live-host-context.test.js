@@ -70,7 +70,7 @@ describe("non-persistent canonical compaction host context", () => {
     const base = child.messages[0];
     child.messages.push(...history().slice(1));
     const result = await compact(child.messages, { maxTokens: 16_384 });
-    expect(result.receipt.status).toBe("committed");
+    expect(result.receipt.status).toBe("unchanged");
     expect(result.messages[0]).toBe(base);
     expect(isCompactionHostBase(base)).toBe(true);
     expect(isCompactionHostBase({ ...base })).toBe(false);

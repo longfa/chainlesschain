@@ -72,6 +72,7 @@ import {
   SESSION_TOMBSTONE_MARKER_SUFFIX,
 } from "./session-list-index.js";
 import { createSessionPersistenceFailure } from "../lib/session-persistence-failure.js";
+import { projectProviderFailure } from "../lib/transport-error-details.js";
 import { withSessionHostWriteAuthority } from "../lib/session-host-lease.js";
 import { withSessionMessageBundleDeletion } from "../lib/context-memory-kernel/message-bundle-store.js";
 import { createSessionTranscriptStructureProjection } from "../lib/session-transcript-structure.js";
@@ -3320,11 +3321,11 @@ function normalizeCompactDuration(value) {
  */
 export function appendLlmRetryCompact(
   sessionId,
-  { attempt, durationMs, provider, model, reason } = {},
+  { attempt, durationMs, provider, model, reason, retryDelayMs, failure } = {},
 ) {
   const attemptNumber = Math.max(
     1,
-    Math.min(15, Math.trunc(Number(attempt) || 1)),
+    Math.min(Number.MAX_SAFE_INTEGER, Math.trunc(Number(attempt) || 1)),
   );
   const duration = normalizeCompactDuration(durationMs);
   const cleanLabel = (value, max) => {
@@ -3338,17 +3339,25 @@ export function appendLlmRetryCompact(
     "connection_refused",
     "network_unreachable",
     "connection_reset",
+    "service_unavailable",
     "unknown",
   ]);
   const cleanReason = allowedReasons.has(reason) ? reason : "unknown";
   const cleanProvider = cleanLabel(provider, 64);
   const cleanModel = cleanLabel(model, 128);
+  const safeFailure = projectProviderFailure(failure);
   appendEvent(sessionId, "llm_retry", {
     attempt: attemptNumber,
     duration_ms: duration ?? 0,
     reason: cleanReason,
     ...(cleanProvider ? { provider: cleanProvider } : {}),
     ...(cleanModel ? { model: cleanModel } : {}),
+    ...(Number.isSafeInteger(retryDelayMs) &&
+    retryDelayMs >= 0 &&
+    retryDelayMs <= 2_147_483_647
+      ? { retry_delay_ms: retryDelayMs }
+      : {}),
+    ...(safeFailure ? { failure: safeFailure } : {}),
   });
 }
 

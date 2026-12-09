@@ -792,9 +792,13 @@ describe("agent tool registry compatibility", () => {
 });
 
 describe("git tool — shell-free (no command injection)", () => {
-  it.each([0, 1, 128])(
-    "reports ancestry exit %s without confusing false with failure",
-    async (status) => {
+  it.each(
+    ["merge-base --is-ancestor base HEAD", "check-ignore -- file.txt"].flatMap(
+      (command) => [0, 1, 128].map((status) => [command, status]),
+    ),
+  )(
+    "reports %s exit %s without confusing false with failure",
+    async (command, status) => {
       const originalRunner = _gitProcessDeps.run;
       _gitProcessDeps.run = vi.fn(() => ({
         status,
@@ -802,9 +806,7 @@ describe("git tool — shell-free (no command injection)", () => {
         stderr: status === 128 ? "fatal: Not a valid object name missing" : "",
       }));
       try {
-        const result = await executeTool("git", {
-          command: "merge-base --is-ancestor base HEAD",
-        });
+        const result = await executeTool("git", { command });
         expect(result.exitCode).toBe(status);
         if (status === 128) {
           expect(result.error).toContain("Not a valid object name");

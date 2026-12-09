@@ -26,6 +26,27 @@ afterEach(() => {
 });
 
 describe("durable Markdown task worklog", () => {
+  it("records a false Git predicate separately from a failed command", () => {
+    const log = new TaskWorklog({ cwd, sessionId: "git-predicate" });
+    log.record({
+      type: "tool_result",
+      tool: "git",
+      result: { success: true, exitCode: 1, predicateResult: false },
+    });
+    expect(log.state.events.at(-1).status).toBe(
+      "observed result, not task completion",
+    );
+    expect(log.state.failures).toEqual([]);
+
+    log.record({
+      type: "tool_result",
+      tool: "git",
+      result: { exitCode: 128 },
+    });
+    expect(log.state.failures).toHaveLength(1);
+    expect(log.state.failures[0].exitCode).toBe(128);
+  });
+
   it("retries temporary Windows projection locks without removing the old file", () => {
     const log = new TaskWorklog({ cwd, sessionId: "locked" });
     log.user("Original objective");
