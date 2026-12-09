@@ -468,6 +468,7 @@ jobs:
       contents: read
     with:
       target_sha: ${{ github.event.pull_request.head.sha || github.sha }}
+      use_windows_runner: true
 
   macos-latest-capability:
     needs: [docs-scope]

@@ -152,6 +152,7 @@ jobs:
       contents: read
     with:
       target_sha: ${{ github.event.pull_request.head.sha || github.sha }}
+      use_windows_runner: true
 
   source-review-preflight:
     name: Build and audit reviewed runtime sources before test fan-out
