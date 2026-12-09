@@ -605,9 +605,8 @@ const agentLoop = (messages, options = {}) =>
   });
 
 const { getPlanModeManager } = await import("../../src/lib/plan-mode.js");
-const { executeHooksV2Event } = await import(
-  "../../src/lib/hooks-v2-producers.js"
-);
+const { executeHooksV2Event } =
+  await import("../../src/lib/hooks-v2-producers.js");
 
 const ALLOWING_APPROVAL_GATE = Object.freeze({
   decide: async () => ({
@@ -1046,6 +1045,22 @@ describe("getBaseSystemPrompt", () => {
     const prompt = getBaseSystemPrompt("/any/path");
     expect(prompt).toContain("ChainlessChain AI Assistant");
     expect(prompt).toContain("agentic coding assistant");
+  });
+
+  it("guides SSH deployments through the resolved server and requested public domain", () => {
+    const prompt = getBaseSystemPrompt("/my/project");
+    expect(prompt).toContain(
+      "identify the SSH destination and the public URL separately",
+    );
+    expect(prompt).toContain(
+      "Use it as the SSH host only when the user or the deployment configuration identifies it as such",
+    );
+    expect(prompt).toContain(
+      "configured credentials and host-key verification",
+    );
+    expect(prompt).toContain(
+      "verify HTTPS on the exact requested domain and expected release or application response",
+    );
   });
 });
 
