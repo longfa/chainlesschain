@@ -4,7 +4,7 @@ layout: home
 hero:
   name: ChainlessChain
   text: 系统设计文档
-  tagline: "CLI 0.166.181 与 Open VSX 0.37.217 已公开"
+  tagline: "CLI 0.166.182 与 Open VSX 0.37.218 已公开"
   image:
     src: /logo.png
     alt: ChainlessChain Logo
@@ -22,8 +22,8 @@ hero:
 features:
   - icon: 🛡️
     title: CLI 与 IDE 的交付恢复
-    details: "核验读取停滞前的交付，查看 IDE 保存的文件和预算诊断。"
-    link: /release-runtime-update-2026-12-08-181
+    details: "了解 LK 自动重试、读取停滞恢复和主线任务资料检索。"
+    link: /release-runtime-update-2026-12-09-182
   - icon: 🏢
     title: 组织目标、授权记忆与站内通知（主线）
     details: 历史产品 .140 已包含显式巡检、多级审批、独立验收、共享记忆与授权通知；当前 .145 独立发行，记忆不自动注入模型。
@@ -96,9 +96,9 @@ features:
 
 ## 当前运行时与发行（2026-12-07）
 
-CLI **0.166.181** 与 Open VSX **0.37.217** 已公开。JetBrains **0.4.231** 已公开上架并通过下载核验。 两个新版插件都推荐 CLI **0.166.181**。 CLI 按已知 GPT-5 小版本计价，未知小版本显示为未定价。VERIFY01 可提前检查候选交付，两款 IDE 显示 CLI 已确认的审批模式。
+CLI **0.166.182**、Open VSX **0.37.218** 和 JetBrains **0.4.232** 均已公开并完成下载核验。两个插件都推荐 CLI **0.166.182**。 LK 连接中断后按 60 秒或 20 秒重试符合条件的请求并继续任务。CLI 修复了读取停滞、无效压缩和 SSH 部署目标识别。
 
-公开 CLI 0.166.179 的 36+9 验收通过 4/45，独立首次运行通过 1/9。其中 36 项触发本轮的上下文上限。 [逐项结果](https://github.com/longfa/chainlesschain/tree/main/docs/research/cli/verify01-lk-public179-20261207) · [运行时设计](https://design.chainlesschain.com/release-runtime-update-2026-12-08-181.html) · [升级指南](https://docs.chainlesschain.com/chainlesschain/cli-ide-update-2026-12-08-181.html)
+公开 CLI 0.166.179 的 36+9 验收通过 4/45，独立首次运行通过 1/9。其中 36 项触发本轮的上下文上限。 [逐项结果](https://github.com/longfa/chainlesschain/tree/main/docs/research/cli/verify01-lk-public179-20261207) · [运行时设计](https://design.chainlesschain.com/release-runtime-update-2026-12-09-182.html) · [升级指南](https://docs.chainlesschain.com/chainlesschain/cli-ide-update-2026-12-09-182.html)
 
 ## 历史发行与源码核对（2026-11-21）
 

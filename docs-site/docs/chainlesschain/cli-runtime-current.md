@@ -1,6 +1,12 @@
 # CLI Runtime 当前公开实现与历史记录
 
-## 当前公开版本与源码核对（2026-11-19）
+## 当前公开版本与源码核对（2026-12-09）
+
+CLI **0.166.182** 和 Open VSX **0.37.218** 已公开并完成下载核验。JetBrains **0.4.232** 已公开并完成下载核验。LK 可按 60 秒或 20 秒重试符合条件的请求并自动继续当前任务。CLI 在读取停滞时缩小读取范围，并通过用户指定的域名验证 SSH 部署结果。 [安装与恢复](./cli-ide-update-2026-12-09-182)
+
+主线 `2370a82ce3` 根据当前任务检索恢复资料，优先返回相关文件的位置、片段和版本。公开 CLI 对应 `1ca0bf1604`。 [任务记录](./ide-task-worklog) · [运行时设计](https://design.chainlesschain.com/release-runtime-update-2026-12-09-182.html)
+
+## 历史版本与源码核对（2026-11-19）
 
 已验证公开 **CLI 0.166.159 / Open VSX 0.37.194 / JetBrains 0.4.208**，两款 IDE 推荐 CLI .156；JetBrains 已审核公开，公开安装包已与正式候选核对。安装 `npm i -g chainlesschain@0.166.159 --registry https://registry.npmjs.org`，重启宿主后运行 `cc --version`、`cc doctor`。
 JetBrains **0.4.209** 已上传并等待 Marketplace 审批/上架；公开列表仍为 **0.4.208**。

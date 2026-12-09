@@ -1,5 +1,9 @@
 # ChainlessChain 官方网站
 
+## 2026-12-09 网站与文档同步
+
+官网中英文页面记录 CLI **0.166.182**、Open VSX **0.37.218** 的公开下载核验，以及 JetBrains **0.4.232** 公开下载核验。发布源码为 `1ca0bf1604`，主线任务资料检索来源为 `2370a82ce3`。三站的 `/deployment-source.json` 记录网站构建提交和归档校验值。 [用户升级指南](https://docs.chainlesschain.com/chainlesschain/cli-ide-update-2026-12-09-182.html) · [运行时设计](https://design.chainlesschain.com/release-runtime-update-2026-12-09-182.html)
+
 ## 2026-11-29 网站与文档同步
 
 CLI **0.166.167** 与 Open VSX **0.37.203** 已公开，插件推荐 CLI **0.166.167**。JetBrains **0.4.216** 已上架，推荐 CLI **0.166.166**；源码 **0.4.217** 推荐 CLI **0.166.167**，尚未发布。 本轮增加会话执行范围检查、路径授权与 I/O 共用 10 秒期限的可取消读取，以及历史错误详情保留。

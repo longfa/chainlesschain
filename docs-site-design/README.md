@@ -1,5 +1,9 @@
 # ChainlessChain 设计文档网站
 
+## 2026-12-09 网站与文档同步
+
+设计文档按主线 `2370a82ce3` 和正式发布提交 `1ca0bf1604` 核对，覆盖 LK 请求重试、读取停滞恢复、上下文压缩、SSH 部署和工作记录按需检索。CLI **0.166.182** 与 Open VSX **0.37.218** 已公开核验。JetBrains **0.4.232** 已公开并完成下载核验。 [运行时设计](https://design.chainlesschain.com/release-runtime-update-2026-12-09-182.html) · [用户升级指南](https://docs.chainlesschain.com/chainlesschain/cli-ide-update-2026-12-09-182.html)
+
 ## 2026-11-29 网站与文档同步
 
 CLI **0.166.167** 与 Open VSX **0.37.203** 已公开，插件推荐 CLI **0.166.167**。JetBrains **0.4.216** 已上架，推荐 CLI **0.166.166**；源码 **0.4.217** 推荐 CLI **0.166.167**，尚未发布。 本轮增加会话执行范围检查、路径授权与 I/O 共用 10 秒期限的可取消读取，以及历史错误详情保留。
