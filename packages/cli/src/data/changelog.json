@@ -3,6 +3,19 @@
   "releases": [
     {
       "productVersion": null,
+      "cliVersion": "0.166.182",
+      "cliVersions": ["0.166.182"],
+      "date": "2026-12-09",
+      "title": "",
+      "sections": [
+        {
+          "heading": "Fixed - cc CLI 0.166.182 and IDE pairing (candidate, 2026-12-09)",
+          "body": "- Resume eligible LK provider requests after a configurable 20- or 60-second retry interval, with completed tool work retained.\n- Recover undelivered source with a bounded read, skip compaction that retains the same history, and reuse validated task checkpoints.\n- Preserve transport and Git outcomes in worklogs, and handle unavailable directories inherited through Windows PATH.\n- Resolve SSH deployment targets separately from the public domain and verify the requested deployment.\n- Exercise confirmed VERIFY01 failure cases and retain host preparation errors. Pair CLI 0.166.182 with Open VSX 0.37.218 and JetBrains 0.4.232."
+        }
+      ]
+    },
+    {
+      "productVersion": null,
       "cliVersion": "0.166.181",
       "cliVersions": ["0.166.181"],
       "date": "2026-12-07",

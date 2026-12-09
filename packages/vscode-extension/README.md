@@ -4,7 +4,7 @@ ChainlessChain agent workspace for VS Code-compatible editors with streaming cha
 
 ## Release pairing
 
-Version **0.37.217** recommends CLI **0.166.181**. Install with `npm i -g chainlesschain@0.166.181 --registry https://registry.npmjs.org`, restart the editor, and run `cc doctor`. The CLI applies rates to known GPT-5 minor generations and reports unknown versions as unpriced. VERIFY01 can check candidate changes earlier, and both IDEs show the approval policy confirmed by the CLI. [Open VSX versions](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/versions)
+Version **0.37.218** recommends CLI **0.166.182**. Install it with `npm i -g chainlesschain@0.166.182 --registry https://registry.npmjs.org`, restart the editor, and run `cc doctor`. The paired CLI resumes eligible LK requests and recovers stalled reads. [Open VSX versions](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/versions)
 
 ## Current release
 

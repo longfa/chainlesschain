@@ -1,5 +1,9 @@
 # Changelog — ChainlessChain IDE Bridge (VS Code)
 
+## [0.37.218] - Candidate
+
+- Pair with CLI 0.166.182 for LK outage recovery and bounded source reads.
+
 ## [0.37.217] - Candidate
 
 - Distinguish requested and confirmed approval policies in the status bar.

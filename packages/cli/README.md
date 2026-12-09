@@ -1,5 +1,11 @@
 # chainlesschain CLI
 
+## CLI 0.166.182 and IDE pairing
+
+This package is **0.166.182**. Install it with `npm i -g chainlesschain@0.166.182 --registry https://registry.npmjs.org`, restart the host, and run `cc doctor`. Open VSX **0.37.218** and JetBrains **0.4.232** are the matching versions, with IDE publication following CLI verification. [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.182)
+
+Eligible LK connection outages resume the active model step after a configured retry interval, with completed tool work retained. The CLI recovers stalled reads, avoids duplicate compaction and distinguishes SSH hosts from deployment domains. The VERIFY01 follow-up uses the provider context limit and records per-request usage and failures. Release status is **NOT_PAID_READY / NOT_ADMITTED / HOLD**. [LK retry configuration](https://github.com/longfa/chainlesschain/blob/main/docs/configuration/lk-api-channel.md) · [VERIFY01 engineering replays](https://github.com/longfa/chainlesschain/tree/main/docs/research/cli/verify01-lk-candidate181-20261207)
+
 ## Public CLI 0.166.181 and IDE pairing
 
 CLI **0.166.181**, Open VSX **0.37.217**, and JetBrains **0.4.231** are publicly available and verified. Both extensions recommend CLI **0.166.181**. Install with `npm i -g chainlesschain@0.166.181 --registry https://registry.npmjs.org`, restart the host, and run `cc doctor`. [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.181) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.217) · [JetBrains](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1233689) · [Upgrade notes](https://docs.chainlesschain.com/chainlesschain/cli-ide-update-2026-12-08-181.html)

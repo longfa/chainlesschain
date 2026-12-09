@@ -11,6 +11,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed - cc CLI 0.166.182 and IDE pairing (candidate, 2026-12-09)
+
+- Resume eligible LK provider requests after a configurable 20- or 60-second retry interval, with completed tool work retained.
+- Recover undelivered source with a bounded read, skip compaction that retains the same history, and reuse validated task checkpoints.
+- Preserve transport and Git outcomes in worklogs, and handle unavailable directories inherited through Windows PATH.
+- Resolve SSH deployment targets separately from the public domain and verify the requested deployment.
+- Exercise confirmed VERIFY01 failure cases and retain host preparation errors. Pair CLI 0.166.182 with Open VSX 0.37.218 and JetBrains 0.4.232.
+
 ### Fixed - cc CLI 0.166.181 and IDE pairing (candidate, 2026-12-07)
 
 - Price known OpenAI GPT-5 minor versions explicitly and report unknown versions as unpriced.

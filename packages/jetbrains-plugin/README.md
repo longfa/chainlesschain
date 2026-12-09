@@ -2,7 +2,7 @@
 
 ## Release compatibility
 
-Plugin **0.4.231** recommends `chainlesschain@0.166.181`. Install with `npm i -g chainlesschain@0.166.181 --registry https://registry.npmjs.org`, restart the IDE, and run Doctor. The status-bar tooltip explains the effective approval policy. [Marketplace versions](https://plugins.jetbrains.com/plugin/32208-chainlesschain-ide/versions)
+Plugin **0.4.232** recommends `chainlesschain@0.166.182`. Install with `npm i -g chainlesschain@0.166.182 --registry https://registry.npmjs.org`, restart the IDE, and run Doctor. The paired CLI resumes eligible LK requests and recovers stalled reads. [Marketplace versions](https://plugins.jetbrains.com/plugin/32208-chainlesschain-ide/versions)
 
 ## Current Marketplace release
 

@@ -1,5 +1,9 @@
 # Changelog — ChainlessChain IDE Bridge (JetBrains)
 
+## [0.4.232] - Candidate
+
+- Pair with CLI 0.166.182 for LK outage recovery and bounded source reads.
+
 ## [0.4.231] - Candidate
 
 - Explain the confirmed approval policy in the status-bar tooltip.
