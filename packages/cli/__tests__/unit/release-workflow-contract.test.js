@@ -600,6 +600,24 @@ describe("CLI release workflow contracts", () => {
     expect(strict).toContain('test "$RUNNER_ARCH" = ARM64');
   });
 
+  it("enables Windows long paths before the CLI documentation preflight checks out the repository", () => {
+    for (const name of ["cli-ci.yml", "cli-strict-sandbox.yml"]) {
+      expect(workflowJob(workflow(name), "docs-scope")).toContain(
+        "use_windows_runner: true",
+      );
+    }
+    const preflight = workflowJob(
+      workflow("_scoped-docs-check.yml"),
+      "validate",
+    );
+    expect(preflight).toContain(
+      "runs-on: ${{ inputs.use_windows_runner && 'windows-latest' || 'ubuntu-latest' }}",
+    );
+    expect(preflight).toMatch(
+      /if: runner\.os == 'Windows'\n\s+run: git config --global core\.longpaths true\n\s+- uses: actions\/checkout@/u,
+    );
+  });
+
   it("runs the complete native campaign contract on three hosts before CLI test fan-out", () => {
     const ci = workflow("cli-ci.yml");
     const preflight = workflowJob(ci, "native-campaign-preflight");

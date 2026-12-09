@@ -30,6 +30,9 @@ jobs:
       docs_validated: ${{ steps.scope.outputs.docs_validated }}
       target_sha: ${{ steps.scope.outputs.target_sha }}
     steps:
+      - name: Enable Windows long paths before checkout
+        if: runner.os == 'Windows'
+        run: git config --global core.longpaths true
       - uses: actions/checkout@v5
         with:
           ref: ${{ inputs.target_sha }}
