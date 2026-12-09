@@ -47,6 +47,48 @@ describe("durable Markdown task worklog", () => {
     expect(log.state.failures[0].exitCode).toBe(128);
   });
 
+  it("recovers a mentioned file with its recorded range and version", () => {
+    const log = new TaskWorklog({ cwd, sessionId: "find-task-file" });
+    for (const name of ["retry.js", "status.js", "render.js"]) {
+      const file = `src/${name}`;
+      log.record({
+        type: "tool_use",
+        id: name,
+        tool: "read_file",
+        args: { path: file, offset: 20, limit: 10 },
+      });
+      log.record({
+        type: "tool_result",
+        id: name,
+        tool: "read_file",
+        result: {
+          path: file,
+          content: `Selected excerpt from ${name}`,
+          readSpan: { start: 20, end: 30 },
+          fileVersion: `version-${name}`,
+        },
+      });
+    }
+
+    const files = (context) =>
+      JSON.parse(context.slice(context.indexOf("\n") + 1)).files;
+    expect(files(log.context()).map((entry) => entry.path)).toEqual([
+      "src/status.js",
+      "src/render.js",
+    ]);
+    expect(files(log.context("核对 src\\retry.js 的行号")).at(0)).toMatchObject(
+      {
+        path: "src/retry.js",
+        range: '{"start":20,"end":30}',
+        fileVersion: "version-retry.js",
+      },
+    );
+    expect(files(log.context("继续工作")).map((entry) => entry.path)).toEqual([
+      "src/status.js",
+      "src/render.js",
+    ]);
+  });
+
   it("retries temporary Windows projection locks without removing the old file", () => {
     const log = new TaskWorklog({ cwd, sessionId: "locked" });
     log.user("Original objective");

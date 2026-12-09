@@ -28,6 +28,13 @@ function text(value, limit = 1200) {
   return retainedContextText(clean, limit);
 }
 
+function normalizeLookupText(value) {
+  return String(value ?? "")
+    .normalize("NFKC")
+    .toLowerCase()
+    .replaceAll("\\", "/");
+}
+
 // All records are workspace-local. Check every component, including junctions
 // on Windows; never follow a repo-supplied link when saving recovery material.
 export function worklogPath(cwd, sessionId, create = false) {
@@ -399,20 +406,55 @@ export class TaskWorklog {
     return this.file;
   }
 
-  context() {
+  context(request) {
+    const query = normalizeLookupText(
+      typeof request === "string" ? request.slice(0, 2000) : "",
+    );
+    const terms = [
+      ...new Set(query.match(/[\p{L}\p{N}_][\p{L}\p{N}_.-]{2,63}/gu) || []),
+    ].slice(0, 24);
     const observations = (key) => {
       const entries = this.state[key] || [];
       const firstFailure =
         key === "failures" &&
         entries.find((entry) => entry.containsTestFailure);
-      const selected = firstFailure
-        ? [
-            firstFailure,
-            ...entries.filter((entry) => entry !== firstFailure).slice(-1),
-          ]
-        : entries.slice(-2);
+      const candidates = firstFailure
+        ? entries.filter((entry) => entry !== firstFailure)
+        : entries;
+      const limit = firstFailure ? 1 : 2;
+      let recent = candidates.slice(-limit);
+      if (terms.length) {
+        const matches = candidates
+          .map((entry, index) => {
+            const path = normalizeLookupText(entry.path);
+            const basename = path.split("/").at(-1);
+            const metadata = normalizeLookupText(
+              [entry.path, entry.args, entry.tool].join(" "),
+            );
+            const excerpt = normalizeLookupText(entry.result);
+            let score = 0;
+            if (path && query.includes(path)) score += 16;
+            if (basename && terms.includes(basename)) score += 8;
+            for (const term of terms) {
+              if (metadata.includes(term)) score += 2;
+              else if (excerpt.includes(term)) score += 1;
+            }
+            return { entry, index, score };
+          })
+          .filter(({ score }) => score > 0)
+          .sort((a, b) => b.score - a.score || b.index - a.index)
+          .map(({ entry }) => entry);
+        if (matches.length)
+          recent = [...new Set([...matches, ...recent.reverse()])].slice(
+            0,
+            limit,
+          );
+      }
+      const selected = firstFailure ? [firstFailure, ...recent] : recent;
       return selected.map((entry) => ({
         tool: entry.tool,
+        ...(entry.path ? { path: text(entry.path, 320) } : {}),
+        ...(entry.range ? { range: text(entry.range, 200) } : {}),
         args: text(entry.args, 240),
         status: entry.status,
         exitCode: entry.exitCode,
