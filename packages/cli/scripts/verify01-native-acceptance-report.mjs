@@ -115,6 +115,12 @@ export function collectNativeAcceptance({
         assert.equal(row.setup?.pass, true);
         assert.equal(row.check?.pass, true);
       }
+      const failureStage =
+        row.host?.failureStage ?? row.model?.final?.failure?.stage;
+      const brokerFailure =
+        failureStage === "provider_request"
+          ? (row.brokerStatus?.poisoned ?? row.brokerStatus?.errorCode)
+          : undefined;
       rows.set(row.sampleId, {
         sampleId: row.sampleId,
         taskId: row.taskId,
@@ -125,11 +131,10 @@ export function collectNativeAcceptance({
         generationFailure:
           (row.host?.failureStage === "host_preparation" &&
             row.host.failureCode) ||
+          brokerFailure ||
           row.model?.failureCategory ||
           null,
-        ...(row.host?.failureStage
-          ? { generationFailureStage: row.host.failureStage }
-          : {}),
+        ...(failureStage ? { generationFailureStage: failureStage } : {}),
         failure: row.failure ?? row.check?.detail ?? null,
         diagnostics: row.check?.failure ?? null,
         setupReceiptDigest: row.setup?.receiptDigest ?? null,

@@ -161,6 +161,30 @@ test("pre-model host failure survives an empty model trace in the report", (t) =
   assert.equal(olderSample.generationFailureStage, undefined);
 });
 
+test("provider request timeout keeps the broker error and recorded stage", (t) => {
+  const f = fixture(t);
+  Object.assign(f.row, {
+    generationPassed: false,
+    candidateAcceptancePassed: false,
+    passed: false,
+    model: {
+      failureCategory: "agent-error",
+      final: { failure: { stage: "provider_request" } },
+    },
+    brokerStatus: { poisoned: "DIAGNOSTIC_TIMEOUT_USAGE_UNKNOWN" },
+  });
+  f.save();
+  const [sample] = collectNativeAcceptance(f.options).samples;
+  assert.equal(sample.generationFailure, "DIAGNOSTIC_TIMEOUT_USAGE_UNKNOWN");
+  assert.equal(sample.generationFailureStage, "provider_request");
+
+  delete f.row.brokerStatus;
+  f.save();
+  const [olderSample] = collectNativeAcceptance(f.options).samples;
+  assert.equal(olderSample.generationFailure, "agent-error");
+  assert.equal(olderSample.generationFailureStage, "provider_request");
+});
+
 test("substituted identities, unexpected samples and duplicates are rejected", (t) => {
   const f = fixture(t);
   f.summary.deliverySourceCommit = "d".repeat(40);
