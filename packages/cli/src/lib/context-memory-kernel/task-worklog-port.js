@@ -272,11 +272,13 @@ export class TaskWorklog {
         .filter(Boolean)
         .map((value) =>
           typeof value === "string" ? value : JSON.stringify(value),
-        )
-        .join("\n");
-      const source = redactSecretsInText(details || JSON.stringify(result), {
-        env: {},
-      });
+        );
+      // A failed Git process can expose identical text as the event error,
+      // result error, and stderr. Spend the excerpt budget on distinct fields.
+      const source = redactSecretsInText(
+        [...new Set(details)].join("\n") || JSON.stringify(result),
+        { env: {} },
+      );
       const containsTestFailure = hasTestFailureVerdict(source);
       const observation = {
         type,

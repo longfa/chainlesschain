@@ -19,6 +19,7 @@ import {
   LK_SOURCE_FIXTURE_POLICY,
   LK_DELIVERY_FIXTURE_POLICY,
   LK_BEHAVIOR_REPLAY_POLICY,
+  LK_BEHAVIOR_CONTRAST_POLICY,
   LK_WIDER_CONTEXT_BUDGETS,
   LK_WIDER_CONTEXT_ID,
   LK_CONTEXT_65536_BUDGETS,
@@ -269,6 +270,29 @@ test("replay guidance targets observed coverage gaps without changing frozen pro
     LK_PROVIDER_CONTEXT_BUDGETS,
   );
   assert.equal(lkPlanningContextWindow(next.lkFollowup.id), undefined);
+});
+
+test("v8 adds fixture acceptance and swapped-outcome checks only on opt-in", () => {
+  const previous = structuredClone(manifest);
+  previous.lkFollowup.id = previous.cohort.id = LK_PROVIDER_CONTEXT_ID;
+  previous.lkFollowup.budgets = LK_EXTENDED_OUTPUT_BUDGETS;
+  previous.diagnosticExecution = { contextPolicy: "provider" };
+  previous.lkFollowup.promptPolicy = LK_BEHAVIOR_REPLAY_POLICY;
+  const next = structuredClone(previous);
+  next.lkFollowup.promptPolicy = LK_BEHAVIOR_CONTRAST_POLICY;
+  assert.deepEqual(
+    nativeExecutionBudgets(next, "lk"),
+    LK_PROVIDER_CONTEXT_BUDGETS,
+  );
+  for (const kind of ["task", "first-run"]) {
+    const oldPrompt = lkFollowupGuidance(previous, "lk", "verify-03", kind);
+    const newPrompt = lkFollowupGuidance(next, "lk", "verify-03", kind);
+    const added = newPrompt.match(/\nFor candidate tests,[^\n]+/u)?.[0];
+    assert.match(added, /public API accepts the setup/u);
+    assert.match(added, /outcomes swapped/u);
+    assert.match(added, /same fallback returned for both/u);
+    assert.equal(newPrompt.replace(added, ""), oldPrompt);
+  }
 });
 
 test("opt-in LK assertions exercise each public operation and verify unknown fixture membership", () => {

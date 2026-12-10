@@ -2,7 +2,7 @@
 
 ## Release compatibility
 
-Plugin **0.4.232** recommends `chainlesschain@0.166.182`. Install with `npm i -g chainlesschain@0.166.182 --registry https://registry.npmjs.org`, restart the IDE, and run Doctor. The paired CLI resumes eligible LK requests and recovers stalled reads. [Marketplace versions](https://plugins.jetbrains.com/plugin/32208-chainlesschain-ide/versions)
+Plugin **0.4.233** recommends `chainlesschain@0.166.183`. Install with `npm i -g chainlesschain@0.166.183 --registry https://registry.npmjs.org`, restart the IDE, and run Doctor. The paired CLI can retry an LK response timeout before visible output and reduces repeated reads during file delivery. [Marketplace versions](https://plugins.jetbrains.com/plugin/32208-chainlesschain-ide/versions)
 
 ## Current Marketplace release
 

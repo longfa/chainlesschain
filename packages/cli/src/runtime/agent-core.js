@@ -239,6 +239,8 @@ import { discoverCommands } from "../lib/slash-commands.js";
 import {
   CHAT_COMPLETIONS_STREAM_FAILED,
   cancelProviderStreamReader,
+  createModelResponseTimeout,
+  isModelResponseTimeout,
   isRetryableStreamError,
   providerStreamErrorDetails,
   STREAM_RETRY_BASE_MS,
@@ -12720,11 +12722,21 @@ async function chatWithToolsAdmitted(
     retryDisabled || hasFormalBudgetProviderScope()
       ? null
       : resolveLkOutageRetryInterval(baseUrl);
+  const fetchLkModel = (url, init) =>
+    providerFetch(url, { ...init, redirect: "error" }).catch((error) => {
+      throw markProviderConnectFailure(error);
+    });
+  const lkResponseTimeout =
+    "LK model request timed out before receiving a response";
   const fetchModel = lkOutageIntervalMs
     ? (url, init) =>
-        providerFetch(url, { ...init, redirect: "error" }).catch((error) => {
-          throw markProviderConnectFailure(error);
-        })
+        _withModelResponseDeadline(
+          (requestSignal) =>
+            fetchLkModel(url, { ...init, signal: requestSignal }),
+          init.signal,
+          options.streamStallTimeoutMs,
+          lkResponseTimeout,
+        )
     : providerFetch;
   const retryModel = (operation, requestModel) =>
     _retryStreamingChat(operation, {
@@ -12744,16 +12756,31 @@ async function chatWithToolsAdmitted(
           : undefined,
     });
   const fetchJsonResponse = async (url, init, requestModel) => {
-    const request = async () => {
-      const response = await fetchModel(url, init).catch((error) => {
+    const request = async (requestSignal) => {
+      const fetchAttempt = lkOutageIntervalMs ? fetchLkModel : providerFetch;
+      const response = await fetchAttempt(url, {
+        ...init,
+        signal: requestSignal,
+      }).catch((error) => {
         throw provider === "custom" ? markProviderConnectFailure(error) : error;
       });
-      if (!response.ok) {
-        throw await createProviderResponseError(provider, response);
-      }
-      return response;
+      return { response, data: response.ok ? await response.json() : null };
     };
-    return lkOutageIntervalMs ? retryModel(request, requestModel) : request();
+    const attempt = async () => {
+      const result = lkOutageIntervalMs
+        ? await _withModelResponseDeadline(
+            request,
+            init.signal,
+            options.streamStallTimeoutMs,
+            lkResponseTimeout,
+          )
+        : await request(init.signal);
+      if (!result.response.ok) {
+        throw await createProviderResponseError(provider, result.response);
+      }
+      return result;
+    };
+    return lkOutageIntervalMs ? retryModel(attempt, requestModel) : attempt();
   };
 
   if (provider === "anthropic") {
@@ -12882,7 +12909,7 @@ async function chatWithToolsAdmitted(
       );
     }
 
-    const response = await fetchJsonResponse(
+    const { data } = await fetchJsonResponse(
       `${url}/messages`,
       {
         method: "POST",
@@ -12897,7 +12924,6 @@ async function chatWithToolsAdmitted(
       effModel,
     );
 
-    const data = await response.json();
     const normalized = _normalizeAnthropicResponse(data);
     if (_hasCompleteProviderUsage(data.usage)) {
       const cacheCreationTokens = _optionalProviderUsageCount(
@@ -13020,7 +13046,7 @@ async function chatWithToolsAdmitted(
     // their existing no-replay rules.
     return await retryModel(
       (attempt = 0) =>
-        _withResponsesRequestDeadline(
+        _withModelResponseDeadline(
           async (requestSignal) => {
             const requestId = supportsOpenAIRequestIdentity
               ? _physicalProviderRequestId(providerRequestId, attempt)
@@ -13060,6 +13086,7 @@ async function chatWithToolsAdmitted(
           },
           signal,
           options.streamStallTimeoutMs,
+          lkOutageIntervalMs ? lkResponseTimeout : undefined,
         ),
       effectiveModel,
     );
@@ -13107,12 +13134,13 @@ async function chatWithToolsAdmitted(
             ? _physicalProviderRequestId(providerRequestId, attempt)
             : null,
           fetchModel,
+          Boolean(lkOutageIntervalMs),
         ),
       effectiveModel,
     );
   }
 
-  const response = await fetchJsonResponse(
+  const { response, data } = await fetchJsonResponse(
     `${url}/chat/completions`,
     {
       method: "POST",
@@ -13137,7 +13165,6 @@ async function chatWithToolsAdmitted(
     effectiveModel,
   );
 
-  const data = await response.json();
   if (!data.choices || !data.choices[0]) {
     throw new Error("Invalid API response: no choices returned");
   }
@@ -13412,25 +13439,22 @@ const STREAM_STALL_TIMEOUT_MS = 180000;
 const _STREAM_STALL = Symbol("stream-stall");
 
 /** Bound the whole JSON attempt, including headers and a stalled body read. */
-async function _withResponsesRequestDeadline(
+async function _withModelResponseDeadline(
   operation,
   signal,
   configuredTimeout,
+  timeoutMessage = "OpenAI Responses request timed out before its complete response was received",
 ) {
   const timeoutMs = configuredTimeout ?? STREAM_STALL_TIMEOUT_MS;
   if (timeoutMs === 0) return operation(signal);
   if (!Number.isFinite(timeoutMs) || timeoutMs < 0 || timeoutMs > 2_147_483_647)
-    throw new RangeError("Invalid Responses request timeout");
+    throw new RangeError("Invalid model response timeout");
   const controller = new AbortController();
   const requestSignal = signal
     ? AbortSignal.any([signal, controller.signal])
     : controller.signal;
   const timer = setTimeout(() => {
-    const error = new Error(
-      "OpenAI Responses request timed out before its complete response was received",
-    );
-    error.code = "ETIMEDOUT";
-    controller.abort(error);
+    controller.abort(createModelResponseTimeout(timeoutMessage));
   }, timeoutMs);
   timer.unref?.();
   try {
@@ -13461,6 +13485,7 @@ export async function _retryStreamingChat(streamFn, opts = {}) {
   const signal = opts.signal;
   const now = typeof opts.now === "function" ? opts.now : Date.now;
   let attempt = 0;
+  let responseTimeoutRetried = false;
   for (;;) {
     throwIfAborted(signal);
     const attemptStartedAt = now();
@@ -13476,6 +13501,7 @@ export async function _retryStreamingChat(streamFn, opts = {}) {
           opts.lkOutageIntervalMs,
           signal,
           attemptEndedAt,
+          responseTimeoutRetried,
         );
       } else if (
         (!opts.requirePreDispatch || providerRequestWasNotSent(err)) &&
@@ -13487,6 +13513,7 @@ export async function _retryStreamingChat(streamFn, opts = {}) {
         });
       }
       if (delayMs == null) throw err;
+      responseTimeoutRetried ||= isModelResponseTimeout(err);
       attempt++;
       if (
         opts.strictRetryObserver === true &&
@@ -13589,11 +13616,9 @@ export async function* _iterateStreamWithStall(reader, opts = {}) {
         } catch {
           /* best-effort release — the throw below is what matters */
         }
-        const err = new Error(
+        throw createModelResponseTimeout(
           `stream stalled: no data from API for ${Math.round(elapsed / 1000)}s`,
         );
-        err.code = "ETIMEDOUT";
-        throw err;
       }
       // Wake at whichever fires first: the one-shot stall hint or the timeout.
       const waits = [];
@@ -13779,6 +13804,7 @@ async function _chatOpenAIStreaming(
   stallTimeoutMs,
   providerRequestId = null,
   fetchModel = providerFetch,
+  retryLkResponseTimeout = false,
 ) {
   const response = await fetchModel(apiUrl, {
     method: "POST",
@@ -13828,6 +13854,21 @@ async function _chatOpenAIStreaming(
   } catch (err) {
     attachStreamRetryMetadata(err, retryMetadata);
     if (err?.code === CHAT_COMPLETIONS_STREAM_FAILED) {
+      cancelProviderStreamReader(reader);
+      throw err;
+    }
+    if (
+      retryLkResponseTimeout &&
+      isModelResponseTimeout(err) &&
+      !signal?.aborted &&
+      !ui.hasVisibleOutput() &&
+      !state.text &&
+      !state.finishReason &&
+      !state.streamDone &&
+      state.tools.length === 0 &&
+      state.inputTokens == null &&
+      state.outputTokens == null
+    ) {
       cancelProviderStreamReader(reader);
       throw err;
     }
@@ -16249,7 +16290,9 @@ export async function* agentLoop(messages, options) {
       );
       yield* _drainSubAgentUsage(subAgentUsageSink);
       const error = new Error(
-        "Repeated file reads or identical large command outputs: the model did not resume the task after six no-progress batches and recovery guidance. The task is not complete. Use a targeted section or compute a bounded summary before retrying.",
+        readFileLoopGuard.repeatedSearchBatches >= 6
+          ? "Repeated file searches returned the same evidence or option error for six no-progress batches. The task is incomplete. Use retained findings, correct the rejected option, or identify the missing fact before retrying."
+          : "Repeated file reads or identical large command outputs: the model did not resume the task after six no-progress batches and recovery guidance. The task is not complete. Use a targeted section or compute a bounded summary before retrying.",
       );
       error.code = "CC_AGENT_REPEATED_FILE_READ";
       throw error;
@@ -17035,9 +17078,16 @@ export async function* agentLoop(messages, options) {
         tool !== "read_file" &&
         !remoteReadLoopGuard.hasScopedContinuation(tool),
     );
+    // Once a file-delivery task repeats the same evidence, switching from
+    // read_file to search_files (or back) must not defeat the recovery turn.
+    // Keep the existing one-turn retry and stale edit-anchor exception.
+    const fileDeliveryInProgress = Boolean(
+      deliveryBefore || fileMutationScope || hasFileContentChanges,
+    );
+    const deliveryReadRecovery = fileDeliveryInProgress && readRecoveryTurn;
     const readToolRecoveryPaused =
       readRecoveryTurn &&
-      !taskRecoveryTurn &&
+      (!taskRecoveryTurn || deliveryReadRecovery) &&
       !readFileLoopGuard.hasEditRecoveryReads;
     if (newProgressIntervention) {
       lastTaskProgressIntervention = progressIntervention.key;
@@ -17060,6 +17110,7 @@ export async function* agentLoop(messages, options) {
         ? ["search_files", "list_dir"]
         : []),
       ...(readToolRecoveryPaused ? ["read_file"] : []),
+      ...(deliveryReadRecovery ? ["search_files", "list_dir"] : []),
       ...(taskRecoveryTurn ? taskRecoveryTools : []),
       ...remoteRecoveryTools,
       ...(prInvestigationExhausted ||
@@ -17222,25 +17273,33 @@ export async function* agentLoop(messages, options) {
           role: "system",
           content:
             progressIntervention.guidance +
-            (taskRecoveryTurn
+            (taskRecoveryTurn && !deliveryReadRecovery
               ? ` Recovery remains active: ${taskRecoveryTools.join(", ")} are omitted until an actionable tool outcome. Unfinished scans and explicit target-section reads of at most 80 lines may continue; new whole-file discovery is paused. Focused search, authorized changes and verification remain available.`
               : ""),
         },
       ];
       contextMemoryTrustedSystemIndexes.push(callMessages.length - 1);
     }
-    if (readToolRecoveryPaused && !prInvestigationExhausted) {
+    if (
+      (readToolRecoveryPaused || deliveryReadRecovery) &&
+      !prInvestigationExhausted
+    ) {
       callMessages = [
         ...callMessages,
         {
           role: "system",
-          content:
-            "File-read loop recovery: read_file is temporarily omitted for this model turn. Use the retained findings to choose a concrete next action or a focused search. Do not claim the user's task is complete merely because the file was read. Normal read_file availability resumes on the following turn.",
+          content: deliveryReadRecovery
+            ? "Repeated local inspection returned the same evidence. Use the retained findings to make the requested file change, verify the saved work, or report the precise missing fact. Searches and directory listings are paused for this turn."
+            : "File-read loop recovery: read_file is temporarily omitted for this model turn. Use the retained findings to choose a concrete next action or a focused search. Do not claim the user's task is complete merely because the file was read. Normal read_file availability resumes on the following turn.",
         },
       ];
       contextMemoryTrustedSystemIndexes.push(callMessages.length - 1);
     }
-    if (readFileLoopGuard.recoveryHint && !prInvestigationExhausted) {
+    if (
+      readFileLoopGuard.recoveryHint &&
+      !deliveryReadRecovery &&
+      !prInvestigationExhausted
+    ) {
       callMessages = [
         ...callMessages,
         { role: "system", content: readFileLoopGuard.recoveryHint },
@@ -18272,7 +18331,12 @@ export async function* agentLoop(messages, options) {
           toolArgs,
           taskAdvanced,
         );
-        readFileLoopGuard.record(call.function.name, toolResult, taskAdvanced);
+        readFileLoopGuard.record(
+          call.function.name,
+          toolResult,
+          taskAdvanced,
+          fileDeliveryInProgress ? toolArgs : null,
+        );
         const failed = emitToolHookLifecycle({
           tool: call.function.name,
           args: toolArgs,
@@ -18844,7 +18908,12 @@ export async function* agentLoop(messages, options) {
         explicitPrCloseActionGuard.record(toolName, toolArgs, toolResult);
         if (toolName === "edit_file_hashed")
           readFileLoopGuard.recordEditRecovery(toolResult);
-        readFileLoopGuard.record(toolName, toolResult, taskAdvanced);
+        readFileLoopGuard.record(
+          toolName,
+          toolResult,
+          taskAdvanced,
+          fileDeliveryInProgress ? toolArgs : null,
+        );
         const toolContent = warningMsg
           ? `${resultStr}\n\n${warningMsg}`
           : resultStr;

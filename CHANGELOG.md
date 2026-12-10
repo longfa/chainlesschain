@@ -11,6 +11,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed - cc CLI 0.166.183 and IDE pairing (candidate, 2026-12-10)
+
+- Retry an LK response timeout once before any visible output or completed model response, with usage uncertainty retained in the retry record.
+- Recover from repeated discovery during file delivery and report the invalid text-search option directly.
+- Deduplicate repeated subprocess diagnostics so task worklogs retain distinct failure evidence.
+- Add opt-in candidate fixture and assertion checks, with an extended 60-turn VERIFY01 profile.
+- Pair CLI 0.166.183 with Open VSX 0.37.219 and JetBrains 0.4.233.
+
 ### Fixed - cc CLI 0.166.182 and IDE pairing (candidate, 2026-12-09)
 
 - Resume eligible LK provider requests after a configurable 20- or 60-second retry interval, with completed tool work retained.

@@ -3,6 +3,19 @@
   "releases": [
     {
       "productVersion": null,
+      "cliVersion": "0.166.183",
+      "cliVersions": ["0.166.183"],
+      "date": "2026-12-10",
+      "title": "",
+      "sections": [
+        {
+          "heading": "Fixed - cc CLI 0.166.183 and IDE pairing (candidate, 2026-12-10)",
+          "body": "- Retry an LK response timeout once before any visible output or completed model response, with usage uncertainty retained in the retry record.\n- Recover from repeated discovery during file delivery and report the invalid text-search option directly.\n- Deduplicate repeated subprocess diagnostics so task worklogs retain distinct failure evidence.\n- Add opt-in candidate fixture and assertion checks, with an extended 60-turn VERIFY01 profile.\n- Pair CLI 0.166.183 with Open VSX 0.37.219 and JetBrains 0.4.233."
+        }
+      ]
+    },
+    {
+      "productVersion": null,
       "cliVersion": "0.166.182",
       "cliVersions": ["0.166.182"],
       "date": "2026-12-09",

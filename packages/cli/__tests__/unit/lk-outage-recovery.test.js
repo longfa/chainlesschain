@@ -4,7 +4,7 @@ import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { agentLoop, chatWithTools } from "../helpers/test-model-egress.js";
-import { chatWithStreaming } from "../../src/lib/chat-core.js";
+import { STREAM_STALL_MS, chatWithStreaming } from "../../src/lib/chat-core.js";
 import { projectRuntimeUsageBoundary } from "../../src/lib/runtime-usage-ledger.js";
 
 const messages = [{ role: "user", content: "List the files and summarize." }];
@@ -29,6 +29,21 @@ function completion(message, finishReason = "stop") {
     ],
     usage: { prompt_tokens: 5, completion_tokens: 3 },
   });
+}
+
+function stalledResponse(prefix, signal) {
+  return new Response(
+    new ReadableStream({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode(prefix));
+        signal?.addEventListener(
+          "abort",
+          () => controller.error(signal.reason),
+          { once: true },
+        );
+      },
+    }),
+  );
 }
 
 afterEach(() => {
@@ -174,6 +189,132 @@ describe("LK outage recovery", () => {
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
+  it.each([false, true])(
+    "retries an HTTP 200 body stall before output (streaming %s)",
+    async (streaming) => {
+      vi.useFakeTimers();
+      vi.stubEnv("CC_LK_RETRY_SECONDS", "20");
+      vi.stubEnv("CC_MAX_RETRIES", "2");
+      const fetch = vi
+        .fn()
+        .mockImplementationOnce((_url, { signal }) =>
+          stalledResponse(streaming ? "data: {" : "{", signal),
+        )
+        .mockResolvedValueOnce(
+          streaming
+            ? new Response(
+                'data: {"choices":[{"delta":{"content":"Recovered"},"finish_reason":"stop"}],"usage":{"prompt_tokens":5,"completion_tokens":3}}\n\ndata: [DONE]\n',
+              )
+            : completion({ content: "Recovered" }),
+        );
+      vi.stubGlobal("fetch", fetch);
+      const onStreamRetry = vi.fn();
+      const onToken = streaming ? vi.fn() : undefined;
+      const run = chatWithTools(messages, {
+        ...options,
+        streamStallTimeoutMs: 100,
+        onStreamRetry,
+        onToken,
+      });
+      const result = expect(run).resolves.toMatchObject({
+        message: { content: "Recovered" },
+        usage: { input_tokens: 5, output_tokens: 3 },
+      });
+      await vi.advanceTimersByTimeAsync(100);
+      expect(fetch).toHaveBeenCalledOnce();
+      expect(onStreamRetry).toHaveBeenCalledWith(
+        1,
+        expect.objectContaining({ code: "ETIMEDOUT" }),
+        expect.objectContaining({ retryDelayMs: 20_000 }),
+      );
+      await vi.advanceTimersByTimeAsync(20_000);
+      await result;
+      expect(fetch).toHaveBeenCalledTimes(2);
+      expect(fetch.mock.calls[0][1].body).toEqual(fetch.mock.calls[1][1].body);
+      if (onToken) expect(onToken.mock.calls).toEqual([["Recovered"]]);
+    },
+  );
+
+  it("bounds LK response timeout retries even with a larger outage budget", async () => {
+    vi.useFakeTimers();
+    vi.stubEnv("CC_LK_RETRY_SECONDS", "20");
+    vi.stubEnv("CC_MAX_RETRIES", "9");
+    // The provider never even supplies headers.
+    const fetch = vi.fn(() => new Promise(() => {}));
+    vi.stubGlobal("fetch", fetch);
+    const onStreamRetry = vi.fn();
+    const run = chatWithTools(messages, {
+      ...options,
+      onToken: vi.fn(),
+      streamStallTimeoutMs: 100,
+      onStreamRetry,
+    });
+    const result = expect(run).rejects.toMatchObject({ code: "ETIMEDOUT" });
+    await vi.advanceTimersByTimeAsync(20_200);
+    await result;
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(onStreamRetry).toHaveBeenCalledOnce();
+  });
+
+  it("keeps an already-visible partial completion on timeout", async () => {
+    vi.useFakeTimers();
+    const fetch = vi
+      .fn()
+      .mockImplementation(() =>
+        stalledResponse(
+          'data: {"choices":[{"delta":{"content":"Partial"}}]}\n\n',
+        ),
+      );
+    vi.stubGlobal("fetch", fetch);
+    const onStreamRetry = vi.fn();
+    const onToken = vi.fn();
+    const run = chatWithTools(messages, {
+      ...options,
+      onToken,
+      streamStallTimeoutMs: 100,
+      onStreamRetry,
+    });
+    await vi.advanceTimersByTimeAsync(100);
+    await expect(run).resolves.toMatchObject({
+      message: { content: "Partial", _truncated: true },
+    });
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(onToken.mock.calls).toEqual([["Partial"]]);
+    expect(onStreamRetry).not.toHaveBeenCalled();
+  });
+
+  it("retries a stalled LK body in CLI chat with one answer and one retry notice", async () => {
+    vi.useFakeTimers();
+    vi.stubEnv("CC_LK_RETRY_SECONDS", "20");
+    const fetch = vi
+      .fn()
+      .mockImplementationOnce((_url, { signal }) =>
+        stalledResponse("data: {", signal),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          'data: {"choices":[{"delta":{"content":"Recovered"}}]}\ndata: [DONE]\n',
+        ),
+      );
+    vi.stubGlobal("fetch", fetch);
+    const onStreamRetry = vi.fn();
+    const onEvent = vi.fn();
+    const answer = chatWithStreaming(
+      messages,
+      { ...options, onStreamRetry },
+      onEvent,
+    );
+    const result = expect(answer).resolves.toBe("Recovered");
+    await vi.advanceTimersByTimeAsync(STREAM_STALL_MS + 20_000);
+    await result;
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(onStreamRetry).toHaveBeenCalledOnce();
+    expect(onEvent.mock.calls.map(([event]) => event.type)).toEqual([
+      "response-token",
+      "response-complete",
+    ]);
+  });
+
   it("records a failed LK attempt's safe transport evidence on the usage ledger row", async () => {
     const error = new TypeError("fetch failed", {
       cause: Object.assign(new Error("private transport details"), {
@@ -210,7 +351,7 @@ describe("LK outage recovery", () => {
     expect(fetch).toHaveBeenCalledOnce();
   });
 
-  it.each([401, 429, 502, 504])(
+  it.each([401, 403, 429, 502, 504])(
     "surfaces HTTP %i without another model request",
     async (status) => {
       const fetch = vi.fn().mockResolvedValue(new Response(null, { status }));

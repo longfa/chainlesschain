@@ -38,14 +38,45 @@ function rereadFingerprint(span, restoring) {
   );
 }
 
+function deliverySearchFingerprint(args, result) {
+  if (!args || typeof result?.path !== "string") return null;
+  let observation;
+  if (result.code === "ERR_TEXT_SEARCH_OPTIONS" && result.invalidOption) {
+    // Changing the search term cannot repair the same invalid option.
+    observation = [
+      result.code,
+      result.invalidOption,
+      args[result.invalidOption],
+    ];
+  } else if (!result.error && Array.isArray(result.matches)) {
+    // Ignore per-call telemetry; distinct misses can establish distinct facts.
+    observation = [
+      result.path,
+      result.matches.length
+        ? result.matches
+        : [
+            args.pattern,
+            args.regex === true,
+            args.caseSensitive === true,
+            args.offset ?? 0,
+            args.encoding ?? "utf8",
+          ],
+      result.nextOffset,
+    ];
+  } else return null;
+  return createHash("sha256").update(JSON.stringify(observation)).digest("hex");
+}
+
 /** Per-run read coverage and recovery, independent of compacted transcripts. */
 export class ReadFileLoopGuard {
   constructor() {
     this.progress = new Map();
     this.repeatedBatches = 0;
+    this.repeatedSearchBatches = 0;
     this.recoveryOfferedAt = 0;
     this.batch = null;
     this.largeOutputs = new Set();
+    this.deliverySearches = new Set();
     this.editRecoveryReads = new Map();
     this.visiblePages = null;
     this.visibleRequest = 0;
@@ -546,11 +577,26 @@ export class ReadFileLoopGuard {
     return { ...page, readProgress: { newContent } };
   }
 
-  record(tool, result, actionable = true) {
+  record(tool, result, actionable = true, deliverySearchArgs = null) {
     // The runtime denied this call before execution. Counting its own denial
     // as another duplicate would immediately schedule another "one-turn"
     // pause and prevent read_file from ever becoming available again.
     if (isToolRecoveryPaused(result)) return;
+    if (tool === "search_files" && this.batch && deliverySearchArgs) {
+      const fingerprint = deliverySearchFingerprint(deliverySearchArgs, result);
+      if (!fingerprint) return;
+      if (this.deliverySearches.has(fingerprint)) {
+        this.batch.repeatedSearch = true;
+      } else {
+        this.batch.freshSearch = true;
+        this.deliverySearches.add(fingerprint);
+        if (this.deliverySearches.size > 64)
+          this.deliverySearches.delete(
+            this.deliverySearches.values().next().value,
+          );
+      }
+      return;
+    }
     if (
       tool === "read_file" &&
       result?.code === "CC_READ_SOURCE_NOT_DELIVERED"
@@ -631,13 +677,23 @@ export class ReadFileLoopGuard {
     if (!this.batch) return;
     if (this.batch.advanced || this.batch.substantive) {
       this.repeatedBatches = 0;
+      this.repeatedSearchBatches = 0;
       this.recoveryOfferedAt = 0;
       if (this.batch.substantive) {
         this.largeOutputs.clear();
+        this.deliverySearches.clear();
         for (const entry of this.progress.values()) entry.rereads.clear();
       }
-    } else if (this.batch.duplicates) this.repeatedBatches++;
-    // A search-only batch must not reset a read loop.
+    } else {
+      if (this.batch.duplicates) this.repeatedBatches++;
+      if (this.batch.freshSearch) this.repeatedSearchBatches = 0;
+      else if (this.batch.repeatedSearch) this.repeatedSearchBatches++;
+      // New search findings reset a search loop, not a duplicate read loop.
+      this.recoveryOfferedAt = Math.min(
+        this.recoveryOfferedAt,
+        this.repeatCount,
+      );
+    }
     this.batch = null;
   }
 
@@ -677,18 +733,17 @@ export class ReadFileLoopGuard {
   }
 
   get recoveryHint() {
+    if (this.repeatedSearchBatches && !this.repeatedBatches)
+      return "The same file searches returned previously seen evidence. Use the matching source already in context to make the requested change or verify the saved work. If a fact is missing, identify it before another targeted lookup.";
     return this.repeatedBatches >= 1
       ? "Repeated file reads or identical large command outputs detected. Do not switch to run_code/run_shell to dump the same file again. Filter/count locally and print only relevant rows, totals and source line numbers, or use a focused search. The runtime continues unfinished read_file scans automatically and returns use-findings after EOF. Use source evidence actually visible in this request; recover missing details with a specific offset and limit of at most 80 lines. Do not restart a whole-file scan after context compaction; answer once the requested evidence is sufficient."
       : null;
   }
 
   takeRecoveryTurn() {
-    if (
-      this.repeatedBatches < 2 ||
-      this.repeatedBatches <= this.recoveryOfferedAt
-    )
-      return false;
-    this.recoveryOfferedAt = this.repeatedBatches;
+    const count = this.repeatCount;
+    if (count < 2 || count <= this.recoveryOfferedAt) return false;
+    this.recoveryOfferedAt = count;
     return true;
   }
 
@@ -730,6 +785,10 @@ export class ReadFileLoopGuard {
   get stalled() {
     // Only a model that ignores both automatic continuation and the retained
     // findings reaches this backstop. Never label such a run completed.
-    return this.repeatedBatches >= 6;
+    return this.repeatCount >= 6;
+  }
+
+  get repeatCount() {
+    return Math.max(this.repeatedBatches, this.repeatedSearchBatches);
   }
 }

@@ -7,6 +7,7 @@ import {
   LK_WIDER_CONTEXT_BUDGETS,
   LK_CONTEXT_65536_BUDGETS,
   LK_PROVIDER_CONTEXT_BUDGETS,
+  LK_LONG_RUN_BUDGETS,
 } from "./verify01-lk-followup.mjs";
 import {
   createBoundedDiagnosticBroker,
@@ -296,6 +297,18 @@ export function lkDiagnosticStreamUsage(raw, body) {
 }
 
 export function lkDiagnosticPolicy(budgets) {
+  if (budgets?.modelTurns === LK_LONG_RUN_BUDGETS.modelTurns) {
+    assert.deepEqual(
+      budgets,
+      LK_LONG_RUN_BUDGETS,
+      "unsupported LK budget profile",
+    );
+    return Object.freeze({
+      ...LK_BROKER,
+      maximumRequestsPerTask: budgets.physicalRequests,
+      maximumAnswerTokens: budgets.outputTokens,
+    });
+  }
   if (budgets?.modelTurns !== 40) return LK_BROKER;
   const extended =
     budgets.outputTokens === LK_EXTENDED_OUTPUT_BUDGETS.outputTokens;
@@ -328,9 +341,7 @@ export async function createLkDiagnosticBroker(options) {
   const policy = lkDiagnosticPolicy(options.executionBudgets);
   return createBoundedDiagnosticBroker(options, {
     policy,
-    ...(policy.maximumRequestsPerTask === 48
-      ? { maximumRequestAllowance: 48 }
-      : {}),
+    maximumRequestAllowance: policy.maximumRequestsPerTask,
     route: "/v1/chat/completions",
     basePath: "/v1",
     request: (body, key, config) =>

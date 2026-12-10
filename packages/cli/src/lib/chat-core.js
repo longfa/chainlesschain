@@ -31,6 +31,8 @@ import {
   CHAT_COMPLETIONS_STREAM_FAILED,
   cancelProviderStreamReader,
   createChatCompletionsStreamError,
+  createModelResponseTimeout,
+  isModelResponseTimeout,
   isRetryableStreamError,
   resolveLkOutageRetryDelay,
   resolveLkOutageRetryInterval,
@@ -62,6 +64,12 @@ export const STREAM_STALL_MS = Number(process.env.CC_CHAT_STALL_MS) || 180000;
 // abort threshold.
 export const STREAM_STALL_HINT_MS =
   Number(process.env.CC_CHAT_STALL_HINT_MS) || 20000;
+
+function chatTimeout(message, lkRetryEnabled) {
+  return lkRetryEnabled
+    ? createModelResponseTimeout(message)
+    : new Error(message);
+}
 
 function makeStallGuard(
   stallMs = STREAM_STALL_MS,
@@ -304,8 +312,9 @@ export async function streamOpenAI(
   } catch (e) {
     guard.stop();
     throw guard.stalled() && !isFormalBudgetError(e)
-      ? new Error(
+      ? chatTimeout(
           `API request stalled (no response in ${STREAM_STALL_MS / 1000}s)`,
+          options.lkOutageIntervalMs,
         )
       : options.requirePreDispatch || options.lkOutageIntervalMs
         ? markProviderConnectFailure(e)
@@ -327,6 +336,7 @@ export async function streamOpenAI(
   const decoder = new TextDecoder();
   let fullResponse = "";
   let completed = false;
+  let usageReceived = false;
   // Buffer incomplete lines across reads: an SSE `data:` line can be split
   // across two stream chunks, so parsing each chunk in isolation would drop the
   // split line (both halves fail JSON.parse) — losing content and usage. Keep
@@ -361,6 +371,7 @@ export async function streamOpenAI(
               await _deliverToken(onToken, content, guard, options);
             }
             if (json.usage && onUsage) {
+              usageReceived = true;
               // Split cached prompt tokens out of prompt_tokens so cc cost
               // prices the cached prefix correctly (matches agent-core).
               const cacheReadTokens = _cachedPromptTokens(json.usage);
@@ -391,8 +402,9 @@ export async function streamOpenAI(
       guard.stalled() &&
         !isFormalBudgetError(e) &&
         e?.code !== CHAT_COMPLETIONS_STREAM_FAILED
-        ? new Error(
+        ? chatTimeout(
             `API stream stalled (no data in ${STREAM_STALL_MS / 1000}s)`,
+            options.lkOutageIntervalMs && !completed && !usageReceived,
           )
         : e,
       retryMetadata,
@@ -463,8 +475,9 @@ export async function streamAnthropic(
   } catch (e) {
     guard.stop();
     throw guard.stalled() && !isFormalBudgetError(e)
-      ? new Error(
+      ? chatTimeout(
           `Anthropic request stalled (no response in ${STREAM_STALL_MS / 1000}s)`,
+          options.lkOutageIntervalMs,
         )
       : options.lkOutageIntervalMs
         ? markProviderConnectFailure(e)
@@ -540,8 +553,9 @@ export async function streamAnthropic(
   } catch (e) {
     throw attachStreamRetryMetadata(
       guard.stalled() && !isFormalBudgetError(e)
-        ? new Error(
+        ? chatTimeout(
             `Anthropic stream stalled (no data in ${STREAM_STALL_MS / 1000}s)`,
+            options.lkOutageIntervalMs && !completed,
           )
         : e,
       retryMetadata,
@@ -601,8 +615,9 @@ export async function streamGemini(
   } catch (error) {
     guard.stop();
     throw guard.stalled() && !isFormalBudgetError(error)
-      ? new Error(
+      ? chatTimeout(
           `Gemini request stalled (no response in ${STREAM_STALL_MS / 1000}s)`,
+          options.lkOutageIntervalMs,
         )
       : options.lkOutageIntervalMs
         ? markProviderConnectFailure(error)
@@ -677,8 +692,9 @@ export async function streamGemini(
   } catch (error) {
     throw attachStreamRetryMetadata(
       guard.stalled() && !isFormalBudgetError(error)
-        ? new Error(
+        ? chatTimeout(
             `Gemini stream stalled (no data in ${STREAM_STALL_MS / 1000}s)`,
+            options.lkOutageIntervalMs && !completed && !latestUsage,
           )
         : error,
       retryMetadata,
@@ -840,6 +856,7 @@ export async function* chatStream(messages, options) {
         ? resolveLkOutageRetryLimit()
         : resolveStreamRetryMax();
       let attempt = 0;
+      let responseTimeoutRetried = false;
       for (;;) {
         throwIfAborted(options.signal);
         try {
@@ -854,6 +871,8 @@ export async function* chatStream(messages, options) {
               err,
               lkOutageIntervalMs,
               options.signal,
+              undefined,
+              responseTimeoutRetried,
             );
           } else if (
             (provider !== "custom" || providerRequestWasNotSent(err)) &&
@@ -864,6 +883,7 @@ export async function* chatStream(messages, options) {
             });
           }
           if (delayMs == null) throw err;
+          responseTimeoutRetried ||= isModelResponseTimeout(err);
           attempt++;
           if (typeof options.onStreamRetry === "function") {
             try {

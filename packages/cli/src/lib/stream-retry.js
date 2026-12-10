@@ -23,6 +23,7 @@ import { isLkEndpoint } from "./llm-channel-presets.js";
 import {
   providerRequestWasNotSent,
   snapshotProviderFailure,
+  transportErrorDetails,
 } from "./transport-error-details.js";
 
 /** Bounded auto-retry budget for streaming connection drops (Claude-Code 2.1.181). */
@@ -33,6 +34,21 @@ export const CHAT_COMPLETIONS_STREAM_FAILED =
   "CC_CHAT_COMPLETIONS_STREAM_FAILED";
 
 const providerStreamErrors = new WeakMap();
+const modelResponseTimeouts = new WeakSet();
+
+export function createModelResponseTimeout(message) {
+  const error = Object.assign(new Error(message), { code: "ETIMEDOUT" });
+  modelResponseTimeouts.add(error);
+  return error;
+}
+
+export function isModelResponseTimeout(error) {
+  if (modelResponseTimeouts.has(error)) return true;
+  const transport = transportErrorDetails(error);
+  return ["UND_ERR_HEADERS_TIMEOUT", "UND_ERR_BODY_TIMEOUT"].includes(
+    transport?.causeCode || transport?.code,
+  );
+}
 
 export function createChatCompletionsStreamError(
   payload,
@@ -269,7 +285,13 @@ export function formatLkRetryNotice(delayMs) {
     : null;
 }
 
-export function resolveLkOutageRetryDelay(error, intervalMs, signal, now) {
+export function resolveLkOutageRetryDelay(
+  error,
+  intervalMs,
+  signal,
+  now,
+  responseTimeoutRetried = false,
+) {
   if (
     !error ||
     signal?.aborted ||
@@ -290,12 +312,16 @@ export function resolveLkOutageRetryDelay(error, intervalMs, signal, now) {
     error.cause?.status,
     error.cause?.statusCode,
   ].filter(isFailureStatus);
-  // 503 and 529 report service unavailability/overload. Gateway timeouts and
-  // disconnects after dispatch can leave a generation running upstream.
   const unavailable =
     statuses.length > 0 &&
     statuses.every((status) => status === 503 || status === 529);
-  if (!unavailable && (statuses.length || !providerRequestWasNotSent(error))) {
+  // A local response timeout can leave usage unknown. Allow a single replay
+  // of an unobserved reply while keeping explicit HTTP verdicts authoritative.
+  const retryTimeout = !responseTimeoutRetried && isModelResponseTimeout(error);
+  if (
+    !unavailable &&
+    (statuses.length || (!providerRequestWasNotSent(error) && !retryTimeout))
+  ) {
     return null;
   }
   return resolveStreamRetryDelay(error, 1, {
@@ -436,7 +462,11 @@ export function isRetryableStreamError(err, signal) {
 export function classifyStreamRetryReason(err) {
   if (err?.status === 503 || err?.status === 529) return "service_unavailable";
   const code = String(err?.code || err?.cause?.code || "").toUpperCase();
-  if (code === "ETIMEDOUT" || code === "UND_ERR_CONNECT_TIMEOUT")
+  if (
+    code === "ETIMEDOUT" ||
+    code === "UND_ERR_CONNECT_TIMEOUT" ||
+    isModelResponseTimeout(err)
+  )
     return "timeout";
   if (["EAI_AGAIN", "ENOTFOUND"].includes(code)) return "dns";
   if (code === "ECONNREFUSED") return "connection_refused";

@@ -26,6 +26,25 @@ afterEach(() => {
 });
 
 describe("durable Markdown task worklog", () => {
+  it("retains distinct Git diagnostics when several fields repeat stderr", () => {
+    const log = new TaskWorklog({ cwd, sessionId: "git-diagnostics" });
+    const error = "fatal: ambiguous argument 'missing-ref'";
+    log.record({
+      type: "tool_result",
+      tool: "git",
+      error,
+      result: {
+        error,
+        stdout: "checking revision",
+        stderr: error,
+        exitCode: 128,
+      },
+    });
+    expect(
+      readTaskWorklog(cwd, "git-diagnostics").state.failures[0].result,
+    ).toBe(error + "\nchecking revision");
+  });
+
   it("records a false Git predicate separately from a failed command", () => {
     const log = new TaskWorklog({ cwd, sessionId: "git-predicate" });
     log.record({

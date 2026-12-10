@@ -1,5 +1,7 @@
 # CLI 与 IDE 插件改进清单（基于运行 46228995428）
 
+下一版以 `0.166.182` 的 36+9 结果为基线，跟进任务交付完成率、候选测试质量与故障诊断。见 [下一版优化方向](./verify01-lk-public182-20261209/README.md#下一版优化方向)。
+
 分三部分：A. CLI 专属问题；B. IDE 插件（VS Code / JetBrains）专属问题；C. 两端共用的 agent 执行层。
 
 统计口径与失败类型见 [verify01-36-plus-9-failure-analysis.md](./verify01-36-plus-9-failure-analysis.md)。本文件只写证据支持的问题，证据不足的标「待取证」。

@@ -46,6 +46,41 @@ function fixture({ maxChars = 2600 } = {}) {
 }
 
 describe("ReadFileLoopGuard recovery", () => {
+  it("recognizes repeated bad search options across terms while preserving new evidence and corrected searches", () => {
+    const guard = new ReadFileLoopGuard();
+    const search = (pattern, contextChars, matches) => {
+      guard.startBatch();
+      guard.record(
+        "search_files",
+        {
+          path: "/work/test.js",
+          ...(matches
+            ? { matches }
+            : {
+                error: "Invalid text search options",
+                code: "ERR_TEXT_SEARCH_OPTIONS",
+                invalidOption: "contextChars",
+              }),
+        },
+        false,
+        { pattern, contextChars },
+      );
+      guard.finishBatch();
+    };
+    search("a", 1200);
+    search("b", 1200);
+    search("c", 1200);
+    expect(guard.takeRecoveryTurn()).toBe(true);
+    for (const term of ["a", "b", "c", "d", "e", "f"]) search(term, 1000, []);
+    expect(guard.takeRecoveryTurn()).toBe(false);
+    expect(guard.stalled).toBe(false);
+    search("f", 1000, []);
+    search("f", 1000, []);
+    expect(guard.takeRecoveryTurn()).toBe(true);
+    search("f", 1000, [{ line: 1, text: "f", context: "new source" }]);
+    expect(guard.takeRecoveryTurn()).toBe(false);
+  });
+
   it("does not prescribe an impossible reread after the allowance is exhausted and source is evicted", () => {
     const { guard, read } = fixture();
     const visible = (page) => ({ role: "tool", content: JSON.stringify(page) });

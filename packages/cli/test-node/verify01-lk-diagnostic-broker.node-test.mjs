@@ -311,6 +311,69 @@ test("LK isolates local connections and records provider usage with unknown bill
   assert.equal(receipt.includes(broker.childKey), false);
 });
 
+test("the extended-turn LK profile keeps provider context and reserves 72 metered requests", async (t) => {
+  const {
+    LK_LONG_RUN_ID,
+    LK_LONG_RUN_BUDGETS,
+    LK_BEHAVIOR_CONTRAST_POLICY,
+    lkAgentPlanningFlags,
+    lkFollowupBudgets,
+  } = await import("../scripts/verify01-lk-followup.mjs");
+  const { lkDiagnosticPolicy } =
+    await import("../scripts/verify01-lk-diagnostic-broker.mjs");
+  const policy = lkDiagnosticPolicy(LK_LONG_RUN_BUDGETS);
+  assert.equal(policy.maximumRequestsPerTask, 72);
+  assert.equal(policy.maximumAnswerTokens, 10240);
+  assert.equal(policy.contextWindowTokens, undefined);
+  const { contextPolicy, ...budgets } = LK_LONG_RUN_BUDGETS;
+  assert.equal(
+    lkFollowupBudgets(
+      {
+        lkFollowup: {
+          id: LK_LONG_RUN_ID,
+          budgets,
+          baselineRunId: 46228995428,
+          baselineSource: "f23fe0c07e06866d93b1f9f89c92987c0f27040f",
+          promptPolicy: LK_BEHAVIOR_CONTRAST_POLICY,
+        },
+        diagnosticExecution: { contextPolicy },
+        cohort: {
+          id: LK_LONG_RUN_ID,
+          provider: "lk",
+          model: LK_BROKER.model,
+          historicalScoresUnchanged: true,
+        },
+      },
+      "lk",
+    ),
+    LK_LONG_RUN_BUDGETS,
+  );
+  assert.deepEqual(lkAgentPlanningFlags(LK_LONG_RUN_ID), [
+    "--max-output-tokens",
+    "10240",
+  ]);
+  assert.throws(() =>
+    lkDiagnosticPolicy({ ...LK_LONG_RUN_BUDGETS, physicalRequests: 73 }),
+  );
+  const root = mkdtempSync(join(tmpdir(), "verify01-lk-extended-turn-"));
+  const outputDir = join(root, "evidence");
+  let broker;
+  t.after(async () => {
+    try {
+      await broker?.close();
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+  broker = await createLkDiagnosticBroker({
+    key: "local-fake-key",
+    outputDir,
+    executionBudgets: LK_LONG_RUN_BUDGETS,
+  });
+  const storedPolicy = JSON.parse(readFileSync(join(outputDir, "policy.json")));
+  assert.equal(storedPolicy.maximumRequestsPerTask, 72);
+});
+
 test("verify-13 preserves real usage and applies the selected LK cohort ceiling", async (t) => {
   const {
     LK_FOLLOWUP_BUDGETS,

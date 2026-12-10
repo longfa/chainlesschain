@@ -126,6 +126,25 @@ describe("long text file keyword search", () => {
     expect((await searchTextFile(file, { pattern: "needle" })).count).toBe(1);
   });
 
+  it.each([1200, 2000])(
+    "identifies an oversized contextChars value (%i) and returns a usable correction",
+    async (contextChars) => {
+      const { file } = fixture("needle");
+      const args = { pattern: "needle", contextChars };
+      const result = await searchTextFile(file, args);
+      expect(result).toMatchObject({
+        code: "ERR_TEXT_SEARCH_OPTIONS",
+        invalidOption: "contextChars",
+        suggestedArguments: { contextChars: 1000 },
+      });
+      expect(result.hint).toContain(String(contextChars));
+      expect(
+        (await searchTextFile(file, { ...args, ...result.suggestedArguments }))
+          .count,
+      ).toBe(1);
+    },
+  );
+
   it("directs empty single-file searches to paged reads without searching", async () => {
     const { dir } = fixture("needle");
     const result = await executeTool(

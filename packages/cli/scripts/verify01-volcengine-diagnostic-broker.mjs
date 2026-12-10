@@ -697,8 +697,8 @@ export async function createBoundedDiagnosticBroker(options, profile) {
       Number.isSafeInteger(maximumRequestsPerTask) &&
       maximumRequestsPerTask > 0 &&
       (maximumRequestsPerTask <= 32 ||
-        (profile.maximumRequestAllowance === 48 &&
-          maximumRequestsPerTask <= 48)),
+        ([48, 72].includes(profile.maximumRequestAllowance) &&
+          maximumRequestsPerTask <= profile.maximumRequestAllowance)),
     "DIAGNOSTIC_TASK_POLICY_INVALID",
   );
   check(

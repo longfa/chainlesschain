@@ -117,6 +117,56 @@ async function drive(maxIterations = 4, priorTurns = 0) {
   return { events, messages };
 }
 
+it.each(["repeated searches", "repeated reads mixed with new searches"])(
+  "interrupts %s during task recovery and resumes discovery after an edit",
+  async (scenario) => {
+    const search = (batch, count) => ({
+      role: "assistant",
+      content: "",
+      tool_calls: Array.from({ length: count }, (_, index) => ({
+        id: `search-${batch}-${index}`,
+        type: "function",
+        function: {
+          name:
+            scenario.startsWith("repeated reads") && index === 7
+              ? "read_file"
+              : "search_files",
+          arguments: JSON.stringify({
+            path: "test.js",
+            ...(scenario.startsWith("repeated reads") && index === 7
+              ? {}
+              : {
+                  pattern:
+                    scenario === "repeated searches"
+                      ? "placeholder"
+                      : `fact-${batch}-${index}`,
+                }),
+          }),
+        },
+      })),
+    });
+    replies = [search(0, 8), search(1, 8), search(2, 8), search(3, 1), write()];
+    const { events } = await drive(40);
+    const toolsAt = (index) =>
+      requests[index].tools.map((tool) => tool.function.name);
+    expect(toolsAt(2)).toContain("search_files");
+    expect(toolsAt(3)).not.toContain("search_files");
+    expect(toolsAt(3)).not.toContain("read_file");
+    expect(toolsAt(3)).toContain("write_file");
+    expect(events).toContainEqual(
+      expect.objectContaining({
+        type: "tool-pre-execution-denied",
+        tool_use_id: "search-3-0",
+      }),
+    );
+    expect(toolsAt(5)).toContain("search_files");
+    expect(events.at(-1)).toMatchObject({
+      type: "run-ended",
+      reason: "complete",
+    });
+  },
+);
+
 it.each([false, true])(
   "checks real file changes before an early checkpoint (already saved=%s)",
   async (saved) => {

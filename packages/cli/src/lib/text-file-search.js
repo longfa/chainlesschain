@@ -20,15 +20,31 @@ export function searchTextFile(file, options = {}) {
     });
   }
   if (
+    !Number.isSafeInteger(contextChars) ||
+    contextChars < 0 ||
+    contextChars > 1000
+  ) {
+    const corrected = Number.isSafeInteger(contextChars)
+      ? Math.min(1000, Math.max(0, contextChars))
+      : 150;
+    const received = Number.isFinite(contextChars)
+      ? ` (received ${contextChars})`
+      : "";
+    return Promise.resolve({
+      error: "Invalid text search options",
+      code: "ERR_TEXT_SEARCH_OPTIONS",
+      invalidOption: "contextChars",
+      hint: `contextChars requires an integer from 0 to 1000${received}. Retry the same search with contextChars set to ${corrected}, or omit it for the default of 150.`,
+      suggestedArguments: { contextChars: corrected },
+    });
+  }
+  if (
     pattern.length > 2048 ||
     !Number.isSafeInteger(offset) ||
     offset < 0 ||
     !Number.isSafeInteger(maxMatches) ||
     maxMatches < 1 ||
     maxMatches > 100 ||
-    !Number.isSafeInteger(contextChars) ||
-    contextChars < 0 ||
-    contextChars > 1000 ||
     !Number.isSafeInteger(timeout) ||
     timeout < 1 ||
     timeout > 30000 ||
