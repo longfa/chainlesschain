@@ -23,10 +23,10 @@ import {
 } from "./verify01-native-provider-profile.mjs";
 import { runtimeRepairBinding } from "./verify01-volcengine-historical-retry.mjs";
 import {
-  LK_PROVIDER_CONTEXT_ID,
   lkAgentPlanningFlags,
   lkFollowupGuidance,
   lkPlanningContextWindow,
+  usesLkProviderContext,
 } from "./verify01-lk-followup.mjs";
 import { parseAgentStream } from "../src/lib/eval/stream-terminal.js";
 import {
@@ -138,7 +138,7 @@ export function usesNativeDeliveryRecovery(manifest, entry) {
 
 /** Apply the diagnostic window bound to this public release cohort. */
 export function nativePublicPlanningContext(manifest) {
-  const providerContext = manifest?.lkFollowup?.id === LK_PROVIDER_CONTEXT_ID;
+  const providerContext = usesLkProviderContext(manifest?.lkFollowup?.id);
   if (manifest?.diagnosticExecution === undefined && !providerContext)
     return {};
   assert.ok(manifest.publicGeneratorProof, "explicit public proof required");

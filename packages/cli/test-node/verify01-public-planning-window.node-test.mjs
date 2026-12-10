@@ -107,3 +107,22 @@ test("the provider context profile requires explicit source and public package e
     );
   }
 });
+
+test("the public CLI 0.166.183 campaign uses provider context with 60 turns", () => {
+  const manifest = JSON.parse(
+    fs.readFileSync(
+      new URL(
+        "../../../docs/research/cli/verify01-package-sets/2026-12-10-lk-public183.json",
+        import.meta.url,
+      ),
+    ),
+  );
+  assert.equal(manifest.lkFollowup.budgets.modelTurns, 60);
+  assert.deepEqual(nativePublicPlanningContext(manifest), {});
+  assert.throws(() =>
+    nativePublicPlanningContext({
+      ...manifest,
+      diagnosticExecution: { contextWindowTokens: 65536 },
+    }),
+  );
+});

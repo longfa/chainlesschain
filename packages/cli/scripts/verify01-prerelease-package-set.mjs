@@ -3,8 +3,8 @@
 import assert from "node:assert/strict";
 import { isNativeDeliveryRecoveryPolicy } from "../src/lib/native-delivery-recovery.js";
 import {
-  LK_PROVIDER_CONTEXT_ID,
   lkFollowupBudgets,
+  usesLkProviderContext,
 } from "./verify01-lk-followup.mjs";
 import fs from "node:fs";
 import path from "node:path";
@@ -41,7 +41,7 @@ export function prereleasePackageBinding(manifest) {
   assert.match(binding.artifactDigest ?? "", /^sha256:[a-f0-9]{64}$/u);
   for (const key of ["runId", "artifactId"])
     assert.ok(Number.isSafeInteger(binding[key]) && binding[key] > 0);
-  if (manifest.lkFollowup?.id === LK_PROVIDER_CONTEXT_ID) {
+  if (usesLkProviderContext(manifest.lkFollowup?.id)) {
     lkFollowupBudgets(manifest, "lk");
     assert.ok(
       !Object.hasOwn(binding, "contextWindowTokens"),

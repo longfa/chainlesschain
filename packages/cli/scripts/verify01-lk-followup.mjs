@@ -68,6 +68,10 @@ export const LK_LONG_RUN_BUDGETS = Object.freeze({
   contextPolicy: "provider",
 });
 
+export function usesLkProviderContext(profileId) {
+  return profileId === LK_PROVIDER_CONTEXT_ID || profileId === LK_LONG_RUN_ID;
+}
+
 const explicitContextBudgets = new Map([
   [LK_WIDER_CONTEXT_ID, LK_WIDER_CONTEXT_BUDGETS],
   [LK_CONTEXT_65536_ID, LK_CONTEXT_65536_BUDGETS],
@@ -89,8 +93,7 @@ export function lkAgentPlanningFlags(profileId) {
     "--max-output-tokens",
     String(LK_EXTENDED_OUTPUT_BUDGETS.outputTokens),
   ];
-  if ([LK_PROVIDER_CONTEXT_ID, LK_LONG_RUN_ID].includes(profileId))
-    return outputFlags;
+  if (usesLkProviderContext(profileId)) return outputFlags;
   const contextWindowTokens = lkPlanningContextWindow(profileId);
   assert.ok(contextWindowTokens, "unknown LK agent planning profile");
   return ["--context-window", String(contextWindowTokens), ...outputFlags];
@@ -101,7 +104,7 @@ export function lkFollowupBudgets(manifest, provider) {
   if (profile === undefined) return null;
   assert.equal(provider, "lk", "LK follow-up is LK-only");
   const longRun = profile.id === LK_LONG_RUN_ID;
-  const providerContext = longRun || profile.id === LK_PROVIDER_CONTEXT_ID;
+  const providerContext = usesLkProviderContext(profile.id);
   const alignedWindow = lkPlanningContextWindow(profile.id);
   const extended =
     providerContext ||
