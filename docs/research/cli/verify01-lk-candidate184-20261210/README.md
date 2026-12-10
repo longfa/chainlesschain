@@ -54,3 +54,11 @@ CLI 原先用完整命中列表、上下文片段和分页游标判断搜索是�
 `verify-29` 和 Linux JetBrains 首次运行均收到 HTTP 200，随后出现独立的 `proxy.upstream_error` 帧。原解析器将它报为 `DIAGNOSTIC_LK_CHOICES_INVALID`。重放两份回执后，修复版按上游故障处理，保留未确认用量，符合条件的请求进入已有的一次重试。已经交付内容、工具调用或用量的 CLI 请求保留终止语义。[verify-29 回执](https://github.com/longfa/chainlesschain/actions/runs/48520254943/artifacts/16400975045) · [JetBrains 首次运行回执](https://github.com/longfa/chainlesschain/actions/runs/48520311439/artifacts/16400715469)
 
 `verify-33` 下载到正确的 Gradle 分发包，配置项目时连续三次收到 Maven Central HTTP 429，未调用模型。`verify-24` 进入了 JetBrains 任务入口，LK 原请求和重试均未在允许时间内完成。两项需要用修复后候选包复测。[verify-33 准备回执](https://github.com/longfa/chainlesschain/actions/runs/48520311439/artifacts/16400365985) · [verify-24 回执](https://github.com/longfa/chainlesschain/actions/runs/48520311439/artifacts/16399519660)
+
+`verify-09` 的第 38 个请求只收到部分内容、用量上报和 `[DONE]`，缺少 `finish_reason`，因此验收未接收该响应。该样本需要用修复后候选包复测。[回执](https://github.com/longfa/chainlesschain/actions/runs/48520338419/artifacts/16401220696)
+
+合并两项 CLI 修复的候选源码为 `9bfa5db731e9123a05b3637860844cc602b39f99`。该提交重新打包，并运行 Linux、Windows 和 macOS 的 CLI 发布检查。[候选包](https://github.com/longfa/chainlesschain/actions/runs/48534810172) · [CLI CI](https://github.com/longfa/chainlesschain/actions/runs/48534972360) · [CLI Strict Sandbox](https://github.com/longfa/chainlesschain/actions/runs/48534972745)
+
+原 Sol 6.2 批次已结束。45 项中 29 项生成成功，16 项通过独立验收。Sol 6.1 单独复测 11 项，`verify-04`、`verify-13`、`verify-16`、`verify-23`、`verify-32`、`verify-34` 通过独立验收。`verify-02` 生成成功，候选中的三个未知型号断言未通过。`verify-05` 在 60 个有效请求后耗尽轮次，其余三项在 LK 响应阶段失败。[verify-02 独立验收](https://github.com/longfa/chainlesschain/actions/runs/48526748432/artifacts/16402159802) · [verify-05 生成回执](https://github.com/longfa/chainlesschain/actions/runs/48526755645/artifacts/16402954730)
+
+新的候选包已校验归档 SHA-256 和三份内部交付物。IDE 三平台检查已通过。CLI 的两次完整验证中，`macos-15` 作业在无 runner 和无执行步骤时被取消，三平台汇总缺少 macOS 回执。对同一 CLI 源码启用仓库允许的 macOS 容量例外，重新运行 CLI 发布验证，保留所选 Linux 和 Windows 检查的结果。[Sol 6.2 清单](../verify01-package-sets/2026-12-10-lk-candidate184-search-recovery.json) · [Sol 6.1 清单](../verify01-package-sets/2026-12-10-lk-candidate184-search-recovery-sol61.json) · [IDE 三平台检查](https://github.com/longfa/chainlesschain/actions/runs/48522802103) · [CLI CI](https://github.com/longfa/chainlesschain/actions/runs/48557953963) · [CLI Strict Sandbox](https://github.com/longfa/chainlesschain/actions/runs/48557954739)
