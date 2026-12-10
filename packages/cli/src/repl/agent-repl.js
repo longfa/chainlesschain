@@ -10554,7 +10554,7 @@ async function startAgentReplInWorkspaceOwned(
         // it never corrupts the streamed answer on stdout.
         onStreamRetry: (attempt, error, telemetry = {}) => {
           const notice =
-            formatLkRetryNotice(telemetry.retryDelayMs) ||
+            formatLkRetryNotice(telemetry.retryDelayMs, telemetry.lkBackup) ||
             "connection dropped — retrying";
           process.stderr.write(
             chalk.dim(`  ⟳ ${notice} (attempt ${attempt})…\n`),

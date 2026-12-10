@@ -3202,7 +3202,7 @@ async function runAgentHeadlessInWorkspace(
     // text (no chalk) since headless stderr is frequently piped/non-TTY.
     onStreamRetry: (attempt, error, telemetry = {}) => {
       const notice =
-        formatLkRetryNotice(telemetry.retryDelayMs) ||
+        formatLkRetryNotice(telemetry.retryDelayMs, telemetry.lkBackup) ||
         "connection dropped — retrying";
       writeErr(`  ⟳ ${notice} (attempt ${attempt})…\n`);
       if (persist) {

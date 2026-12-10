@@ -18,6 +18,7 @@ import {
   resolveProviderDefinition,
 } from "./llm-providers.js";
 import { normalizeOllamaBaseUrl } from "./ollama-base-url.js";
+import { resolveLkBackupConnection } from "./llm-channel-presets.js";
 import {
   providerEnvironmentKey,
   assertCustomProviderConnection,
@@ -732,6 +733,9 @@ export async function* chatStream(messages, options) {
     provider === "ollama" || hasFormalBudgetProviderScope()
       ? null
       : resolveLkOutageRetryInterval(baseUrl);
+  const lkBackup = lkOutageIntervalMs
+    ? resolveLkBackupConnection(baseUrl)
+    : null;
   const requestOptions = { ...options, lkOutageIntervalMs };
 
   // Token queue + waiter promise. onToken (called synchronously by each
@@ -791,12 +795,12 @@ export async function* chatStream(messages, options) {
         `API key required for anthropic (set ${providerDef?.apiKeyEnv || "ANTHROPIC_API_KEY"})`,
       );
     }
-    providerCall = () =>
+    providerCall = (backup) =>
       streamAnthropic(
         messages,
         model,
-        url,
-        key,
+        backup?.baseUrl || url,
+        backup?.apiKey || key,
         onToken,
         onUsage,
         options.onStall,
@@ -815,12 +819,12 @@ export async function* chatStream(messages, options) {
         `API key required for gemini (set ${providerDef?.apiKeyEnv || "GEMINI_API_KEY"})`,
       );
     }
-    providerCall = () =>
+    providerCall = (backup) =>
       streamGemini(
         messages,
         model,
-        url,
-        key,
+        backup?.baseUrl || url,
+        backup?.apiKey || key,
         onToken,
         onUsage,
         options.onStall,
@@ -837,12 +841,12 @@ export async function* chatStream(messages, options) {
         `API key required for ${provider} (set ${providerDef?.apiKeyEnv || "API key"})`,
       );
     }
-    providerCall = () =>
+    providerCall = (backup) =>
       streamOpenAI(
         messages,
         model,
-        url,
-        key,
+        backup?.baseUrl || url,
+        backup?.apiKey || key,
         onToken,
         onUsage,
         options.onStall,
@@ -865,7 +869,7 @@ export async function* chatStream(messages, options) {
       for (;;) {
         throwIfAborted(options.signal);
         try {
-          return await providerCall();
+          return await providerCall(attempt % 2 === 1 ? lkBackup : null);
         } catch (err) {
           // Reissuing a request after any visible token duplicates output.
           // LK extends recovery to explicit service-unavailable responses.

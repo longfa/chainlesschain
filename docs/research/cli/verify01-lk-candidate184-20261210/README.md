@@ -86,3 +86,13 @@ Sol 6.1 的 `verify-09` 收到了 59 次完整响应，但候选只写了导入�
 使用计价修复候选和 v11 的 Windows VS Code 组已完成三项独立验收。首次运行、`verify-02` 和 `verify-29` 均通过。三项使用同一版本的候选包和 Sol 6.1。[独立验收](https://github.com/longfa/chainlesschain/actions/runs/48563831237)
 
 `verify-06`、`verify-08` 和 `verify-30` 在 Sol 6.1 中均收到 HTTP 200 后的 `new_api_error`，结构化错误码是 `upstream_unavailable`。CLI 现将该明确组合识别为上游暂不可用，并按已有条件处理单次重试。已交付给 CLI 的内容、工具调用和用量仍会阻止重放。使用三份原始响应回放，v11 诊断代理为每份保留两次物理请求回执，第二次使用完整模拟响应。[verify-06](https://github.com/longfa/chainlesschain/actions/runs/48563968199/artifacts/16417043122) · [verify-08](https://github.com/longfa/chainlesschain/actions/runs/48564029726/artifacts/16417712752) · [verify-30](https://github.com/longfa/chainlesschain/actions/runs/48564007152/artifacts/16418466991)
+
+Linux VS Code 首次运行的第 55 次请求也出现相同错误码。识别该错误码的源码已重新启动候选打包和 CLI 发布检查。v11 的 Windows JetBrains 首次运行已通过，`verify-03` 的候选仍用错默认能力和计价正例。Linux CLI 首次运行记录了 60 个完整响应，候选修订仍在加载阶段失败。[Linux VS Code 首次运行](https://github.com/longfa/chainlesschain/actions/runs/48563877830/artifacts/16417843218) · [verify-03 独立验收](https://github.com/longfa/chainlesschain/actions/runs/48563848696/artifacts/16417183343) · [Linux CLI 首次运行](https://github.com/longfa/chainlesschain/actions/runs/48563950483/artifacts/16419100310) · [新候选打包](https://github.com/longfa/chainlesschain/actions/runs/48573596828) · [CLI CI](https://github.com/longfa/chainlesschain/actions/runs/48573765889) · [CLI Strict Sandbox](https://github.com/longfa/chainlesschain/actions/runs/48573758047)
+
+## LK 备用地址与候补模型
+
+四份原始流均返回“模型服务暂时不可用”和请求 ID，未提供上游渠道或内部故障原因。`verify-30` 在诊断代理尚未转发的缓冲区还有工具调用片段。直接连接 LK 时，CLI 收到工具调用片段、输出或用量后会停止自动重放。
+
+真实连通复测使用相同的 LK 凭据和 `gpt-6.1-sol`。主地址返回 HTTP 200 和完整用量，备用地址返回 HTTP 401 `invalid_api_key`。CLI 候选版只在配置 `CC_LK_BACKUP_API_KEY` 时使用备用地址，并在会话账本记录切换。故障注入覆盖主备地址、密钥隔离和已完成工具只运行一次。真实备用地址切换仍需可用的独立凭据验证。[LK 配置](../../../configuration/lk-api-channel.md)
+
+同一 LK 主地址的 `gpt-6.1-sol`、`gpt-6.2-sol` 和 `gpt-6.2-astra` 已通过最小推理请求。Sol 6.1 和 Astra 可在模型故障时手动续跑。地址和模型共享 LK 服务的风险需要用另一家提供商的可用凭据与独立验收覆盖。

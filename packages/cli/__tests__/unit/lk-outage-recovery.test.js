@@ -1,13 +1,16 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mkdtempSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { agentLoop, chatWithTools } from "../helpers/test-model-egress.js";
 import { STREAM_STALL_MS, chatWithStreaming } from "../../src/lib/chat-core.js";
+import { streamRetryObservation } from "../../src/lib/stream-retry.js";
 import { projectRuntimeUsageBoundary } from "../../src/lib/runtime-usage-ledger.js";
 
 const messages = [{ role: "user", content: "List the files and summarize." }];
+const primary = "https://api.vv666.ai/v1/chat/completions";
+const backup = "https://api.lk666.ai/v1/chat/completions";
 const options = {
   provider: "custom",
   baseUrl: "https://api.vv666.ai/v1",
@@ -53,6 +56,10 @@ afterEach(() => {
 });
 
 describe("LK outage recovery", () => {
+  beforeEach(() => {
+    vi.stubEnv("CC_LK_BACKUP_API_KEY", "backup-test-key");
+  });
+
   it("waits 20s on each outage and resumes the same agent turn after a completed tool", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
     vi.stubEnv("CC_LK_RETRY_SECONDS", "20");
@@ -118,6 +125,12 @@ describe("LK outage recovery", () => {
       await vi.advanceTimersByTimeAsync(20_000);
       await run;
       expect(fetch).toHaveBeenCalledTimes(4);
+      expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+        primary,
+        primary,
+        backup,
+        primary,
+      ]);
       expect(
         events.filter((event) => event.type === "tool-result"),
       ).toHaveLength(1);
@@ -132,6 +145,14 @@ describe("LK outage recovery", () => {
         expect.objectContaining({ role: "tool", tool_call_id: "call_list" }),
       );
       expect(payloads).toEqual([payloads[0], payloads[0], payloads[0]]);
+      expect(
+        fetch.mock.calls.map(([, init]) => init.headers.Authorization),
+      ).toEqual([
+        "Bearer test-key",
+        "Bearer test-key",
+        "Bearer backup-test-key",
+        "Bearer test-key",
+      ]);
     } finally {
       controller.abort();
       await run.catch(() => {});
@@ -139,35 +160,50 @@ describe("LK outage recovery", () => {
     }
   }, 20_000);
 
-  it("defaults to a 60s wait and streams the answer once", async () => {
-    vi.useFakeTimers();
-    vi.stubEnv("CC_LK_RETRY_SECONDS", undefined);
-    vi.stubEnv("CC_MAX_RETRIES", undefined);
-    vi.stubEnv("CLAUDE_CODE_MAX_RETRIES", undefined);
-    const fetch = vi
-      .fn()
-      .mockResolvedValueOnce(new Response("Overloaded", { status: 529 }))
-      .mockResolvedValueOnce(
-        new Response(
-          'data: {"choices":[{"delta":{"content":"Recovered"}}]}\ndata: [DONE]\n',
-        ),
+  it.each([false, true])(
+    "defaults to a 60s same-host retry (backup manually selected %s)",
+    async (useBackup) => {
+      vi.useFakeTimers();
+      if (!useBackup) vi.stubEnv("CC_LK_BACKUP_API_KEY", undefined);
+      vi.stubEnv("CC_LK_RETRY_SECONDS", undefined);
+      vi.stubEnv("CC_MAX_RETRIES", undefined);
+      vi.stubEnv("CLAUDE_CODE_MAX_RETRIES", undefined);
+      const fetch = vi
+        .fn()
+        .mockResolvedValueOnce(new Response("Overloaded", { status: 529 }))
+        .mockResolvedValueOnce(
+          new Response(
+            'data: {"choices":[{"delta":{"content":"Recovered"}}]}\ndata: [DONE]\n',
+          ),
+        );
+      vi.stubGlobal("fetch", fetch);
+      const onEvent = vi.fn();
+      const answer = chatWithStreaming(
+        messages,
+        {
+          ...options,
+          baseUrl: useBackup ? "https://api.lk666.ai/v1" : options.baseUrl,
+        },
+        onEvent,
       );
-    vi.stubGlobal("fetch", fetch);
-    const onEvent = vi.fn();
-    const answer = chatWithStreaming(
-      messages,
-      { ...options, baseUrl: "https://api.lk666.ai/v1" },
-      onEvent,
-    );
-    await vi.advanceTimersByTimeAsync(59_999);
-    expect(fetch).toHaveBeenCalledTimes(1);
-    await vi.advanceTimersByTimeAsync(1);
-    await expect(answer).resolves.toBe("Recovered");
-    expect(onEvent.mock.calls.map(([event]) => event.type)).toEqual([
-      "response-token",
-      "response-complete",
-    ]);
-  });
+      await vi.advanceTimersByTimeAsync(59_999);
+      expect(fetch).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1);
+      await expect(answer).resolves.toBe("Recovered");
+      const expected = useBackup ? backup : primary;
+      expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+        expected,
+        expected,
+      ]);
+      expect(fetch.mock.calls[1][1].headers.Authorization).toEqual(
+        "Bearer test-key",
+      );
+      expect(onEvent.mock.calls.map(([event]) => event.type)).toEqual([
+        "response-token",
+        "response-complete",
+      ]);
+    },
+  );
 
   it("cancels a streaming agent retry while it is waiting", async () => {
     vi.stubEnv("CC_MAX_RETRIES", undefined);
@@ -230,6 +266,7 @@ describe("LK outage recovery", () => {
       await vi.advanceTimersByTimeAsync(20_000);
       await result;
       expect(fetch).toHaveBeenCalledTimes(2);
+      expect(fetch.mock.calls.map(([url]) => url)).toEqual([primary, backup]);
       expect(fetch.mock.calls[0][1].body).toEqual(fetch.mock.calls[1][1].body);
       if (onToken) expect(onToken.mock.calls).toEqual([["Recovered"]]);
     },
@@ -291,12 +328,24 @@ describe("LK outage recovery", () => {
       await vi.advanceTimersByTimeAsync(20_000);
       await result;
       expect(fetch).toHaveBeenCalledTimes(2);
+      expect(fetch.mock.calls.map(([url]) => url)).toEqual([primary, backup]);
+      expect(fetch.mock.calls[1][1]).toMatchObject({
+        headers: { Authorization: "Bearer backup-test-key" },
+        redirect: "error",
+      });
       expect(fetch.mock.calls[0][1].body).toEqual(fetch.mock.calls[1][1].body);
       expect(onStreamRetry).toHaveBeenCalledWith(
         1,
         expect.objectContaining({ code: "CC_CHAT_COMPLETIONS_STREAM_FAILED" }),
-        expect.objectContaining({ retryDelayMs: 20_000 }),
+        expect.objectContaining({ retryDelayMs: 20_000, lkBackup: true }),
       );
+      const [attempt, error, telemetry] = onStreamRetry.mock.calls[0];
+      expect(
+        streamRetryObservation(attempt, error, telemetry, options),
+      ).toMatchObject({
+        reason: "service_unavailable",
+        retryTarget: "lk_backup",
+      });
       expect(onToken.mock.calls).toEqual([["Recovered"]]);
     },
   );
@@ -428,6 +477,7 @@ describe("LK outage recovery", () => {
     await vi.advanceTimersByTimeAsync(STREAM_STALL_MS + 20_000);
     await result;
     expect(fetch).toHaveBeenCalledTimes(2);
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([primary, backup]);
     expect(onStreamRetry).toHaveBeenCalledOnce();
     expect(onEvent.mock.calls.map(([event]) => event.type)).toEqual([
       "response-token",

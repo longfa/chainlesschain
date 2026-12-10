@@ -3321,7 +3321,16 @@ function normalizeCompactDuration(value) {
  */
 export function appendLlmRetryCompact(
   sessionId,
-  { attempt, durationMs, provider, model, reason, retryDelayMs, failure } = {},
+  {
+    attempt,
+    durationMs,
+    provider,
+    model,
+    reason,
+    retryDelayMs,
+    retryTarget,
+    failure,
+  } = {},
 ) {
   const attemptNumber = Math.max(
     1,
@@ -3352,6 +3361,7 @@ export function appendLlmRetryCompact(
     reason: cleanReason,
     ...(cleanProvider ? { provider: cleanProvider } : {}),
     ...(cleanModel ? { model: cleanModel } : {}),
+    ...(retryTarget === "lk_backup" ? { retry_target: retryTarget } : {}),
     ...(Number.isSafeInteger(retryDelayMs) &&
     retryDelayMs >= 0 &&
     retryDelayMs <= 2_147_483_647

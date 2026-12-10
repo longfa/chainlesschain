@@ -4259,7 +4259,7 @@ async function runAgentHeadlessStreamInWorkspace(
         type: "stream_retry",
         attempt,
         message:
-          formatLkRetryNotice(telemetry.retryDelayMs) ||
+          formatLkRetryNotice(telemetry.retryDelayMs, telemetry.lkBackup) ||
           "API connection dropped — retrying",
       });
       if (persist) {

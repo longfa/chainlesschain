@@ -78,6 +78,17 @@ export function isLkEndpoint(baseUrl) {
   );
 }
 
+export function resolveLkBackupConnection(baseUrl, env = process.env) {
+  const apiKey = env.CC_LK_BACKUP_API_KEY?.trim();
+  if (!apiKey) return null;
+  const base = String(baseUrl || "")
+    .trim()
+    .replace(/\/+$/u, "");
+  const { primary, backup } = LK_CHANNEL.addresses;
+  const path = ["/v1", "/v1beta"].find((path) => base === primary + path);
+  return path ? { baseUrl: backup + path, apiKey } : null;
+}
+
 export function resolveLkConnection(
   protocol = "anthropic",
   address = "primary",

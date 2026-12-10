@@ -320,9 +320,10 @@ export function resolveLkOutageRetryLimit(env = process.env) {
   return raw?.trim() ? resolveStreamRetryMax(env) : Infinity;
 }
 
-export function formatLkRetryNotice(delayMs) {
+export function formatLkRetryNotice(delayMs, lkBackup = false) {
+  const destination = lkBackup ? " on the LK backup endpoint" : "";
   return Number.isFinite(delayMs)
-    ? `LK temporarily unavailable. Retrying in ${Math.ceil(delayMs / 1000)}s`
+    ? `LK temporarily unavailable. Retrying${destination} in ${Math.ceil(delayMs / 1000)}s`
     : null;
 }
 
@@ -507,7 +508,13 @@ export function isRetryableStreamError(err, signal) {
  * error message: it can contain a request URL, tenant id, or proxy details.
  */
 export function classifyStreamRetryReason(err) {
-  if (err?.status === 503 || err?.status === 529) return "service_unavailable";
+  if (
+    err?.status === 503 ||
+    err?.status === 529 ||
+    earlyUpstreamErrors.has(err)
+  ) {
+    return "service_unavailable";
+  }
   const code = String(err?.code || err?.cause?.code || "").toUpperCase();
   if (
     code === "ETIMEDOUT" ||
@@ -539,13 +546,14 @@ export function classifyStreamRetryReason(err) {
 }
 
 export function streamRetryObservation(attempt, error, telemetry, defaults) {
-  const { retryDelayMs } = telemetry;
+  const { retryDelayMs, lkBackup } = telemetry;
   return {
     attempt,
     durationMs: telemetry.durationMs,
     provider: telemetry.provider || defaults.provider,
     model: telemetry.model || defaults.model,
     reason: classifyStreamRetryReason(error),
+    ...(lkBackup === true ? { retryTarget: "lk_backup" } : {}),
     ...(retryDelayMs != null
       ? { retryDelayMs, failure: snapshotProviderFailure(error) }
       : {}),

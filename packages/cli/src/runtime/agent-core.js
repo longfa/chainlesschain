@@ -236,6 +236,7 @@ import {
 } from "../lib/idempotency.js";
 import { buildSearchCommand } from "../lib/search-command.js";
 import { discoverCommands } from "../lib/slash-commands.js";
+import { resolveLkBackupConnection } from "../lib/llm-channel-presets.js";
 import {
   CHAT_COMPLETIONS_STREAM_FAILED,
   cancelProviderStreamReader,
@@ -12733,6 +12734,9 @@ async function chatWithToolsAdmitted(
     retryDisabled || hasFormalBudgetProviderScope()
       ? null
       : resolveLkOutageRetryInterval(baseUrl);
+  const lkBackup = lkOutageIntervalMs
+    ? resolveLkBackupConnection(baseUrl)
+    : null;
   const fetchLkModel = (url, init) =>
     providerFetch(url, { ...init, redirect: "error" }).catch((error) => {
       throw markProviderConnectFailure(error);
@@ -12750,34 +12754,52 @@ async function chatWithToolsAdmitted(
         )
     : providerFetch;
   const retryModel = (operation, requestModel) =>
-    _retryStreamingChat(operation, {
-      signal,
-      lkOutageIntervalMs,
-      retries: retryDisabled ? 0 : undefined,
-      requirePreDispatch: provider === "custom",
-      strictRetryObserver: options.strictUsageTelemetry === true,
-      onRetry:
-        typeof options.onStreamRetry === "function"
-          ? (attempt, error, telemetry) =>
-              options.onStreamRetry(attempt, error, {
-                ...telemetry,
-                provider,
-                model: requestModel,
-              })
-          : undefined,
-    });
-  const fetchJsonResponse = async (url, init, requestModel) => {
-    const request = async (requestSignal) => {
-      const fetchAttempt = lkOutageIntervalMs ? fetchLkModel : providerFetch;
-      const response = await fetchAttempt(url, {
-        ...init,
-        signal: requestSignal,
-      }).catch((error) => {
-        throw provider === "custom" ? markProviderConnectFailure(error) : error;
-      });
-      return { response, data: response.ok ? await response.json() : null };
-    };
-    const attempt = async () => {
+    _retryStreamingChat(
+      (attempt) => operation(attempt, attempt % 2 === 1 ? lkBackup : null),
+      {
+        signal,
+        lkOutageIntervalMs,
+        lkBackup: Boolean(lkBackup),
+        retries: retryDisabled ? 0 : undefined,
+        requirePreDispatch: provider === "custom",
+        strictRetryObserver: options.strictUsageTelemetry === true,
+        onRetry:
+          typeof options.onStreamRetry === "function"
+            ? (attempt, error, telemetry) =>
+                options.onStreamRetry(attempt, error, {
+                  ...telemetry,
+                  provider,
+                  model: requestModel,
+                })
+            : undefined,
+      },
+    );
+  const fetchJsonResponse = async (url, path, init, requestModel) => {
+    const attempt = async (_attempt, backup) => {
+      const request = async (requestSignal) => {
+        const fetchAttempt = lkOutageIntervalMs ? fetchLkModel : providerFetch;
+        const headers = backup
+          ? {
+              ...init.headers,
+              ...(provider === "anthropic"
+                ? { "x-api-key": backup.apiKey }
+                : { Authorization: `Bearer ${backup.apiKey}` }),
+            }
+          : init.headers;
+        const response = await fetchAttempt(
+          `${backup?.baseUrl || url}${path}`,
+          {
+            ...init,
+            headers,
+            signal: requestSignal,
+          },
+        ).catch((error) => {
+          throw provider === "custom"
+            ? markProviderConnectFailure(error)
+            : error;
+        });
+        return { response, data: response.ok ? await response.json() : null };
+      };
       const result = lkOutageIntervalMs
         ? await _withModelResponseDeadline(
             request,
@@ -12903,11 +12925,14 @@ async function chatWithToolsAdmitted(
     // same {message, usage} shape the non-streaming path returns.
     if (typeof options.onToken === "function") {
       return await retryModel(
-        () =>
+        (_attempt, backup) =>
           _chatAnthropicStreaming(
-            `${url}/messages`,
+            `${backup?.baseUrl || url}/messages`,
             { ...body, stream: true },
-            { "x-api-key": key, "anthropic-version": "2023-06-01" },
+            {
+              "x-api-key": backup?.apiKey || key,
+              "anthropic-version": "2023-06-01",
+            },
             options.onToken,
             signal,
             options.onThinking,
@@ -12921,7 +12946,8 @@ async function chatWithToolsAdmitted(
     }
 
     const { data } = await fetchJsonResponse(
-      `${url}/messages`,
+      url,
+      "/messages",
       {
         method: "POST",
         headers: {
@@ -13031,11 +13057,11 @@ async function chatWithToolsAdmitted(
     );
     if (typeof options.onToken === "function") {
       return await retryModel(
-        (attempt = 0) =>
+        (attempt, backup) =>
           _chatOpenAIResponsesStreaming(
-            `${url}/responses`,
+            `${backup?.baseUrl || url}/responses`,
             responseBody,
-            key,
+            backup?.apiKey || key,
             options.onToken,
             signal,
             options.onThinking,
@@ -13056,22 +13082,25 @@ async function chatWithToolsAdmitted(
     // by streaming; HTTP/provider verdicts and governed workflow calls retain
     // their existing no-replay rules.
     return await retryModel(
-      (attempt = 0) =>
+      (attempt, backup) =>
         _withModelResponseDeadline(
           async (requestSignal) => {
             const requestId = supportsOpenAIRequestIdentity
               ? _physicalProviderRequestId(providerRequestId, attempt)
               : null;
-            const response = await fetchModel(`${url}/responses`, {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-                Authorization: `Bearer ${key}`,
-                ...(requestId ? { "X-Client-Request-Id": requestId } : {}),
+            const response = await fetchModel(
+              `${backup?.baseUrl || url}/responses`,
+              {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                  Authorization: `Bearer ${backup?.apiKey || key}`,
+                  ...(requestId ? { "X-Client-Request-Id": requestId } : {}),
+                },
+                signal: requestSignal,
+                body: JSON.stringify(responseBody),
               },
-              signal: requestSignal,
-              body: JSON.stringify(responseBody),
-            });
+            );
             if (!response.ok) {
               throw await createProviderResponseError(provider, response);
             }
@@ -13121,9 +13150,9 @@ async function chatWithToolsAdmitted(
   // delta-fragmented tool_calls into the standard {message, usage} shape.
   if (typeof options.onToken === "function") {
     return await retryModel(
-      (attempt = 0) =>
+      (attempt, backup) =>
         _chatOpenAIStreaming(
-          `${url}/chat/completions`,
+          `${backup?.baseUrl || url}/chat/completions`,
           {
             model: effectiveModel,
             messages,
@@ -13134,7 +13163,7 @@ async function chatWithToolsAdmitted(
               ? { max_tokens: options.maxOutputTokens }
               : {}),
           },
-          key,
+          backup?.apiKey || key,
           options.onToken,
           signal,
           provider,
@@ -13152,7 +13181,8 @@ async function chatWithToolsAdmitted(
   }
 
   const { response, data } = await fetchJsonResponse(
-    `${url}/chat/completions`,
+    url,
+    "/chat/completions",
     {
       method: "POST",
       ...(provider === "custom" ? { redirect: "error" } : {}),
@@ -13541,6 +13571,7 @@ export async function _retryStreamingChat(streamFn, opts = {}) {
           const observation = opts.onRetry(attempt, err, {
             durationMs: Math.max(0, attemptEndedAt - attemptStartedAt),
             ...(opts.lkOutageIntervalMs ? { retryDelayMs: delayMs } : {}),
+            ...(opts.lkBackup && attempt % 2 === 1 ? { lkBackup: true } : {}),
           });
           if (observation && typeof observation.then === "function") {
             void Promise.resolve(observation).catch(() => {});
