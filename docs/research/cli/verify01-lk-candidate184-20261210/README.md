@@ -66,3 +66,11 @@ Sol 6.1 的 `verify-26` 和 Linux VS Code 首次运行也收到 HTTP 200，但�
 原 Sol 6.2 批次已结束。45 项中 29 项生成成功，16 项通过独立验收。Sol 6.1 单独复测 11 项，`verify-04`、`verify-13`、`verify-16`、`verify-23`、`verify-32`、`verify-34` 通过独立验收。`verify-02` 生成成功，候选中的三个未知型号断言未通过。`verify-05` 在 60 个有效请求后耗尽轮次，其余三项在 LK 响应阶段失败。[verify-02 独立验收](https://github.com/longfa/chainlesschain/actions/runs/48526748432/artifacts/16402159802) · [verify-05 生成回执](https://github.com/longfa/chainlesschain/actions/runs/48526755645/artifacts/16402954730)
 
 新的候选包已校验归档 SHA-256 和三份内部交付物。IDE 三平台检查已通过。CLI 的两次完整验证中，`macos-15` 作业在无 runner 和无执行步骤时被取消，三平台汇总缺少 macOS 回执。对同一 CLI 源码启用仓库允许的 macOS 容量例外，重新运行 CLI 发布验证，保留所选 Linux 和 Windows 检查的结果。[Sol 6.2 清单](../verify01-package-sets/2026-12-10-lk-candidate184-search-recovery.json) · [Sol 6.1 清单](../verify01-package-sets/2026-12-10-lk-candidate184-search-recovery-sol61.json) · [IDE 三平台检查](https://github.com/longfa/chainlesschain/actions/runs/48522802103) · [CLI CI](https://github.com/longfa/chainlesschain/actions/runs/48557953963) · [CLI Strict Sandbox](https://github.com/longfa/chainlesschain/actions/runs/48557954739)
+
+## Astra 审阅与修复复验
+
+Astra 复核了 13 个已生成但未通过独立验收的候选。Windows VS Code 首次运行对同一属性做了相互矛盾的断言。Sol 6.1 的 `verify-02` 把冻结源码默认的 128,000 令牌上下文写成 256,000。另一个 Windows JetBrains 样本复现了实际计价缺陷，价格目录无条目的 `claude-sonnet-4-7` 套用了 Sonnet 通用费率。修复后该型号返回无匹配费率，已支持型号与显式价格覆写仍可用。计价相关 57 项测试通过，42 个独立行为对照的源码锚点仍可定位。[计价修复](https://github.com/longfa/chainlesschain/commit/41385295ad3e56af262bc5453281c719ca95ac7a)
+
+修复搜索停滞后的 Sol 6.2 `verify-32` 已在 Linux VS Code 完成生成和独立验收。包含计价修复的最新产品源码重新打包和验证。IDE 版本和配对元数据沿用已通过的三平台检查。[verify-32 独立验收](https://github.com/longfa/chainlesschain/actions/runs/48558296102/artifacts/16411247879) · [新候选打包](https://github.com/longfa/chainlesschain/actions/runs/48560488423) · [CLI CI](https://github.com/longfa/chainlesschain/actions/runs/48560617534) · [CLI Strict Sandbox](https://github.com/longfa/chainlesschain/actions/runs/48560617837)
+
+新档位 `source-verified-candidate-contracts-v11` 提醒模型核对公开接口字段、实际默认值、真实夹具和同一对象上的断言一致性，同时提供缓冲区内响应提前结束的一次重试。任务和独立验收中的行为对照沿用原标准。Astra 用两份 `verify-02` 失败候选制作人工更正夹具，75 项原基线和 12 项夹具测试均通过。两份夹具各用 3 条断言拒绝了原有行为对照。原始模型成绩保持原记录。
