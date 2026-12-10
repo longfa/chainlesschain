@@ -147,11 +147,18 @@ while IFS=$'\t' read -r site sha html files; do
   done
   # Keep operational files, old pages, and hashed assets still used by cached HTML.
   # New build files win where the paths are identical.
-  rsync -a --ignore-existing --exclude='/deployment-files.sha256' --exclude='/deployment-source.json' "$live/" "$stage/"
+  chown -R www:www "$stage"
+  retain_options=(-a --ignore-existing --chown=www:www)
+  if [ "$site" != www ] && [ -d "$live/assets" ] && [ -d "$stage/assets" ]; then
+    # VitePress assets are immutable. Link legacy assets from the rollback tree.
+    rsync "${retain_options[@]}" --link-dest="$live/assets" -- "$live/assets/" "$stage/assets/"
+    retain_options+=(--exclude=/assets/)
+  fi
+  rsync "${retain_options[@]}" --exclude='/deployment-files.sha256' --exclude='/deployment-source.json' -- "$live/" "$stage/"
   printf '{"schema":"chainlesschain.site-deployment/v1","stamp":"%s","sourceHeadCommit":"%s","sourceStatus":"clean-commit","site":"%s","archiveSha256":"%s","newHtmlPages":%s,"newFiles":%s}\n' "$stamp" "$source_head" "$site" "$sha" "$html" "$files" > "$stage/deployment-source.json"
   (cd "$stage" && find . -type f ! -name deployment-files.sha256 -print0 | LC_ALL=C sort -z | xargs -0 sha256sum > deployment-files.sha256)
   (cd "$stage" && sha256sum -c deployment-files.sha256 >/dev/null)
-  chown -R www:www "$stage"
+  chown www:www "$stage/deployment-source.json" "$stage/deployment-files.sha256"
   expected_html[$site]="$html"
   expected_files[$site]="$files"
   staged+=("$site")
