@@ -1,5 +1,6 @@
 /** LK transport for the native VERIFY01 diagnostic cohort. */
 import { LK_CHANNEL } from "../src/lib/llm-channel-presets.js";
+import { chatCompletionsFrameError } from "../src/lib/stream-retry.js";
 import assert from "node:assert/strict";
 import {
   LK_FOLLOWUP_BUDGETS,
@@ -247,7 +248,8 @@ function readStreamUsage(raw, model = LK_BROKER.model) {
       }
       continue;
     }
-    const identifiers = [event?.error?.type, event?.error?.code].filter(
+    const providerError = chatCompletionsFrameError(event);
+    const identifiers = [providerError?.type, providerError?.code].filter(
       (id) => id != null && id !== "",
     );
     if (

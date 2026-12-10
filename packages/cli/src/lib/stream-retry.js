@@ -63,6 +63,18 @@ export function chatCompletionsFrameHasResponseEvidence(frame) {
   );
 }
 
+export function chatCompletionsFrameError(frame) {
+  if (frame?.error) return frame.error;
+  if (
+    frame?.type === "proxy.upstream_error" &&
+    typeof frame.req_id === "string" &&
+    typeof frame.message === "string" &&
+    frame.choices === undefined
+  )
+    return { type: "upstream_error" };
+  return null;
+}
+
 export function createChatCompletionsStreamError(
   payload,
   outputReceived = false,

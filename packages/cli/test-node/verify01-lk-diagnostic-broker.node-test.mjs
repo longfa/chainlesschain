@@ -271,7 +271,7 @@ test("the Sol 6.1 broker validates its own request and response model", async (t
   );
 });
 
-for (const failure of ["timeout", "upstream"]) {
+for (const failure of ["timeout", "upstream", "proxy-upstream"]) {
   test(`the new LK cohort accounts for each physical attempt after ${failure}`, async (t) => {
     const root = mkdtempSync(join(tmpdir(), "cc-lk-replay-"));
     t.after(() => rmSync(root, { recursive: true, force: true }));
@@ -281,8 +281,22 @@ for (const failure of ["timeout", "upstream"]) {
     const frame = (payload) => `data: ${JSON.stringify(payload)}\n\n`;
     const task = "verify-01";
     const bad = frame({ error: { type: "upstream_error" } });
+    const providerError =
+      failure === "proxy-upstream"
+        ? frame({
+            model: LK_BROKER.model,
+            choices: [{ index: 0, delta: { content: "Unsettled partial" } }],
+          }) +
+          frame({
+            type: "proxy.upstream_error",
+            req_id: "provider-private-id",
+            message: "provider-private-message",
+          })
+        : bad;
     const upstreamResponse =
-      bad + frame({ model: "", choices: [], usage }) + "data: [DONE]\n\n";
+      providerError +
+      frame({ model: "", choices: [], usage }) +
+      "data: [DONE]\n\n";
     const good =
       frame({
         model: LK_BROKER.model,
@@ -303,7 +317,7 @@ for (const failure of ["timeout", "upstream"]) {
         assert.equal(first.usage, null);
         assert.deepEqual(
           first.providerReportedUsage,
-          failure === "upstream" ? usage : undefined,
+          failure === "timeout" ? undefined : usage,
         );
         assert.match(
           first.errorCode,

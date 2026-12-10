@@ -30,6 +30,7 @@ import { appendTokenUsage } from "../harness/jsonl-session-store.js";
 import {
   CHAT_COMPLETIONS_STREAM_FAILED,
   cancelProviderStreamReader,
+  chatCompletionsFrameError,
   chatCompletionsFrameHasResponseEvidence,
   createChatCompletionsStreamError,
   createModelResponseTimeout,
@@ -363,9 +364,10 @@ export async function streamOpenAI(
             const json = JSON.parse(data);
             replayBoundaryReached ||=
               chatCompletionsFrameHasResponseEvidence(json);
-            if (json?.error)
+            const providerError = chatCompletionsFrameError(json);
+            if (providerError)
               throw createChatCompletionsStreamError(
-                json.error,
+                providerError,
                 Boolean(fullResponse),
                 !completed && !replayBoundaryReached,
               );

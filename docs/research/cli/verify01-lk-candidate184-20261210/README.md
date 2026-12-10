@@ -48,3 +48,9 @@ Sol 6.1 复测复用同一候选包、冻结项目、实际宿主、入口、请
 `verify-32` 的 60 次 LK 请求均有完整用量。工具轨迹包含 61 次搜索、47 次读取和 3 次写入。第 54 轮曾收到 Vitest 导入方式的静态预检诊断，第 59 轮提交修订，任务随后以轮次耗尽结束。相同 Linux VS Code 入口已提交 Sol 6.1 复测。[回执](https://github.com/longfa/chainlesschain/actions/runs/48520311439/artifacts/16397404549) · [Sol 6.1 复测](https://github.com/longfa/chainlesschain/actions/runs/48531566368)
 
 CLI 原先用完整命中列表、上下文片段和分页游标判断搜索是否重复。同一命中在改变上下文宽度或页大小后被记成新证据，混有新命中的批次又会清零计数。修复后按文件与具体匹配位置及内容记录证据，混合批次保留已累计的重复次数。对原始工具结果重放到第一次写入，原实现没有请求恢复，修复后第 28、33 和 35 轮完成时触发恢复。相关本地回归 134 项通过，真实入口与发布检查待重跑。
+
+## LK 代理错误帧与 Gradle 准备失败
+
+`verify-29` 和 Linux JetBrains 首次运行均收到 HTTP 200，随后出现独立的 `proxy.upstream_error` 帧。原解析器将它报为 `DIAGNOSTIC_LK_CHOICES_INVALID`。重放两份回执后，修复版按上游故障处理，保留未确认用量，符合条件的请求进入已有的一次重试。已经交付内容、工具调用或用量的 CLI 请求保留终止语义。[verify-29 回执](https://github.com/longfa/chainlesschain/actions/runs/48520254943/artifacts/16400975045) · [JetBrains 首次运行回执](https://github.com/longfa/chainlesschain/actions/runs/48520311439/artifacts/16400715469)
+
+`verify-33` 下载到正确的 Gradle 分发包，配置项目时连续三次收到 Maven Central HTTP 429，未调用模型。`verify-24` 进入了 JetBrains 任务入口，LK 原请求和重试均未在允许时间内完成。两项需要用修复后候选包复测。[verify-33 准备回执](https://github.com/longfa/chainlesschain/actions/runs/48520311439/artifacts/16400365985) · [verify-24 回执](https://github.com/longfa/chainlesschain/actions/runs/48520311439/artifacts/16399519660)

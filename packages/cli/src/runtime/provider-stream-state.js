@@ -9,6 +9,7 @@ import {
   projectEnvelopePricingContext,
 } from "../lib/usage-pricing-context.js";
 import {
+  chatCompletionsFrameError,
   chatCompletionsFrameHasResponseEvidence,
   createChatCompletionsStreamError,
 } from "../lib/stream-retry.js";
@@ -325,9 +326,10 @@ export function _openaiReduceLine(state, raw, onToken) {
     state.terminationInvalid = true;
     return state;
   }
-  if (obj?.error)
+  const providerError = chatCompletionsFrameError(obj);
+  if (providerError)
     throw createChatCompletionsStreamError(
-      obj.error,
+      providerError,
       Boolean(state.text || state.tools.length),
       !state.streamDone &&
         !state.finishReason &&

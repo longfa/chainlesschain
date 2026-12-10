@@ -13,6 +13,7 @@ import { normalizeOllamaBaseUrl } from "./ollama-base-url.js";
 import { ollamaProviderFetch } from "./ollama-provider-fetch.js";
 import {
   CHAT_COMPLETIONS_STREAM_FAILED,
+  chatCompletionsFrameError,
   createChatCompletionsStreamError,
 } from "./stream-retry.js";
 import {
@@ -145,8 +146,9 @@ export async function* openAIStream({
     }
     try {
       const obj = JSON.parse(payload);
-      if (obj?.error)
-        throw createChatCompletionsStreamError(obj.error, outputReceived);
+      const providerError = chatCompletionsFrameError(obj);
+      if (providerError)
+        throw createChatCompletionsStreamError(providerError, outputReceived);
       const delta = obj?.choices?.[0]?.delta?.content;
       if (delta) {
         outputReceived = true;

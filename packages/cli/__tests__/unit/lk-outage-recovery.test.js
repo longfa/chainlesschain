@@ -256,39 +256,49 @@ describe("LK outage recovery", () => {
     expect(onStreamRetry).toHaveBeenCalledOnce();
   });
 
-  it("retries an early LK upstream error with the same prompt and delivers one answer", async () => {
-    vi.useFakeTimers();
-    vi.stubEnv("CC_LK_RETRY_SECONDS", "20");
-    vi.stubEnv("CC_MAX_RETRIES", "4");
-    const fetch = vi
-      .fn()
-      .mockResolvedValueOnce(
-        new Response('data: {"error":{"type":"upstream_error"}}\n\n'),
-      )
-      .mockResolvedValueOnce(
-        new Response(
-          'data: {"choices":[{"delta":{"content":"Recovered"},"finish_reason":"stop"}],"usage":{"prompt_tokens":5,"completion_tokens":3}}\n\ndata: [DONE]\n',
-        ),
+  it.each([
+    { error: { type: "upstream_error" } },
+    { type: "proxy.upstream_error", req_id: "fixture", message: "private" },
+  ])(
+    "retries an early LK upstream error with the same prompt and delivers one answer",
+    async (providerError) => {
+      vi.useFakeTimers();
+      vi.stubEnv("CC_LK_RETRY_SECONDS", "20");
+      vi.stubEnv("CC_MAX_RETRIES", "4");
+      const fetch = vi
+        .fn()
+        .mockResolvedValueOnce(
+          new Response(`data: ${JSON.stringify(providerError)}\n\n`),
+        )
+        .mockResolvedValueOnce(
+          new Response(
+            'data: {"choices":[{"delta":{"content":"Recovered"},"finish_reason":"stop"}],"usage":{"prompt_tokens":5,"completion_tokens":3}}\n\ndata: [DONE]\n',
+          ),
+        );
+      vi.stubGlobal("fetch", fetch);
+      const onToken = vi.fn();
+      const onStreamRetry = vi.fn();
+      const run = chatWithTools(messages, {
+        ...options,
+        onToken,
+        onStreamRetry,
+      });
+      const result = expect(run).resolves.toMatchObject({
+        message: { content: "Recovered" },
+        usage: { input_tokens: 5, output_tokens: 3 },
+      });
+      await vi.advanceTimersByTimeAsync(20_000);
+      await result;
+      expect(fetch).toHaveBeenCalledTimes(2);
+      expect(fetch.mock.calls[0][1].body).toEqual(fetch.mock.calls[1][1].body);
+      expect(onStreamRetry).toHaveBeenCalledWith(
+        1,
+        expect.objectContaining({ code: "CC_CHAT_COMPLETIONS_STREAM_FAILED" }),
+        expect.objectContaining({ retryDelayMs: 20_000 }),
       );
-    vi.stubGlobal("fetch", fetch);
-    const onToken = vi.fn();
-    const onStreamRetry = vi.fn();
-    const run = chatWithTools(messages, { ...options, onToken, onStreamRetry });
-    const result = expect(run).resolves.toMatchObject({
-      message: { content: "Recovered" },
-      usage: { input_tokens: 5, output_tokens: 3 },
-    });
-    await vi.advanceTimersByTimeAsync(20_000);
-    await result;
-    expect(fetch).toHaveBeenCalledTimes(2);
-    expect(fetch.mock.calls[0][1].body).toEqual(fetch.mock.calls[1][1].body);
-    expect(onStreamRetry).toHaveBeenCalledWith(
-      1,
-      expect.objectContaining({ code: "CC_CHAT_COMPLETIONS_STREAM_FAILED" }),
-      expect.objectContaining({ retryDelayMs: 20_000 }),
-    );
-    expect(onToken.mock.calls).toEqual([["Recovered"]]);
-  });
+      expect(onToken.mock.calls).toEqual([["Recovered"]]);
+    },
+  );
 
   it.each([
     [
