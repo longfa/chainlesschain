@@ -611,6 +611,7 @@ it.each(
     "stale",
     "unchanged",
     "changed-after-check",
+    "changed-after-failed-check",
   ].flatMap((verdict) => [
     [NATIVE_DELIVERY_EXECUTION_PREFLIGHT_POLICY, verdict],
     [NATIVE_DELIVERY_EARLY_PREFLIGHT_POLICY, verdict],
@@ -650,9 +651,16 @@ it.each(
         if (seen.has(dir) || !fs.existsSync(req)) continue;
         const request = JSON.parse(fs.readFileSync(req, "utf8"));
         seen.set(dir, request);
-        if (dir === correction && verdict === "changed-after-check")
+        if (
+          dir === correction &&
+          ["changed-after-check", "changed-after-failed-check"].includes(
+            verdict,
+          )
+        )
           fs.writeFileSync(path.join(workspace, file), candidate);
-        const failed = dir === mailbox || verdict === "candidate-failed";
+        const failed =
+          dir === mailbox ||
+          ["candidate-failed", "changed-after-failed-check"].includes(verdict);
         fs.writeFileSync(
           path.join(dir, "response.json"),
           JSON.stringify({
@@ -663,6 +671,7 @@ it.each(
                   status: "candidate-failed",
                   code: "CANDIDATE_ASSERTION_FAILED",
                   path: file,
+                  line: dir === mailbox ? 121 : 107,
                 }
               : {
                   status: verdict === "unavailable" ? "unavailable" : "passed",
@@ -702,10 +711,131 @@ it.each(
         expect.objectContaining({ remainingModelTurns: early ? 6 : 4 }),
       ]);
       expect(Boolean(requests.at(-1).tools?.length)).toBe(verdict !== "passed");
+      const finalPrompt = requests
+        .at(-1)
+        .messages.filter((message) => message.role === "system")
+        .map((message) => message.content)
+        .join("\n");
+      if (verdict === "candidate-failed") {
+        expect(finalPrompt).toContain('"line":107');
+        expect(events).toContainEqual(
+          expect.objectContaining({
+            kind: "candidate-correction-failed",
+            issues: [
+              { code: "CANDIDATE_ASSERTION_FAILED", path: file, line: 107 },
+            ],
+          }),
+        );
+      } else {
+        expect(finalPrompt).not.toContain('"line":107');
+        expect(
+          events.some((e) => e.kind === "candidate-correction-failed"),
+        ).toBe(false);
+      }
       if (verdict === "passed")
         expect(events).toContainEqual(
           expect.objectContaining({ type: "run-ended", reason: "complete" }),
         );
+    } finally {
+      clearInterval(timer);
+    }
+  },
+);
+
+it.each(["candidate-failed", "passed"])(
+  "checks revised v5 bytes with four turns left after two read-only rounds (%s)",
+  async (correctionStatus) => {
+    vi.stubEnv(
+      "CC_VERIFY01_RECOVERY_POLICY",
+      NATIVE_DELIVERY_EARLY_PREFLIGHT_POLICY,
+    );
+    vi.stubEnv("CC_VERIFY01_RECOVERY_ENTRY", "vscode");
+    const mailbox = fs.mkdtempSync(path.join(workspace, "operator-"));
+    const correction = path.join(mailbox, "correction");
+    fs.mkdirSync(correction);
+    vi.stubEnv("CC_VERIFY01_CANDIDATE_PREFLIGHT_DIR", mailbox);
+    const file = "test.js";
+    const draft = 'it("checks a value", () => expect(3).toBe(1));\n';
+    const revision = draft.replace("toBe(1)", "toBe(2)");
+    const repaired = draft.replace("toBe(1)", "toBe(3)");
+    const read = {
+      role: "assistant",
+      content: "",
+      tool_calls: [
+        {
+          id: "read",
+          type: "function",
+          function: {
+            name: "read_file",
+            arguments: JSON.stringify({ path: file }),
+          },
+        },
+      ],
+    };
+    const final = {
+      role: "assistant",
+      content: "Saved. Independent acceptance is pending.",
+    };
+    const seen = [];
+    const timer = setInterval(() => {
+      for (const dir of [mailbox, correction]) {
+        const req = path.join(dir, "request.json");
+        if (!fs.existsSync(req) || seen.includes(dir)) continue;
+        const { id } = JSON.parse(fs.readFileSync(req, "utf8"));
+        seen.push(dir);
+        fs.writeFileSync(
+          path.join(dir, "response.json"),
+          JSON.stringify({
+            id,
+            status: dir === mailbox ? "candidate-failed" : correctionStatus,
+            code: "CANDIDATE_ASSERTION_FAILED",
+            path: file,
+            line: dir === mailbox ? 121 : 107,
+          }),
+        );
+      }
+    }, 10);
+    const failed = correctionStatus === "candidate-failed";
+    // The first terminal attempt triggers the initial diagnostic. On a pass
+    // the model may still change the checked bytes. The last turn must then
+    // retain tools, because the positive verdict no longer covers the file.
+    replies = [
+      write(file, draft),
+      final,
+      write(file, revision),
+      read,
+      read,
+      write(file, repaired),
+      ...(failed ? [] : [read, read]),
+      final,
+    ];
+    try {
+      const { events, messages } = await drive(9);
+      expect(seen).toEqual([mailbox, correction]);
+      expect(requests).toHaveLength(failed ? 7 : 9);
+      const correctionPrompt = requests[5].messages.find((message) =>
+        message.content?.includes?.('"line":107'),
+      );
+      if (failed) {
+        expect(correctionPrompt?.role).toBe("system");
+        expect(events).toContainEqual(
+          expect.objectContaining({
+            kind: "candidate-correction-failed",
+            remainingModelTurns: 4,
+          }),
+        );
+      } else expect(correctionPrompt).toBeUndefined();
+      expect(
+        messages.some((message) => message.content?.includes?.('"line":107')),
+      ).toBe(false);
+      expect(requests.at(-1).tools?.length).toBeGreaterThan(0);
+      expect(events.at(-1)).toMatchObject({
+        type: "run-ended",
+        reason: "complete",
+      });
+      expect(fs.readFileSync(path.join(workspace, file), "utf8")).toBe(
+        repaired,
+      );
     } finally {
       clearInterval(timer);
     }

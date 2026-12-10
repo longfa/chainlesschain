@@ -34,6 +34,7 @@ export const CHAT_COMPLETIONS_STREAM_FAILED =
   "CC_CHAT_COMPLETIONS_STREAM_FAILED";
 
 const providerStreamErrors = new WeakMap();
+const earlyUpstreamErrors = new WeakSet();
 const modelResponseTimeouts = new WeakSet();
 
 export function createModelResponseTimeout(message) {
@@ -50,9 +51,22 @@ export function isModelResponseTimeout(error) {
   );
 }
 
+export function chatCompletionsFrameHasResponseEvidence(frame) {
+  return (
+    frame?.usage != null ||
+    (Array.isArray(frame?.choices) &&
+      frame.choices.some(
+        (choice) =>
+          choice?.finish_reason != null ||
+          Boolean(choice?.delta?.content || choice?.delta?.tool_calls?.length),
+      ))
+  );
+}
+
 export function createChatCompletionsStreamError(
   payload,
   outputReceived = false,
+  beforeSettlement = false,
 ) {
   const identifiers = [payload?.code, payload?.type];
   let category = "unknown";
@@ -97,6 +111,14 @@ export function createChatCompletionsStreamError(
       noReplay: true,
     },
   );
+  if (
+    beforeSettlement &&
+    !outputReceived &&
+    category === "upstream_failure" &&
+    identifiers.includes("upstream_error")
+  ) {
+    earlyUpstreamErrors.add(error);
+  }
   providerStreamErrors.set(
     error,
     Object.freeze({
@@ -285,13 +307,18 @@ export function formatLkRetryNotice(delayMs) {
     : null;
 }
 
+export function isLkUnsettledResponseFailure(error) {
+  return isModelResponseTimeout(error) || earlyUpstreamErrors.has(error);
+}
+
 export function resolveLkOutageRetryDelay(
   error,
   intervalMs,
   signal,
   now,
-  responseTimeoutRetried = false,
+  unsettledResponseRetried = false,
 ) {
+  const earlyUpstreamError = earlyUpstreamErrors.has(error);
   if (
     !error ||
     signal?.aborted ||
@@ -299,7 +326,7 @@ export function resolveLkOutageRetryDelay(
     isFormalBudgetError(error) ||
     [error, error.cause].some(
       (cause) =>
-        cause?.noReplay ||
+        (cause?.noReplay && !(cause === error && earlyUpstreamError)) ||
         cause?.streamOutputVisible ||
         cause?.isOutputBackpressureFailure,
     )
@@ -315,12 +342,13 @@ export function resolveLkOutageRetryDelay(
   const unavailable =
     statuses.length > 0 &&
     statuses.every((status) => status === 503 || status === 529);
-  // A local response timeout can leave usage unknown. Allow a single replay
-  // of an unobserved reply while keeping explicit HTTP verdicts authoritative.
-  const retryTimeout = !responseTimeoutRetried && isModelResponseTimeout(error);
+  // Both failures can leave usage unknown. Share one replay allowance for
+  // them and honor any explicit HTTP verdict instead of the response hint.
+  const retryResponse =
+    !unsettledResponseRetried && isLkUnsettledResponseFailure(error);
   if (
     !unavailable &&
-    (statuses.length || (!providerRequestWasNotSent(error) && !retryTimeout))
+    (statuses.length || (!providerRequestWasNotSent(error) && !retryResponse))
   ) {
     return null;
   }

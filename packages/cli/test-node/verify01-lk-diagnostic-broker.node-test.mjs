@@ -11,6 +11,11 @@ import {
   lkDiagnosticStreamUsage,
 } from "../scripts/verify01-lk-diagnostic-broker.mjs";
 import { nativeEnvironment } from "../scripts/verify01-native-task-campaign.mjs";
+import {
+  LK_RECOVERABLE_RUN_BUDGETS,
+  lkFollowupBudgets,
+  lkFollowupGuidance,
+} from "../scripts/verify01-lk-followup.mjs";
 
 const usage = { prompt_tokens: 9, completion_tokens: 3, total_tokens: 12 };
 const request = {
@@ -132,6 +137,17 @@ test("LK reports an upstream error after the incomplete-stream trailer", () => {
     );
   }
   assert.throws(() => read(partial + trailer + upstream), /CHOICES_INVALID/);
+  assert.throws(
+    () =>
+      read(
+        frame({
+          error: { type: "upstream_error", code: "insufficient_quota" },
+        }),
+      ),
+    (error) =>
+      error.message === "DIAGNOSTIC_LK_PROVIDER_ERROR" &&
+      !error.providerStreamType,
+  );
 });
 
 test("LK delivers a sanitized in-stream failure after writing evidence and blocks replay", async (t) => {
@@ -192,6 +208,166 @@ test("LK delivers a sanitized in-stream failure after writing evidence and block
   } finally {
     await broker.close();
   }
+});
+
+for (const failure of ["timeout", "upstream"]) {
+  test(`the new LK cohort accounts for each physical attempt after ${failure}`, async (t) => {
+    const root = mkdtempSync(join(tmpdir(), "cc-lk-replay-"));
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    const outputDir = join(root, "broker");
+    const read = (file) =>
+      JSON.parse(readFileSync(join(outputDir, file), "utf8"));
+    const frame = (payload) => `data: ${JSON.stringify(payload)}\n\n`;
+    const task = "verify-01";
+    const bad = frame({ error: { type: "upstream_error" } });
+    const upstreamResponse =
+      bad + frame({ model: "", choices: [], usage }) + "data: [DONE]\n\n";
+    const good =
+      frame({
+        model: LK_BROKER.model,
+        choices: [
+          { index: 0, delta: { content: "Recovered" }, finish_reason: "stop" },
+        ],
+        usage,
+      }) + "data: [DONE]\n\n";
+    const responses = [];
+    const broker = await createLkDiagnosticBroker({
+      outputDir,
+      key: "offline-lk-fixture-key",
+      allowedTaskIds: [task],
+      executionBudgets: LK_RECOVERABLE_RUN_BUDGETS,
+      async waitBeforeRetry(ms) {
+        assert.equal(ms, 20_000);
+        const first = read("request-1.receipt.json");
+        assert.equal(first.usage, null);
+        assert.deepEqual(
+          first.providerReportedUsage,
+          failure === "upstream" ? usage : undefined,
+        );
+        assert.match(
+          first.errorCode,
+          /^DIAGNOSTIC_(?:TIMEOUT|LK_PROVIDER_ERROR)/,
+        );
+      },
+      async requestImpl(body, _key, { timeoutMs }) {
+        assert.equal(timeoutMs, responses.length === 1 ? 90_000 : 180_000);
+        responses.push(structuredClone(body));
+        if (responses.length === 1 && failure === "timeout") {
+          throw Object.assign(new Error("DIAGNOSTIC_TIMEOUT_USAGE_UNKNOWN"), {
+            captured: { status: 200, raw: Buffer.from(": waiting\n\n") },
+          });
+        }
+        return {
+          status: 200,
+          raw: Buffer.from(responses.length === 2 ? good : upstreamResponse),
+        };
+      },
+    });
+    try {
+      broker.beginTask(task);
+      const send = () =>
+        fetch(`${broker.baseUrl}/chat/completions`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${broker.childKey}` },
+          body: JSON.stringify({ ...request, stream: true }),
+        });
+      assert.equal(await (await send()).text(), good);
+      assert.equal(responses.length, 2);
+      assert.deepEqual(responses[0], responses[1]);
+      assert.equal(read("request-2.dispatch.json").retryOf, 1);
+      assert.deepEqual(read("request-2.receipt.json").usage, usage);
+      assert.deepEqual(broker.taskStatus(task), {
+        physicalRequestsStarted: 2,
+        usageCompleteRequests: 1,
+        passed: true,
+        poisoned: null,
+        errorCode: null,
+        recoveredRequests: 1,
+      });
+      assert.equal(await (await send()).text(), bad);
+      assert.equal(responses.length, 3);
+      assert.equal(broker.taskStatus(task).passed, false);
+      assert.equal((await send()).status, 403);
+    } finally {
+      const summary = await broker.close();
+      assert.equal(summary.physicalRequestsStarted, 3);
+      assert.equal(summary.usageCompleteRequests, 1);
+      assert.equal(summary.tokenOnlyEstimateUsd, null);
+    }
+  });
+}
+
+for (const [limit, upstreamStatus] of [
+  [1, 200],
+  [2, 401],
+]) {
+  test(`LK does not replay a timed-out ${upstreamStatus} response with a physical allowance of ${limit}`, async (t) => {
+    const root = mkdtempSync(join(tmpdir(), "cc-lk-last-slot-"));
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    let dispatched = 0;
+    const task = "verify-01";
+    const broker = await createLkDiagnosticBroker({
+      outputDir: join(root, "broker"),
+      key: "offline-lk-fixture-key",
+      allowedTaskIds: [task],
+      maximumRequestsPerTask: limit,
+      executionBudgets: LK_RECOVERABLE_RUN_BUDGETS,
+      async requestImpl() {
+        dispatched++;
+        throw Object.assign(new Error("DIAGNOSTIC_TIMEOUT_USAGE_UNKNOWN"), {
+          captured: { status: upstreamStatus, raw: Buffer.alloc(0) },
+        });
+      },
+      async waitBeforeRetry() {
+        assert.fail(
+          "an explicit HTTP failure or an exhausted budget prevents replay",
+        );
+      },
+    });
+    try {
+      broker.beginTask(task);
+      const response = await fetch(`${broker.baseUrl}/chat/completions`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${broker.childKey}` },
+        body: JSON.stringify({ ...request, stream: true }),
+      });
+      assert.equal(response.status, 403);
+      assert.equal(dispatched, 1);
+      assert.equal(broker.taskStatus(task).recoveredRequests, 0);
+      assert.equal(broker.taskStatus(task).passed, false);
+    } finally {
+      await broker.close();
+    }
+  });
+}
+
+test("the recoverable campaign uses an explicit broker and guidance profile", () => {
+  const readManifest = (suffix) =>
+    JSON.parse(
+      readFileSync(
+        new URL(
+          `../../../docs/research/cli/verify01-package-sets/2026-12-10-lk-public183${suffix}.json`,
+          import.meta.url,
+        ),
+        "utf8",
+      ),
+    );
+  const historical = readManifest("");
+  const recoverable = readManifest("-recovery");
+  assert.equal(lkFollowupBudgets(historical, "lk").providerRetries, undefined);
+  assert.deepEqual(
+    lkFollowupBudgets(recoverable, "lk"),
+    LK_RECOVERABLE_RUN_BUDGETS,
+  );
+  const needle = /actual property the restore branch reads/;
+  assert.doesNotMatch(
+    lkFollowupGuidance(historical, "lk", "verify-28", "task"),
+    needle,
+  );
+  assert.match(
+    lkFollowupGuidance(recoverable, "lk", "verify-28", "task"),
+    needle,
+  );
 });
 
 test("LK checks separately reported reasoning against the total and output limit", () => {

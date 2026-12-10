@@ -96,11 +96,15 @@ export async function requestCandidatePreflight(directory, files, signal) {
   return (await requestVerdict(directory, files, signal))?.issue ?? null;
 }
 
-export async function confirmCandidateCorrection(directory, files, signal) {
+export function requestCandidateCorrection(directory, files, signal) {
   // Older operators never create this second mailbox. Their behavior stays unchanged.
+  return requestVerdict(path.join(directory, "correction"), files, signal);
+}
+
+export async function confirmCandidateCorrection(directory, files, signal) {
   return (
-    (await requestVerdict(path.join(directory, "correction"), files, signal))
-      ?.passed === true
+    (await requestCandidateCorrection(directory, files, signal))?.passed ===
+    true
   );
 }
 

@@ -240,6 +240,7 @@ import {
   CHAT_COMPLETIONS_STREAM_FAILED,
   cancelProviderStreamReader,
   createModelResponseTimeout,
+  isLkUnsettledResponseFailure,
   isModelResponseTimeout,
   isRetryableStreamError,
   providerStreamErrorDetails,
@@ -6282,6 +6283,16 @@ async function executeToolInner(
         return attachDescriptor({
           error: `old_string is not unique — it appears ${count} times. Add surrounding context so it matches exactly one occurrence, or pass replace_all:true to change all of them.`,
           occurrences: count,
+        });
+      }
+      if (args.old_string === args.new_string) {
+        return attachDescriptor({
+          success: true,
+          path: filePath,
+          changed: false,
+          mutationPerformed: false,
+          replaced: 0,
+          note: "old_string and new_string are identical. The file is unchanged.",
         });
       }
       const wrote = fileMutationScope
@@ -13485,7 +13496,7 @@ export async function _retryStreamingChat(streamFn, opts = {}) {
   const signal = opts.signal;
   const now = typeof opts.now === "function" ? opts.now : Date.now;
   let attempt = 0;
-  let responseTimeoutRetried = false;
+  let unsettledResponseRetried = false;
   for (;;) {
     throwIfAborted(signal);
     const attemptStartedAt = now();
@@ -13501,7 +13512,7 @@ export async function _retryStreamingChat(streamFn, opts = {}) {
           opts.lkOutageIntervalMs,
           signal,
           attemptEndedAt,
-          responseTimeoutRetried,
+          unsettledResponseRetried,
         );
       } else if (
         (!opts.requirePreDispatch || providerRequestWasNotSent(err)) &&
@@ -13513,7 +13524,7 @@ export async function _retryStreamingChat(streamFn, opts = {}) {
         });
       }
       if (delayMs == null) throw err;
-      responseTimeoutRetried ||= isModelResponseTimeout(err);
+      unsettledResponseRetried ||= isLkUnsettledResponseFailure(err);
       attempt++;
       if (
         opts.strictRetryObserver === true &&
@@ -16257,9 +16268,18 @@ export async function* agentLoop(messages, options) {
       !readFileLoopGuard.hasEditRecoveryReads;
     const lastCandidateCorrectionTurn =
       budget.remaining() === 1 && nativeDeliveryRecovery?.correctionPending;
+    const earlyCandidateCorrectionTurn =
+      nativeDeliveryRecovery?.shouldCheckEarlyCorrection(
+        budget.remaining(),
+        consecutiveDeliveryReadRounds,
+      );
     let deliverySynthesisRequired = false;
+    let correctionIssue = null;
     if (
-      (fileReadsStalled || lastDeliveryTurn || lastCandidateCorrectionTurn) &&
+      (fileReadsStalled ||
+        lastDeliveryTurn ||
+        lastCandidateCorrectionTurn ||
+        earlyCandidateCorrectionTurn) &&
       deliveryBefore &&
       hasFileContentChanges &&
       !prActionTask &&
@@ -16273,16 +16293,34 @@ export async function* agentLoop(messages, options) {
         signal,
       }).catch(() => null);
       throwIfAborted(signal);
-      deliverySynthesisRequired =
+      if (
         receipt?.status === "verified" &&
-        (!lastCandidateCorrectionTurn ||
-          (await nativeDeliveryRecovery.confirmCorrection(receipt)));
-      throwIfAborted(signal);
+        (lastCandidateCorrectionTurn || earlyCandidateCorrectionTurn)
+      ) {
+        const correction =
+          await nativeDeliveryRecovery.checkCorrection(receipt);
+        throwIfAborted(signal);
+        deliverySynthesisRequired =
+          (lastCandidateCorrectionTurn || fileReadsStalled) &&
+          correction?.passed === true;
+        correctionIssue = correction?.issue;
+        if (correctionIssue) {
+          yield {
+            type: "native-delivery-recovery",
+            kind: "candidate-correction-failed",
+            remainingModelTurns: budget.remaining(),
+            issues: [correctionIssue],
+          };
+        }
+      } else {
+        deliverySynthesisRequired = receipt?.status === "verified";
+      }
     }
     if (
       fileReadsStalled &&
       !deliverySynthesisRequired &&
-      !lastCandidateCorrectionTurn
+      !lastCandidateCorrectionTurn &&
+      !correctionIssue
     ) {
       await _awaitBackgroundUsageSettlement(
         backgroundSubAgents,
@@ -17196,6 +17234,22 @@ export async function* agentLoop(messages, options) {
       projectedUserTaskBinding = projected.taskBinding;
     }
     const contextMemoryTrustedSystemIndexes = [];
+    if (correctionIssue) {
+      callMessages = [
+        ...callMessages,
+        {
+          role: "system",
+          content:
+            "The operator checked the revised files and found a remaining failure. " +
+            JSON.stringify(correctionIssue) +
+            (lastCandidateCorrectionTurn
+              ? " This is the last model request. Use the updated diagnostic for a confirmed repair or report the unresolved failure."
+              : " Use the updated diagnostic to repair the saved candidate now and reserve a turn for the delivery summary.") +
+            " Independent acceptance has not run.",
+        },
+      ];
+      contextMemoryTrustedSystemIndexes.push(callMessages.length - 1);
+    }
     if (outputLimitRecoveryPending !== null) {
       // A synthetic user turn would replace the protected real task under
       // canonical context pressure. Keep this one-request hint out of history

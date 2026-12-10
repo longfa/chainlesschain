@@ -8,6 +8,7 @@ import {
   LK_CONTEXT_65536_BUDGETS,
   LK_PROVIDER_CONTEXT_BUDGETS,
   LK_LONG_RUN_BUDGETS,
+  LK_RECOVERABLE_RUN_BUDGETS,
 } from "./verify01-lk-followup.mjs";
 import {
   createBoundedDiagnosticBroker,
@@ -183,12 +184,29 @@ function readJsonUsage(raw) {
   return validateUsage(response.usage, choice.finish_reason);
 }
 
+function reportedUsage(usage) {
+  if (
+    !usage ||
+    ![usage.prompt_tokens, usage.completion_tokens, usage.total_tokens].every(
+      count,
+    ) ||
+    usage.total_tokens < usage.prompt_tokens + usage.completion_tokens
+  )
+    return undefined;
+  return {
+    prompt_tokens: usage.prompt_tokens,
+    completion_tokens: usage.completion_tokens,
+    total_tokens: usage.total_tokens,
+  };
+}
+
 function readStreamUsage(raw) {
   let usage,
     finish,
     done = false,
     modelSeen = false,
     awaitingProviderError = false;
+  let upstreamError;
   const toolNames = new Map();
   for (const block of raw.replaceAll("\r\n", "\n").split("\n\n")) {
     const data = block
@@ -197,17 +215,48 @@ function readStreamUsage(raw) {
       .map((line) => line.slice(5).trimStart())
       .join("\n");
     if (!data) continue;
+    if (upstreamError && data === "[DONE]") break;
     check(!done, "DATA_AFTER_TERMINAL");
     if (data === "[DONE]") {
       check(!awaitingProviderError, "CHOICES_INVALID");
       done = true;
       continue;
     }
-    const event = parseDiagnosticJson(data);
-    if ([event?.error?.type, event?.error?.code].includes("upstream_error")) {
-      throw Object.assign(new Error("DIAGNOSTIC_LK_PROVIDER_ERROR"), {
+    let event;
+    try {
+      event = parseDiagnosticJson(data);
+    } catch (error) {
+      if (upstreamError) break;
+      throw error;
+    }
+    if (upstreamError) {
+      if (Array.isArray(event?.choices) && event.choices.length === 0) {
+        const report = reportedUsage(event.usage);
+        if (report) {
+          upstreamError.reportedUsage ??= report;
+          if (
+            JSON.stringify(upstreamError.reportedUsage) !==
+            JSON.stringify(report)
+          ) {
+            delete upstreamError.reportedUsage;
+            break;
+          }
+        }
+      }
+      continue;
+    }
+    const identifiers = [event?.error?.type, event?.error?.code].filter(
+      (id) => id != null && id !== "",
+    );
+    if (
+      identifiers.length &&
+      identifiers.every((id) => id === "upstream_error")
+    ) {
+      upstreamError = Object.assign(new Error("DIAGNOSTIC_LK_PROVIDER_ERROR"), {
         providerStreamType: "upstream_error",
+        reportedUsage: reportedUsage(event?.usage ?? usage),
       });
+      continue;
     }
     check(event && !Object.hasOwn(event, "error"), "PROVIDER_ERROR");
     check(!awaitingProviderError, "CHOICES_INVALID");
@@ -264,6 +313,7 @@ function readStreamUsage(raw) {
       }
     }
   }
+  if (upstreamError) throw upstreamError;
   check(!awaitingProviderError, "CHOICES_INVALID");
   check(done && modelSeen, "INCOMPLETE_STREAM");
   check(
@@ -300,13 +350,16 @@ export function lkDiagnosticPolicy(budgets) {
   if (budgets?.modelTurns === LK_LONG_RUN_BUDGETS.modelTurns) {
     assert.deepEqual(
       budgets,
-      LK_LONG_RUN_BUDGETS,
+      budgets.providerRetries === 1
+        ? LK_RECOVERABLE_RUN_BUDGETS
+        : LK_LONG_RUN_BUDGETS,
       "unsupported LK budget profile",
     );
     return Object.freeze({
       ...LK_BROKER,
       maximumRequestsPerTask: budgets.physicalRequests,
       maximumAnswerTokens: budgets.outputTokens,
+      ...(budgets.providerRetries === 1 ? { retries: 1 } : {}),
     });
   }
   if (budgets?.modelTurns !== 40) return LK_BROKER;
@@ -353,6 +406,12 @@ export async function createLkDiagnosticBroker(options) {
       checkOutputLimit(row, body, policy.contextWindowTokens),
     safeStreamError: (error) =>
       error.providerStreamType === "upstream_error" ? "upstream_error" : null,
+    retryableResponse: (error, response) =>
+      (error.message === "DIAGNOSTIC_TIMEOUT_USAGE_UNKNOWN" &&
+        (response?.status == null || response.status === 200)) ||
+      (response?.status === 200 &&
+        error.providerStreamType === "upstream_error"),
+    reportedUsageAfterFailure: (error) => error.reportedUsage,
     jsonUsage: readJsonUsage,
     estimateField: "tokenOnlyEstimateUsd",
     billedField: "actualBilledCostUsd",

@@ -256,6 +256,112 @@ describe("LK outage recovery", () => {
     expect(onStreamRetry).toHaveBeenCalledOnce();
   });
 
+  it("retries an early LK upstream error with the same prompt and delivers one answer", async () => {
+    vi.useFakeTimers();
+    vi.stubEnv("CC_LK_RETRY_SECONDS", "20");
+    vi.stubEnv("CC_MAX_RETRIES", "4");
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response('data: {"error":{"type":"upstream_error"}}\n\n'),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          'data: {"choices":[{"delta":{"content":"Recovered"},"finish_reason":"stop"}],"usage":{"prompt_tokens":5,"completion_tokens":3}}\n\ndata: [DONE]\n',
+        ),
+      );
+    vi.stubGlobal("fetch", fetch);
+    const onToken = vi.fn();
+    const onStreamRetry = vi.fn();
+    const run = chatWithTools(messages, { ...options, onToken, onStreamRetry });
+    const result = expect(run).resolves.toMatchObject({
+      message: { content: "Recovered" },
+      usage: { input_tokens: 5, output_tokens: 3 },
+    });
+    await vi.advanceTimersByTimeAsync(20_000);
+    await result;
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(fetch.mock.calls[0][1].body).toEqual(fetch.mock.calls[1][1].body);
+    expect(onStreamRetry).toHaveBeenCalledWith(
+      1,
+      expect.objectContaining({ code: "CC_CHAT_COMPLETIONS_STREAM_FAILED" }),
+      expect.objectContaining({ retryDelayMs: 20_000 }),
+    );
+    expect(onToken.mock.calls).toEqual([["Recovered"]]);
+  });
+
+  it.each([
+    [
+      "visible output",
+      'data: {"choices":[{"delta":{"content":"Partial"}}]}\n\n',
+    ],
+    [
+      "a tool delta",
+      'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"tool"}]}}]}\n\n',
+    ],
+    [
+      "usage",
+      'data: {"choices":[],"usage":{"prompt_tokens":5,"completion_tokens":3}}\n\n',
+    ],
+  ])("keeps an LK stream error final after %s", async (_kind, prefix) => {
+    vi.stubEnv("CC_MAX_RETRIES", "4");
+    const fetch = vi.fn(
+      () =>
+        new Response(prefix + 'data: {"error":{"type":"upstream_error"}}\n\n'),
+    );
+    vi.stubGlobal("fetch", fetch);
+    const onStreamRetry = vi.fn();
+    await expect(
+      chatWithTools(messages, { ...options, onToken: vi.fn(), onStreamRetry }),
+    ).rejects.toMatchObject({
+      code: "CC_CHAT_COMPLETIONS_STREAM_FAILED",
+    });
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(onStreamRetry).not.toHaveBeenCalled();
+  });
+
+  it("shares the same CLI chat replay allowance across a stall and an early upstream error", async () => {
+    vi.useFakeTimers();
+    vi.stubEnv("CC_LK_RETRY_SECONDS", "20");
+    vi.stubEnv("CC_MAX_RETRIES", "5");
+    const fetch = vi
+      .fn()
+      .mockImplementationOnce((_url, { signal }) =>
+        stalledResponse("data: {", signal),
+      )
+      .mockResolvedValueOnce(
+        new Response('data: {"error":{"type":"upstream_error"}}\n\n'),
+      );
+    vi.stubGlobal("fetch", fetch);
+    const answer = chatWithStreaming(messages, options, vi.fn());
+    const result = expect(answer).rejects.toMatchObject({
+      code: "CC_CHAT_COMPLETIONS_STREAM_FAILED",
+    });
+    await vi.advanceTimersByTimeAsync(STREAM_STALL_MS + 20_000);
+    await result;
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([false, true])(
+    "preserves a final error with usage on the same SSE frame (chat %s)",
+    async (chat) => {
+      vi.stubEnv("CC_MAX_RETRIES", "3");
+      const fetch = vi.fn(
+        () =>
+          new Response(
+            'data: {"error":{"type":"upstream_error"},"usage":{"prompt_tokens":5,"completion_tokens":1}}\n\n',
+          ),
+      );
+      vi.stubGlobal("fetch", fetch);
+      await expect(
+        chat
+          ? chatWithStreaming(messages, options, vi.fn())
+          : chatWithTools(messages, { ...options, onToken: vi.fn() }),
+      ).rejects.toMatchObject({ code: "CC_CHAT_COMPLETIONS_STREAM_FAILED" });
+      expect(fetch).toHaveBeenCalledOnce();
+    },
+  );
+
   it("keeps an already-visible partial completion on timeout", async () => {
     vi.useFakeTimers();
     const fetch = vi

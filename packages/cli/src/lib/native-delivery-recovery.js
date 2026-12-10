@@ -132,6 +132,7 @@ export async function createNativeDeliveryRecovery(options, env = process.env) {
   let repairIssuedWithTurns;
   let repairLocation;
   let correctionChecked = false;
+  let checkedCorrection = null;
   const deliveryCheckpoint = createDeliveryCheckpoint(
     cwd,
     before,
@@ -235,7 +236,23 @@ export async function createNativeDeliveryRecovery(options, env = process.env) {
     get correctionPending() {
       return Boolean(rejectedFile);
     },
-    async confirmCorrection(receipt) {
+    shouldCheckEarlyCorrection(remaining, consecutiveReadOnlyRounds) {
+      return (
+        earlyPreflight &&
+        rejectedFile &&
+        !correctionChecked &&
+        remaining === 4 &&
+        consecutiveReadOnlyRounds >= 2
+      );
+    },
+    async checkCorrection(receipt) {
+      if (checkedCorrection) {
+        const sameFiles = receipt.files.every(
+          (file, index) =>
+            file.digest === checkedCorrection.files[index].digest,
+        );
+        return sameFiles ? checkedCorrection.verdict : null;
+      }
       const revised = receipt.files.find(
         (file) => file.path === rejectedFile?.path,
       );
@@ -244,27 +261,28 @@ export async function createNativeDeliveryRecovery(options, env = process.env) {
         !revised ||
         revised.digest === rejectedFile.digest
       )
-        return false;
+        return null;
       correctionChecked = true;
-      const { confirmCandidateCorrection } =
+      const { requestCandidateCorrection } =
         await import("./native-candidate-execution-preflight.js");
-      if (
-        !(await confirmCandidateCorrection(
-          preflightDirectory,
-          receipt.files,
-          options.signal,
-        ))
-      )
-        return false;
+      const verdict = await requestCandidateCorrection(
+        preflightDirectory,
+        receipt.files,
+        options.signal,
+      );
+      if (!verdict?.passed && !verdict?.issue) return null;
       const current = await verifyDelivery(cwd, before, {
         signal: options.signal,
       });
-      return (
-        current.status === "verified" &&
-        current.files.every(
-          (file, index) => file.digest === receipt.files[index].digest,
+      if (
+        current.status !== "verified" ||
+        current.files.some(
+          (file, index) => file.digest !== receipt.files[index].digest,
         )
-      );
+      )
+        return null;
+      checkedCorrection = { files: receipt.files, verdict };
+      return verdict;
     },
     async checkpoint(remaining, consecutiveReadOnlyRounds) {
       if (

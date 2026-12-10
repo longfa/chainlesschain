@@ -22,6 +22,8 @@ export const LK_BEHAVIOR_REPLAY_POLICY =
   "source-verified-behavioral-controls-v7";
 export const LK_BEHAVIOR_CONTRAST_POLICY =
   "source-verified-behavioral-controls-v8";
+export const LK_FIXTURE_VERDICT_POLICY =
+  "source-verified-behavioral-controls-v9";
 export const LK_FOLLOWUP_BUDGETS = Object.freeze({
   modelTurns: 40,
   physicalRequests: 48,
@@ -40,6 +42,8 @@ export const LK_PROVIDER_CONTEXT_ID =
   "lk-sol62-36plus9-provider-context-output10240-v1";
 export const LK_LONG_RUN_ID =
   "lk-sol62-36plus9-provider-context-output10240-turn60-v1";
+export const LK_RECOVERABLE_RUN_ID =
+  "lk-sol62-36plus9-provider-context-output10240-turn60-retry-v1";
 export const LK_EXTENDED_OUTPUT_BUDGETS = Object.freeze({
   ...LK_FOLLOWUP_BUDGETS,
   outputTokens: 10240,
@@ -67,16 +71,28 @@ export const LK_LONG_RUN_BUDGETS = Object.freeze({
   ...LK_LONG_RUN_MANIFEST_BUDGETS,
   contextPolicy: "provider",
 });
+const LK_RECOVERABLE_RUN_MANIFEST_BUDGETS = Object.freeze({
+  ...LK_LONG_RUN_MANIFEST_BUDGETS,
+  providerRetries: 1,
+});
+export const LK_RECOVERABLE_RUN_BUDGETS = Object.freeze({
+  ...LK_RECOVERABLE_RUN_MANIFEST_BUDGETS,
+  contextPolicy: "provider",
+});
 
 export function usesLkProviderContext(profileId) {
-  return profileId === LK_PROVIDER_CONTEXT_ID || profileId === LK_LONG_RUN_ID;
+  return [
+    LK_PROVIDER_CONTEXT_ID,
+    LK_LONG_RUN_ID,
+    LK_RECOVERABLE_RUN_ID,
+  ].includes(profileId);
 }
 
 export function assertVerify01IdeTurns(modelTurns, lkProfileId) {
   assert.ok(
     modelTurns === 20 ||
       modelTurns === 40 ||
-      (lkProfileId === LK_LONG_RUN_ID &&
+      ([LK_LONG_RUN_ID, LK_RECOVERABLE_RUN_ID].includes(lkProfileId) &&
         modelTurns === LK_LONG_RUN_BUDGETS.modelTurns),
     "60 turns require the explicit LK long-run profile",
   );
@@ -113,7 +129,8 @@ export function lkFollowupBudgets(manifest, provider) {
   const profile = manifest?.lkFollowup;
   if (profile === undefined) return null;
   assert.equal(provider, "lk", "LK follow-up is LK-only");
-  const longRun = profile.id === LK_LONG_RUN_ID;
+  const recoverable = profile.id === LK_RECOVERABLE_RUN_ID;
+  const longRun = recoverable || profile.id === LK_LONG_RUN_ID;
   const providerContext = usesLkProviderContext(profile.id);
   const alignedWindow = lkPlanningContextWindow(profile.id);
   const extended =
@@ -130,11 +147,13 @@ export function lkFollowupBudgets(manifest, provider) {
       alignedWindow ?? 32768,
     );
   else assert.equal(profile.id, LK_FOLLOWUP_ID);
-  const budgets = longRun
-    ? LK_LONG_RUN_MANIFEST_BUDGETS
-    : extended
-      ? LK_EXTENDED_OUTPUT_BUDGETS
-      : LK_FOLLOWUP_BUDGETS;
+  const budgets = recoverable
+    ? LK_RECOVERABLE_RUN_MANIFEST_BUDGETS
+    : longRun
+      ? LK_LONG_RUN_MANIFEST_BUDGETS
+      : extended
+        ? LK_EXTENDED_OUTPUT_BUDGETS
+        : LK_FOLLOWUP_BUDGETS;
   assert.equal(profile.baselineRunId, 46228995428);
   assert.equal(
     profile.baselineSource,
@@ -154,6 +173,7 @@ export function lkFollowupBudgets(manifest, provider) {
             LK_DELIVERY_FIXTURE_POLICY,
             LK_BEHAVIOR_REPLAY_POLICY,
             LK_BEHAVIOR_CONTRAST_POLICY,
+            ...(recoverable ? [LK_FIXTURE_VERDICT_POLICY] : []),
           ]
         : []),
     ].includes(profile.promptPolicy),
@@ -171,6 +191,7 @@ export function lkFollowupBudgets(manifest, provider) {
   ])
     assert.equal(manifest[field], undefined, "conflicting execution profile");
   // Older manifests and their execution identities retain their original budgets.
+  if (recoverable) return LK_RECOVERABLE_RUN_BUDGETS;
   if (longRun) return LK_LONG_RUN_BUDGETS;
   return providerContext
     ? LK_PROVIDER_CONTEXT_BUDGETS
@@ -261,6 +282,19 @@ const behaviorReplayControls = Object.freeze({
     "Check model-endpoint not-found behavior separately from a terminal bad-request condition. Verify both the status and endpoint that produced the error before asserting fallback call counts.",
 });
 
+const fixtureVerdictControls = Object.freeze({
+  "verify-03":
+    "Read the exact named exports (and their parameter and return shape) from the module imported by the test. If the behavior is only exposed through an existing public caller, invoke that caller with the source's fixture; a similarly named utility from a different module is not the API under test.",
+  "verify-06":
+    "When reusing a test helper, check the actual exported names and the exact dependency the helper installs. Use the existing offline fixture at the model boundary. A missing helper export must fail during candidate construction, before asserting dispatch behavior.",
+  "verify-28":
+    "Check the actual property the restore branch reads to recognize a draft. Match that receive-side snapshot shape in the positive fixture and verify the newer field value after the latest snapshot is processed.",
+  "verify-30":
+    "Check integer widths in the actual image container. Keep individual fixture fields representable and exceed cumulative limits using multiple valid fields or frames. Confirm both the emitted dimensions and the target budget diagnostic through public image inspection.",
+  "verify-35":
+    "For each successful fallback, assert both the selected provider call and the exact public result expected from that route. Re-run the assertions mentally against a route that ignores the failure type or returns a constant value.",
+});
+
 export function lkFollowupGuidance(manifest, provider, taskId, sampleKind) {
   if (!lkFollowupBudgets(manifest, provider)) return "";
   const original = `\nFollow-up execution policy ${manifest.lkFollowup.id} (a separate cohort; historical results are unchanged).
@@ -275,7 +309,10 @@ ${controls[taskId] || "Cover every stated behavior using source-verified positiv
     sampleKind === "first-run"
       ? "\nFor this independent first run, establish one working positive fixture from the source before composing the edge cases. Trace its real call path and fixture dependencies before reusing it for each rejection check."
       : "";
+  const fixtureVerdict =
+    manifest.lkFollowup.promptPolicy === LK_FIXTURE_VERDICT_POLICY;
   const behaviorContrast =
+    fixtureVerdict ||
     manifest.lkFollowup.promptPolicy === LK_BEHAVIOR_CONTRAST_POLICY;
   const behaviorReplay =
     behaviorContrast ||
@@ -315,7 +352,10 @@ ${controls[taskId] || "Cover every stated behavior using source-verified positiv
   const contrastReadback = behaviorContrast
     ? "\nFor candidate tests, use a repository fixture builder or a known passing fixture and assert that the public API accepts the setup before exercising the behavior. Where two public cases should yield different outcomes, trace the saved assertions with the two outcomes swapped and with the same fallback returned for both. If either substitution still satisfies every assertion, strengthen the checks against independently derived expected values. Keep this review within the candidate test files."
     : "";
-  return `${original}${requirementReadback}${sourceFixtureReadback}${deliveryFixtureReadback}${behaviorReplayReadback}${contrastReadback}
+  const fixtureVerdictReadback = fixtureVerdict
+    ? `\n${fixtureVerdictControls[taskId] ?? "Check expected totals from the actual fixture rows and fields before asserting the aggregated result. If candidate preflight returns a failing line, inspect the current saved file and reproduce the positive fixture before making further edits."}`
+    : "";
+  return `${original}${requirementReadback}${sourceFixtureReadback}${deliveryFixtureReadback}${behaviorReplayReadback}${contrastReadback}${fixtureVerdictReadback}
 
 Candidate readback before delivery:
 - Check each non-local JavaScript identifier against its import or declaration and each import against the deliverable's own directory.

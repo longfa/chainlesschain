@@ -30,9 +30,10 @@ import { appendTokenUsage } from "../harness/jsonl-session-store.js";
 import {
   CHAT_COMPLETIONS_STREAM_FAILED,
   cancelProviderStreamReader,
+  chatCompletionsFrameHasResponseEvidence,
   createChatCompletionsStreamError,
   createModelResponseTimeout,
-  isModelResponseTimeout,
+  isLkUnsettledResponseFailure,
   isRetryableStreamError,
   resolveLkOutageRetryDelay,
   resolveLkOutageRetryInterval,
@@ -336,7 +337,7 @@ export async function streamOpenAI(
   const decoder = new TextDecoder();
   let fullResponse = "";
   let completed = false;
-  let usageReceived = false;
+  let replayBoundaryReached = false;
   // Buffer incomplete lines across reads: an SSE `data:` line can be split
   // across two stream chunks, so parsing each chunk in isolation would drop the
   // split line (both halves fail JSON.parse) — losing content and usage. Keep
@@ -360,10 +361,13 @@ export async function streamOpenAI(
           }
           try {
             const json = JSON.parse(data);
+            replayBoundaryReached ||=
+              chatCompletionsFrameHasResponseEvidence(json);
             if (json?.error)
               throw createChatCompletionsStreamError(
                 json.error,
                 Boolean(fullResponse),
+                !completed && !replayBoundaryReached,
               );
             const content = json.choices?.[0]?.delta?.content;
             if (content) {
@@ -371,7 +375,6 @@ export async function streamOpenAI(
               await _deliverToken(onToken, content, guard, options);
             }
             if (json.usage && onUsage) {
-              usageReceived = true;
               // Split cached prompt tokens out of prompt_tokens so cc cost
               // prices the cached prefix correctly (matches agent-core).
               const cacheReadTokens = _cachedPromptTokens(json.usage);
@@ -404,7 +407,7 @@ export async function streamOpenAI(
         e?.code !== CHAT_COMPLETIONS_STREAM_FAILED
         ? chatTimeout(
             `API stream stalled (no data in ${STREAM_STALL_MS / 1000}s)`,
-            options.lkOutageIntervalMs && !completed && !usageReceived,
+            options.lkOutageIntervalMs && !completed && !replayBoundaryReached,
           )
         : e,
       retryMetadata,
@@ -856,7 +859,7 @@ export async function* chatStream(messages, options) {
         ? resolveLkOutageRetryLimit()
         : resolveStreamRetryMax();
       let attempt = 0;
-      let responseTimeoutRetried = false;
+      let unsettledResponseRetried = false;
       for (;;) {
         throwIfAborted(options.signal);
         try {
@@ -872,7 +875,7 @@ export async function* chatStream(messages, options) {
               lkOutageIntervalMs,
               options.signal,
               undefined,
-              responseTimeoutRetried,
+              unsettledResponseRetried,
             );
           } else if (
             (provider !== "custom" || providerRequestWasNotSent(err)) &&
@@ -883,7 +886,7 @@ export async function* chatStream(messages, options) {
             });
           }
           if (delayMs == null) throw err;
-          responseTimeoutRetried ||= isModelResponseTimeout(err);
+          unsettledResponseRetried ||= isLkUnsettledResponseFailure(err);
           attempt++;
           if (typeof options.onStreamRetry === "function") {
             try {

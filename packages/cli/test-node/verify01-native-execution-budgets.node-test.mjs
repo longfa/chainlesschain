@@ -5,6 +5,7 @@ import {
   LK_CONTEXT_65536_ID,
   LK_PROVIDER_CONTEXT_ID,
   LK_LONG_RUN_ID,
+  LK_RECOVERABLE_RUN_ID,
   usesLkProviderContext,
 } from "../scripts/verify01-lk-followup.mjs";
 import test from "node:test";
@@ -646,6 +647,7 @@ test("the aligned LK cohorts forward their broker budgets through every agent en
     [LK_CONTEXT_65536_ID, "65536"],
     [LK_PROVIDER_CONTEXT_ID, null],
     [LK_LONG_RUN_ID, null, 60],
+    [LK_RECOVERABLE_RUN_ID, null, 60],
   ]) {
     const options = { ...settings, lkProfileId, maxTurns };
     const check = (args) => {

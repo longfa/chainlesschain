@@ -35,9 +35,9 @@ CLI 端到端通过 9/15，VS Code 通过 9/15，JetBrains 通过 8/15。8 个�
 
 上一轮公开 CLI `0.166.182` 合并补跑后，正式任务通过 24/36，独立首次运行通过 3/9。 [上一轮失败小结](../verify01-lk-public182-20261209/failure-summary.md)
 
-## ??????
+## 评测启动修复
 
-????? Linux ?? `verify-13` ? `first-run-linux-cli` ? `nativePublicPlanningContext` ?? 60 ???? `contextPolicy`??????????????? 5 ???????????????????????????????? LK ????????????? `.183` ????????????????????? [?? Linux ???](https://github.com/longfa/chainlesschain/actions/runs/48480507282/job/148926971718) ? [????](https://github.com/longfa/chainlesschain/commit/2cee770c32d4db77b6063a514c86acae328782b6)
+最初两个 Linux 样本 `verify-13` 和 `first-run-linux-cli` 在 `nativePublicPlanningContext` 预检中失败。旧逻辑没有识别 60 轮档位的 `contextPolicy`，共取消 5 个初始工作流。这些工作流没有模型请求、交付或验收回执。修复后以同一公开包重跑。 [首次 Linux 运行](https://github.com/longfa/chainlesschain/actions/runs/48480507282/job/148926971718) · [修复提交](https://github.com/longfa/chainlesschain/commit/2cee770c32d4db77b6063a514c86acae328782b6)
 
 `verify-05` 的交付记录显示其安装和配置均通过，VS Code 适配器仍只接受 20 或 40 轮，并在首次模型请求前退出。JetBrains 的适配器和 UI 期限也有旧限制。修复将 60 轮配置传递到两个适配器及其宿主验证，保留原有档位。CLI 样本沿用已有运行，IDE 样本在修复提交上重新调度。 [首次失败制品](https://github.com/longfa/chainlesschain/actions/runs/48481177741/artifacts/16371210123) · [IDE 适配修复](https://github.com/longfa/chainlesschain/commit/fc07b826319b572dc86ff83a5857bdaa026b937d)
 
