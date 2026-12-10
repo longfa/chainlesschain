@@ -331,6 +331,10 @@ export function isLkUnsettledResponseFailure(error) {
   return isModelResponseTimeout(error) || earlyUpstreamErrors.has(error);
 }
 
+export function isEarlyLkUpstreamError(error) {
+  return earlyUpstreamErrors.has(error);
+}
+
 export function resolveLkOutageRetryDelay(
   error,
   intervalMs,

@@ -3,8 +3,13 @@ import { mkdtempSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { agentLoop, chatWithTools } from "../helpers/test-model-egress.js";
+import {
+  _retryStreamingChat,
+  agentLoop,
+  chatWithTools,
+} from "../helpers/test-model-egress.js";
 import { STREAM_STALL_MS, chatWithStreaming } from "../../src/lib/chat-core.js";
+import { createProviderResponseError } from "../../src/lib/provider-http-error.js";
 import { streamRetryObservation } from "../../src/lib/stream-retry.js";
 import { projectRuntimeUsageBoundary } from "../../src/lib/runtime-usage-ledger.js";
 
@@ -349,6 +354,154 @@ describe("LK outage recovery", () => {
       expect(onToken.mock.calls).toEqual([["Recovered"]]);
     },
   );
+
+  it("uses the nearest working LK model with separately attributed usage", async () => {
+    vi.stubEnv("CC_MAX_RETRIES", "1");
+    const unavailable = {
+      error: { type: "new_api_error", code: "upstream_unavailable" },
+    };
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(`data: ${JSON.stringify(unavailable)}\n\n`),
+      )
+      .mockResolvedValueOnce(
+        Response.json({ error: { code: "model_not_found" } }, { status: 404 }),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          'data: {"choices":[{"delta":{"content":"Recovered"},"finish_reason":"stop"}],"usage":{"prompt_tokens":5,"completion_tokens":3}}\n\ndata: [DONE]\n',
+        ),
+      );
+    vi.stubGlobal("fetch", fetch);
+    const events = [];
+    const onProviderFallback = vi.fn();
+    for await (const event of agentLoop(messages, {
+      ...options,
+      model: "gpt-6.2-sol",
+      enabledToolNames: [],
+      strictUsageTelemetry: true,
+      onProviderFallback,
+      onToken: vi.fn(),
+    }))
+      events.push(event);
+
+    const attempts = fetch.mock.calls.map(([url, init]) => ({
+      url,
+      key: init.headers.Authorization,
+      model: JSON.parse(init.body).model,
+    }));
+    const tried = ["gpt-6.2-sol", "gpt-6.1-sol", "gpt-6-sol"];
+    expect(attempts).toEqual(
+      tried.map((model) => ({ url: primary, key: "Bearer test-key", model })),
+    );
+    expect(onProviderFallback.mock.calls.map(([info]) => info.toModel)).toEqual(
+      tried.slice(1),
+    );
+    const started = events.filter(
+      (event) => event.type === "model-usage-started",
+    );
+    const settled = events.filter((event) =>
+      ["model-usage-unknown", "token-usage"].includes(event.type),
+    );
+    expect(started.map((event) => event.model)).toEqual(tried);
+    expect(new Set(started.map((event) => event.callId)).size).toBe(3);
+    expect(
+      settled.map((event) => [event.type, event.model, event.callId]),
+    ).toEqual([
+      ["model-usage-unknown", tried[0], started[0].callId],
+      ["model-usage-unknown", tried[1], started[1].callId],
+      ["token-usage", tried[2], started[2].callId],
+    ]);
+    expect(events).toContainEqual({
+      type: "response-complete",
+      content: "Recovered",
+    });
+  });
+
+  it("suggests the next model after a tool delta without sending another request", async () => {
+    vi.stubEnv("CC_MAX_RETRIES", "1");
+    const fetch = vi
+      .fn()
+      .mockResolvedValue(
+        new Response(
+          'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"tool"}]}}]}\n\n' +
+            'data: {"error":{"type":"new_api_error","code":"upstream_unavailable"}}\n\n',
+        ),
+      );
+    vi.stubGlobal("fetch", fetch);
+    const onProviderFallback = vi.fn();
+    const run = async () => {
+      for await (const _event of agentLoop(messages, {
+        ...options,
+        model: "gpt-6.2-sol",
+        enabledToolNames: [],
+        onProviderFallback,
+        onToken: vi.fn(),
+      })) {
+        /* drain */
+      }
+    };
+    await expect(run()).rejects.toMatchObject({
+      code: "CC_CHAT_COMPLETIONS_STREAM_FAILED",
+    });
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(onProviderFallback).toHaveBeenCalledWith(
+      expect.objectContaining({
+        reason: "lk-model-suggestion",
+        toModel: "gpt-6.1-sol",
+      }),
+    );
+  });
+
+  it("leaves an authentication failure on the original model", async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValue(
+        Response.json(
+          { error: { code: "model_unavailable" } },
+          { status: 401 },
+        ),
+      );
+    vi.stubGlobal("fetch", fetch);
+    const onProviderFallback = vi.fn();
+    const run = async () => {
+      for await (const _event of agentLoop(messages, {
+        ...options,
+        model: "gpt-6.2-sol",
+        enabledToolNames: [],
+        onProviderFallback,
+      })) {
+        /* drain */
+      }
+    };
+    await expect(run()).rejects.toMatchObject({ status: 401 });
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(onProviderFallback).not.toHaveBeenCalled();
+  });
+
+  it("honors the server delay before deferring an HTTP model outage to the candidate", async () => {
+    vi.useFakeTimers();
+    const error = await createProviderResponseError(
+      "custom",
+      Response.json(
+        { error: { type: "new_api_error", code: "upstream_unavailable" } },
+        { status: 503, headers: { "Retry-After": "2" } },
+      ),
+    );
+    const attempt = vi.fn().mockRejectedValue(error);
+    const sleep = vi.fn().mockResolvedValue(undefined);
+    await expect(
+      _retryStreamingChat(attempt, {
+        deferLkModelRetry: true,
+        lkOutageIntervalMs: 20_000,
+        retries: 1,
+        sleep,
+      }),
+    ).rejects.toBe(error);
+    expect(sleep).toHaveBeenCalledWith(2_000);
+    expect(attempt).toHaveBeenCalledOnce();
+  });
 
   it.each([
     [

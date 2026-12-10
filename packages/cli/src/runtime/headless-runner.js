@@ -3301,6 +3301,8 @@ async function runAgentHeadlessInWorkspace(
             info.message || `provider switched from ${info.from} to ${info.to}`,
           from: info.from,
           to: info.to,
+          from_model: info.fromModel,
+          to_model: info.toModel,
           reason: info.reason,
           session_id: sessionId,
         });

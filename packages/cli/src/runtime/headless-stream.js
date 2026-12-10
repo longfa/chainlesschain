@@ -4288,6 +4288,8 @@ async function runAgentHeadlessStreamInWorkspace(
         text: `⚠️ ${info.message || `已从 "${info.from}" 切换到 "${info.to}"`}`,
         from: info.from,
         to: info.to,
+        from_model: info.fromModel,
+        to_model: info.toModel,
         reason: info.reason,
         session_id: sessionId,
       }),

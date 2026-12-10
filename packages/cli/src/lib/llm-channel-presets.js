@@ -78,6 +78,43 @@ export function isLkEndpoint(baseUrl) {
   );
 }
 
+function lkModelVersion(id) {
+  const match =
+    /^([a-z][a-z0-9-]*?)-?(\d+)(?:[.-](\d+))?(?:-([a-z][a-z0-9-]*))?$/u.exec(
+      id,
+    );
+  if (!match) return null;
+  const [, family, major, minor = "0", variant = ""] = match;
+  return { family, major: Number(major), minor: Number(minor), variant };
+}
+
+export function closestLkChatModels({ baseUrl, provider, model }) {
+  if (!isLkEndpoint(baseUrl)) return [];
+  const protocol = provider === "custom" ? "openai" : provider;
+  const id = canonicalLkModel(model);
+  const current = lkModelVersion(id);
+  if (!current) return [];
+  return LK_MODELS.filter(
+    (entry) =>
+      entry.id !== id &&
+      entry.type === "chat" &&
+      entry.compatibleProtocols.includes(protocol),
+  )
+    .map((entry) => ({ id: entry.id, version: lkModelVersion(entry.id) }))
+    .filter((entry) => entry.version?.family === current.family)
+    .sort(
+      ({ version: a }, { version: b }) =>
+        Number(a.variant !== current.variant) -
+          Number(b.variant !== current.variant) ||
+        Math.abs(a.major - current.major) - Math.abs(b.major - current.major) ||
+        Math.abs(a.minor - current.minor) - Math.abs(b.minor - current.minor) ||
+        b.major - a.major ||
+        b.minor - a.minor,
+    )
+    .slice(0, 3)
+    .map((entry) => entry.id);
+}
+
 export function resolveLkBackupConnection(baseUrl, env = process.env) {
   const apiKey = env.CC_LK_BACKUP_API_KEY?.trim();
   if (!apiKey) return null;

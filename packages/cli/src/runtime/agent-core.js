@@ -236,11 +236,15 @@ import {
 } from "../lib/idempotency.js";
 import { buildSearchCommand } from "../lib/search-command.js";
 import { discoverCommands } from "../lib/slash-commands.js";
-import { resolveLkBackupConnection } from "../lib/llm-channel-presets.js";
+import {
+  closestLkChatModels,
+  resolveLkBackupConnection,
+} from "../lib/llm-channel-presets.js";
 import {
   CHAT_COMPLETIONS_STREAM_FAILED,
   cancelProviderStreamReader,
   createModelResponseTimeout,
+  isEarlyLkUpstreamError,
   isLkUnsettledResponseFailure,
   isModelResponseTimeout,
   isRetryableStreamError,
@@ -306,7 +310,9 @@ import {
 import {
   formatProviderHttpError,
   createProviderResponseError,
+  isProviderModelUnavailable,
 } from "../lib/provider-http-error.js";
+import { isTerminalModelFailure } from "../lib/model-failure-policy.js";
 import { buildPermissionDecision } from "../lib/permission-decision.js";
 import { permissionProfileDigest } from "../lib/permission-profile.js";
 import {
@@ -12760,6 +12766,7 @@ async function chatWithToolsAdmitted(
         signal,
         lkOutageIntervalMs,
         lkBackup: Boolean(lkBackup),
+        deferLkModelRetry: options[LK_MODEL_RETRY] === true,
         retries: retryDisabled ? 0 : undefined,
         requirePreDispatch: provider === "custom",
         strictRetryObserver: options.strictUsageTelemetry === true,
@@ -13506,6 +13513,9 @@ async function _withModelResponseDeadline(
   }
 }
 
+const LK_MODEL_RETRY = Symbol("LK model retry");
+const deferredLkModelRetries = new WeakSet();
+
 /**
  * Retry a model attempt after transient connection failures. Standard stream
  * retries use bounded exponential backoff. LK outage recovery uses a fixed,
@@ -13554,6 +13564,24 @@ export async function _retryStreamingChat(streamFn, opts = {}) {
         });
       }
       if (delayMs == null) throw err;
+      if (
+        opts.lkOutageIntervalMs &&
+        opts.deferLkModelRetry &&
+        attempt === 0 &&
+        (isEarlyLkUpstreamError(err) || isProviderModelUnavailable(err))
+      ) {
+        // Transfer the existing replay allowance to a new model call. The
+        // agent loop will open a separate usage boundary for that model.
+        const serverDelay = resolveStreamRetryDelay(err, 1, {
+          baseDelayMs: 0,
+          maxDelayMs: 2_147_483_647,
+          now: attemptEndedAt,
+        });
+        if (serverDelay > 0)
+          await waitForStreamRetry(serverDelay, signal, { sleep: opts.sleep });
+        deferredLkModelRetries.add(err);
+        throw err;
+      }
       unsettledResponseRetried ||= isLkUnsettledResponseFailure(err);
       attempt++;
       if (
@@ -16036,7 +16064,7 @@ export async function* agentLoop(messages, options) {
   // as unknown. A workflow-bound request does the same: a hidden fallback
   // would be a second physical provider attempt under one durable effect.
   // Legacy sessions keep the existing self-healing behavior.
-  const configuredToolLlm = toolContext.llmOptions;
+  let configuredToolLlm = toolContext.llmOptions;
   const hasCustomCompaction =
     typeof options.compactionLlmQuery === "function" ||
     Object.hasOwn(options, "_autoCompactor");
@@ -16061,6 +16089,33 @@ export async function* agentLoop(messages, options) {
   };
   reportModelDecision(options.modelDecision);
 
+  const notifyProviderFallback = (info) => {
+    if (recorder && info.reason !== "lk-model-suggestion")
+      recorder.counter("agent.model.fallback", 1, { reason: info.reason });
+    try {
+      if (typeof options.onProviderFallback === "function") {
+        options.onProviderFallback(info);
+      } else {
+        process.stderr.write(`\x1b[33m[provider] ${info.message}\x1b[0m\n`);
+      }
+    } catch {
+      // A notice must not affect model execution.
+    }
+  };
+  const requestedLkModel = options.model;
+  const lkModelCandidates =
+    !hermeticExecution && !configuredChatFn ? closestLkChatModels(options) : [];
+  const canSwitchLkModel = () =>
+    lkModelCandidates.length > 0 &&
+    budget.hasRemaining() &&
+    workflowEffectId == null &&
+    !hasFormalBudgetProviderScope() &&
+    !toolContext.sessionBudget &&
+    options.disableTransportRetry !== true &&
+    options.reviewChanges !== true &&
+    options.serviceTier == null &&
+    !hasImageContent(messages);
+
   if (
     options.runnableProviderFallback !== false &&
     options.strictUsageTelemetry !== true &&
@@ -16070,9 +16125,6 @@ export async function* agentLoop(messages, options) {
       await import("../lib/runnable-provider.js");
     llmCall = makeRunnableProviderFallback(llmCall, {
       onFallback: ({ from, to, reason, fromModel, toModel }) => {
-        // Telemetry: a provider/model fallback is a reliability signal — count
-        // it (keyed by reason) so a run's OTLP export shows retry/fallback rate.
-        if (recorder) recorder.counter("agent.model.fallback", 1, { reason });
         // Switching VENDORS (or relabelling via baseUrl) must NEVER be silent —
         // a user who configured volcengine deserves to know it ran on another
         // provider/model. Build a human message and hand it to the driver's
@@ -16084,20 +16136,14 @@ export async function* agentLoop(messages, options) {
             : reason === "model-mismatch"
               ? `模型 "${fromModel}" 不属于 ${from}，已改用其默认模型 "${toModel}"（用 cc config set llm.model 设置正确的 ${from} 模型）。`
               : `provider 配置与 baseUrl 不一致，已按 baseUrl 切换到 "${to}"。`;
-        const info = { from, to, reason, fromModel, toModel, message };
-        if (typeof options.onProviderFallback === "function") {
-          try {
-            options.onProviderFallback(info);
-          } catch {
-            /* surfacing is best-effort */
-          }
-          return;
-        }
-        try {
-          process.stderr.write(`\x1b[33m[provider] ${message}\x1b[0m\n`);
-        } catch {
-          /* notice is best-effort */
-        }
+        notifyProviderFallback({
+          from,
+          to,
+          reason,
+          fromModel,
+          toModel,
+          message,
+        });
       },
     });
   }
@@ -17564,6 +17610,7 @@ export async function* agentLoop(messages, options) {
       ...(evolutionIngress !== null
         ? { ...requestOptions, evolutionIngress }
         : requestOptions),
+      [LK_MODEL_RETRY]: canSwitchLkModel(),
     };
     const originalExtraTools = requestOptions.extraToolDefinitions;
     if (Array.isArray(originalExtraTools)) {
@@ -17705,10 +17752,8 @@ export async function* agentLoop(messages, options) {
         : null;
     } catch (error) {
       // Retain only bounded provider evidence before surfacing the original error.
-      const failure = snapshotProviderFailure(
-        error,
-        providerStreamErrorDetails(error),
-      );
+      const streamError = providerStreamErrorDetails(error);
+      const failure = snapshotProviderFailure(error, streamError);
       yield {
         type: "model-usage-unknown",
         callId: modelUsageCall.callId,
@@ -17718,6 +17763,55 @@ export async function* agentLoop(messages, options) {
         code: "provider_call_failed",
         ...(failure ? { failure } : {}),
       };
+      const modelRejected = isProviderModelUnavailable(error);
+      const nextModel = lkModelCandidates[0];
+      if (
+        nextModel &&
+        !signal?.aborted &&
+        (modelRejected || streamError?.category === "upstream_failure")
+      ) {
+        const fromModel = options.model;
+        const provider = options.provider;
+        const switchModel =
+          canSwitchLkModel() &&
+          (deferredLkModelRetries.has(error) ||
+            (modelRejected &&
+              error.status < 500 &&
+              !isTerminalModelFailure(error) &&
+              !(error.retryAfterAt > Date.now())));
+        const reason = switchModel
+          ? "lk-model-unavailable"
+          : "lk-model-suggestion";
+        notifyProviderFallback({
+          from: provider,
+          to: provider,
+          fromModel,
+          toModel: nextModel,
+          reason,
+          message: switchModel
+            ? `LK 模型 ${fromModel} 不可用，正在尝试 ${nextModel}。`
+            : `LK 模型 ${fromModel} 不可用。可手动选择 ${nextModel} 后继续。`,
+        });
+        if (switchModel) {
+          throwIfAborted(signal);
+          lkModelCandidates.shift();
+          const modelDecision = normalizeModelDecision({
+            ...options.modelDecision,
+            requestedModel: requestedLkModel,
+            actualModel: nextModel,
+            provider,
+            fallbackReason: reason,
+          });
+          const route = { model: nextModel, modelDecision };
+          options = { ...options, ...route };
+          effectiveToolOptions = { ...effectiveToolOptions, ...route };
+          configuredToolLlm = { ...configuredToolLlm, ...route };
+          toolContext.llmOptions = configuredToolLlm;
+          compactionOptions = { ...compactionOptions, ...route };
+          reportModelDecision(modelDecision);
+          continue;
+        }
+      }
       await _awaitBackgroundUsageSettlement(
         backgroundSubAgents,
         backgroundUsageFailureState,
