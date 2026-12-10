@@ -72,6 +72,16 @@ export function usesLkProviderContext(profileId) {
   return profileId === LK_PROVIDER_CONTEXT_ID || profileId === LK_LONG_RUN_ID;
 }
 
+export function assertVerify01IdeTurns(modelTurns, lkProfileId) {
+  assert.ok(
+    modelTurns === 20 ||
+      modelTurns === 40 ||
+      (lkProfileId === LK_LONG_RUN_ID &&
+        modelTurns === LK_LONG_RUN_BUDGETS.modelTurns),
+    "60 turns require the explicit LK long-run profile",
+  );
+}
+
 const explicitContextBudgets = new Map([
   [LK_WIDER_CONTEXT_ID, LK_WIDER_CONTEXT_BUDGETS],
   [LK_CONTEXT_65536_ID, LK_CONTEXT_65536_BUDGETS],

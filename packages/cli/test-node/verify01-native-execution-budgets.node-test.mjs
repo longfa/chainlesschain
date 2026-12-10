@@ -4,6 +4,8 @@ import {
   LK_WIDER_CONTEXT_ID,
   LK_CONTEXT_65536_ID,
   LK_PROVIDER_CONTEXT_ID,
+  LK_LONG_RUN_ID,
+  usesLkProviderContext,
 } from "../scripts/verify01-lk-followup.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -636,28 +638,29 @@ test("the aligned LK cohorts forward their broker budgets through every agent en
     baseUrl: "http://localhost",
     prompt: "fixture",
   };
-  for (const [lkProfileId, window] of [
+  for (const [lkProfileId, window, maxTurns = 40] of [
     [undefined, null],
     [LK_EXTENDED_OUTPUT_ID, null],
     [LK_ALIGNED_OUTPUT_ID, "32768"],
     [LK_WIDER_CONTEXT_ID, "40960"],
     [LK_CONTEXT_65536_ID, "65536"],
     [LK_PROVIDER_CONTEXT_ID, null],
+    [LK_LONG_RUN_ID, null, 60],
   ]) {
-    const options = { ...settings, lkProfileId };
+    const options = { ...settings, lkProfileId, maxTurns };
     const check = (args) => {
       for (const [flag, expected] of [
         ["--context-window", window],
         [
           "--max-output-tokens",
-          (window || lkProfileId === LK_PROVIDER_CONTEXT_ID) && "10240",
+          (window || usesLkProviderContext(lkProfileId)) && "10240",
         ],
       ]) {
         const keys = args.filter((arg) => arg === flag);
         assert.equal(keys.length, expected ? 1 : 0);
         if (keys.length) assert.equal(args[args.indexOf(flag) + 1], expected);
       }
-      assert.equal(args[args.indexOf("--max-turns") + 1], "40");
+      assert.equal(args[args.indexOf("--max-turns") + 1], String(maxTurns));
     };
     check(nativeTaskCliArgs(options));
     for (const [name, source] of [

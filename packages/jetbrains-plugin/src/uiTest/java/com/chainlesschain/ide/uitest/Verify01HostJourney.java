@@ -37,9 +37,12 @@ final class Verify01HostJourney {
     }
 
     static void validateDeadline(long deadline, long now, String modelTurns) {
-        assertTrue(modelTurns.equals("20") || modelTurns.equals("40"),
-                "only default 20 or explicitly expanded 40 model turns are supported");
-        long maximum = modelTurns.equals("40") ? 2400000L : 1200000L;
+        long maximum = switch (modelTurns) {
+            case "20" -> 1200000L;
+            case "40" -> 2400000L;
+            case "60" -> 5400000L;
+            default -> throw new AssertionError("unsupported VERIFY01 model-turn budget");
+        };
         long remaining = deadline - now;
         assertTrue(remaining > 0 && remaining <= maximum,
                 "explicit task-wide epoch deadline must fit the declared model-turn budget");

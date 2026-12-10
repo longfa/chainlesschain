@@ -75,11 +75,16 @@ function validateConfig(config) {
     ),
     "permissionMode must be default, acceptEdits, or bypassPermissions; CLI aliases are not supported by the IDE panel",
   );
+  const modelTurns = config.modelTurns ?? 20;
+  assert.ok(
+    [20, 40, 60].includes(modelTurns),
+    "unsupported VERIFY01 model-turn budget",
+  );
+  const deadlineLimitMs = modelTurns * 90_000;
   assert.ok(
     Number.isSafeInteger(config.deadline) &&
       config.deadline > Date.now() &&
-      config.deadline - Date.now() <=
-        (config.modelTurns === 40 ? 3600000 : 1800000),
+      config.deadline - Date.now() <= deadlineLimitMs,
   );
   for (const key of [
     "workspace",

@@ -23,6 +23,7 @@ import {
 } from "./verify01-native-provider-profile.mjs";
 import { runtimeRepairBinding } from "./verify01-volcengine-historical-retry.mjs";
 import {
+  assertVerify01IdeTurns,
   lkAgentPlanningFlags,
   lkFollowupGuidance,
   lkPlanningContextWindow,
@@ -564,7 +565,7 @@ export function nativeCliAdapterSource(
   cliPath,
   { reviewChanges = false, maxTurns = 20, lkProfileId } = {},
 ) {
-  assert.ok([20, 40].includes(maxTurns));
+  assertVerify01IdeTurns(maxTurns, lkProfileId);
   const flags = [
     ...nativeReviewFlags(reviewChanges),
     ...lkAgentPlanningFlags(lkProfileId),

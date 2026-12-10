@@ -5,7 +5,11 @@ import path from "node:path";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
-import { lkAgentPlanningFlags } from "../../cli/scripts/verify01-lk-followup.mjs";
+import {
+  LK_LONG_RUN_BUDGETS,
+  assertVerify01IdeTurns,
+  lkAgentPlanningFlags,
+} from "../../cli/scripts/verify01-lk-followup.mjs";
 import { cliShim } from "./verify01-public-first-run.mjs";
 import {
   launchLogged,
@@ -393,7 +397,7 @@ export function adapterArgv(
   { reviewChanges = false, maxTurns = 20, lkProfileId } = {},
 ) {
   assert.equal(typeof reviewChanges, "boolean");
-  assert.ok([20, 40].includes(maxTurns));
+  assertVerify01IdeTurns(maxTurns, lkProfileId);
   if (capture) {
     const options = {
       maxBytes: 1024 * 1024,
@@ -442,12 +446,16 @@ export async function runJetBrainsNativeTask({
   getBrokerStatus,
 }) {
   assert.equal(profile, path.join(profileHome, ".chainlesschain"));
-  assert.ok([20, 40].includes(maxTurns));
-  assert.ok(
-    deadline > Date.now() &&
-      deadline - Date.now() <= (maxTurns === 40 ? 60 : 30) * 60 * 1000,
-  );
-  const uiDeadline = Math.min(deadline, Date.now() + maxTurns * 60 * 1000);
+  assertVerify01IdeTurns(maxTurns, lkProfileId);
+  const now = Date.now();
+  const uiLimitMs =
+    maxTurns === 60
+      ? LK_LONG_RUN_BUDGETS.firstRunDeadlineMs
+      : maxTurns * 60_000;
+  const hostLimitMs =
+    maxTurns === 60 ? uiLimitMs : (maxTurns === 40 ? 60 : 30) * 60_000;
+  assert.ok(deadline > now && deadline - now <= hostLimitMs);
+  const uiDeadline = Math.min(deadline, now + uiLimitMs);
   assert.equal(digest(fs.readFileSync(pluginArchive)), pluginDigest);
   const captureDir = path.join(outputDir, "capture");
   fs.mkdirSync(captureDir);
