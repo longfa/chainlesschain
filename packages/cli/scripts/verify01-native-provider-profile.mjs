@@ -11,7 +11,6 @@ import {
   createOpenAiDiagnosticBroker,
 } from "./verify01-openai-diagnostic-broker.mjs";
 import {
-  LK_BROKER,
   lkDiagnosticPolicy,
   createLkDiagnosticBroker,
 } from "./verify01-lk-diagnostic-broker.mjs";
@@ -28,17 +27,19 @@ export function nativeProviderProfile(
     ["volcengine", "openai", "lk"].includes(provider),
     "unsupported diagnostic provider",
   );
-  if (provider === "lk")
+  if (provider === "lk") {
+    const policy = lkDiagnosticPolicy(budgets);
     return Object.freeze({
       provider,
       runtimeProvider: "custom",
       cohortKind: "lk-native-diagnostic",
-      model: LK_BROKER.model,
+      model: policy.model,
       keyEnvironment: "CC_API_KEY",
-      policy: lkDiagnosticPolicy(budgets),
+      policy,
       createBroker: createLkDiagnosticBroker,
       defaultThinkingPreserved: true,
     });
+  }
   return provider === "openai"
     ? Object.freeze({
         provider,

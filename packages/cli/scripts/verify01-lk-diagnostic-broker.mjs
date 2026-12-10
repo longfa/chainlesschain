@@ -9,6 +9,7 @@ import {
   LK_PROVIDER_CONTEXT_BUDGETS,
   LK_LONG_RUN_BUDGETS,
   LK_RECOVERABLE_RUN_BUDGETS,
+  LK_SOL61_RUN_BUDGETS,
 } from "./verify01-lk-followup.mjs";
 import {
   createBoundedDiagnosticBroker,
@@ -57,8 +58,9 @@ export function lkDiagnosticBody(
   input,
   { allowTextOnlyRequests = false, budgetCheckpoint = false } = {},
   maximumAnswerTokens = LK_BROKER.maximumAnswerTokens,
+  model = LK_BROKER.model,
 ) {
-  check(input?.model === LK_BROKER.model, "MODEL_MISMATCH");
+  check(input?.model === model, "MODEL_MISMATCH");
   check(
     Object.keys(input).every((key) => requestFields.has(key)),
     "UNEXPECTED_FIELD",
@@ -152,10 +154,10 @@ function validateUsage(usage, finish) {
   return { usage, finish };
 }
 
-function readJsonUsage(raw) {
+function readJsonUsage(raw, model = LK_BROKER.model) {
   const response = parseDiagnosticJson(raw);
   check(
-    response?.model === LK_BROKER.model && !Object.hasOwn(response, "error"),
+    response?.model === model && !Object.hasOwn(response, "error"),
     "RESPONSE_MODEL_UNKNOWN",
   );
   check(
@@ -200,7 +202,7 @@ function reportedUsage(usage) {
   };
 }
 
-function readStreamUsage(raw) {
+function readStreamUsage(raw, model = LK_BROKER.model) {
   let usage,
     finish,
     done = false,
@@ -261,7 +263,7 @@ function readStreamUsage(raw) {
     check(event && !Object.hasOwn(event, "error"), "PROVIDER_ERROR");
     check(!awaitingProviderError, "CHOICES_INVALID");
     if (event.model !== undefined) {
-      check(event.model === LK_BROKER.model, "RESPONSE_MODEL_UNKNOWN");
+      check(event.model === model, "RESPONSE_MODEL_UNKNOWN");
       modelSeen = true;
     }
     if (event.usage != null) {
@@ -275,7 +277,7 @@ function readStreamUsage(raw) {
     // LK can send this trailer after usage when the upstream stream ends early.
     // The next frame must still report an error. A trailer cannot complete a reply.
     if (
-      event.model === LK_BROKER.model &&
+      event.model === model &&
       event.choices === null &&
       event.usage === null &&
       usage !== undefined &&
@@ -348,18 +350,19 @@ export function lkDiagnosticStreamUsage(raw, body) {
 
 export function lkDiagnosticPolicy(budgets) {
   if (budgets?.modelTurns === LK_LONG_RUN_BUDGETS.modelTurns) {
-    assert.deepEqual(
-      budgets,
-      budgets.providerRetries === 1
+    const recoverable = budgets.providerRetries === 1;
+    const expected = recoverable
+      ? budgets.model === undefined
         ? LK_RECOVERABLE_RUN_BUDGETS
-        : LK_LONG_RUN_BUDGETS,
-      "unsupported LK budget profile",
-    );
+        : LK_SOL61_RUN_BUDGETS
+      : LK_LONG_RUN_BUDGETS;
+    assert.deepEqual(budgets, expected, "unsupported LK budget profile");
     return Object.freeze({
       ...LK_BROKER,
+      model: expected.model ?? LK_BROKER.model,
       maximumRequestsPerTask: budgets.physicalRequests,
       maximumAnswerTokens: budgets.outputTokens,
-      ...(budgets.providerRetries === 1 ? { retries: 1 } : {}),
+      ...(recoverable ? { retries: 1 } : {}),
     });
   }
   if (budgets?.modelTurns !== 40) return LK_BROKER;
@@ -400,8 +403,13 @@ export async function createLkDiagnosticBroker(options) {
     request: (body, key, config) =>
       requestFixedDiagnosticEndpoint(body, key, config, policy),
     body: (input, options) =>
-      lkDiagnosticBody(input, options, policy.maximumAnswerTokens),
-    sseUsage: readStreamUsage,
+      lkDiagnosticBody(
+        input,
+        options,
+        policy.maximumAnswerTokens,
+        policy.model,
+      ),
+    sseUsage: (raw) => readStreamUsage(raw, policy.model),
     checkUsagePolicy: (row, body) =>
       checkOutputLimit(row, body, policy.contextWindowTokens),
     safeStreamError: (error) =>
@@ -412,7 +420,7 @@ export async function createLkDiagnosticBroker(options) {
       (response?.status === 200 &&
         error.providerStreamType === "upstream_error"),
     reportedUsageAfterFailure: (error) => error.reportedUsage,
-    jsonUsage: readJsonUsage,
+    jsonUsage: (raw) => readJsonUsage(raw, policy.model),
     estimateField: "tokenOnlyEstimateUsd",
     billedField: "actualBilledCostUsd",
     defaultThinkingPreserved: true,

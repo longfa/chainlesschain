@@ -26,6 +26,8 @@ import {
   LK_CONTEXT_65536_ID,
   LK_PROVIDER_CONTEXT_BUDGETS,
   LK_PROVIDER_CONTEXT_ID,
+  LK_RECOVERABLE_RUN_BUDGETS,
+  LK_SOL61_RUN_BUDGETS,
   lkFollowupGuidance,
   lkPlanningContextWindow,
 } from "../scripts/verify01-lk-followup.mjs";
@@ -48,6 +50,46 @@ const manifest = JSON.parse(
     ),
   ),
 );
+
+test("Sol 6.1 selection binds the manifest, native model and provider context", () => {
+  const original = validateCandidateManifest("2026-12-10-lk-candidate184.json");
+  const alternate = validateCandidateManifest(
+    "2026-12-10-lk-candidate184-sol61.json",
+  );
+  const originalBudgets = nativeExecutionBudgets(original, "lk");
+  const alternateBudgets = nativeExecutionBudgets(alternate, "lk");
+  assert.equal(originalBudgets, LK_RECOVERABLE_RUN_BUDGETS);
+  assert.equal(alternateBudgets, LK_SOL61_RUN_BUDGETS);
+  const originalProfile = nativeProviderProfile("lk", {
+    budgets: originalBudgets,
+  });
+  const alternateProfile = nativeProviderProfile("lk", {
+    budgets: alternateBudgets,
+  });
+  assert.equal(originalProfile.model, "gpt-6.2-sol");
+  assert.equal(alternateProfile.model, "gpt-6.1-sol");
+  assert.deepEqual(alternateProfile.policy, {
+    ...originalProfile.policy,
+    model: alternateProfile.model,
+  });
+  assert.deepEqual(alternate.prepublication, original.prepublication);
+  assert.deepEqual(alternate.diagnosticExecution, {
+    contextPolicy: "provider",
+  });
+  alternate.cohort.model = originalProfile.model;
+  assert.throws(() => nativeExecutionBudgets(alternate, "lk"));
+
+  function validateCandidateManifest(name) {
+    return JSON.parse(
+      fs.readFileSync(
+        new URL(
+          `../../../docs/research/cli/verify01-package-sets/${name}`,
+          import.meta.url,
+        ),
+      ),
+    );
+  }
+});
 
 test("LK follow-up is explicit, source-bound and does not change legacy budgets", () => {
   assert.deepEqual(nativeExecutionBudgets(manifest, "lk"), LK_FOLLOWUP_BUDGETS);

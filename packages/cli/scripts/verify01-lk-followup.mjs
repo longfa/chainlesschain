@@ -46,6 +46,9 @@ export const LK_LONG_RUN_ID =
   "lk-sol62-36plus9-provider-context-output10240-turn60-v1";
 export const LK_RECOVERABLE_RUN_ID =
   "lk-sol62-36plus9-provider-context-output10240-turn60-retry-v1";
+export const LK_SOL61_RUN_ID =
+  "lk-sol61-36plus9-provider-context-output10240-turn60-retry-v1";
+export const LK_SOL61_MODEL = "gpt-6.1-sol";
 export const LK_EXTENDED_OUTPUT_BUDGETS = Object.freeze({
   ...LK_FOLLOWUP_BUDGETS,
   outputTokens: 10240,
@@ -81,12 +84,17 @@ export const LK_RECOVERABLE_RUN_BUDGETS = Object.freeze({
   ...LK_RECOVERABLE_RUN_MANIFEST_BUDGETS,
   contextPolicy: "provider",
 });
+export const LK_SOL61_RUN_BUDGETS = Object.freeze({
+  ...LK_RECOVERABLE_RUN_BUDGETS,
+  model: LK_SOL61_MODEL,
+});
 
 export function usesLkProviderContext(profileId) {
   return [
     LK_PROVIDER_CONTEXT_ID,
     LK_LONG_RUN_ID,
     LK_RECOVERABLE_RUN_ID,
+    LK_SOL61_RUN_ID,
   ].includes(profileId);
 }
 
@@ -94,7 +102,9 @@ export function assertVerify01IdeTurns(modelTurns, lkProfileId) {
   assert.ok(
     modelTurns === 20 ||
       modelTurns === 40 ||
-      ([LK_LONG_RUN_ID, LK_RECOVERABLE_RUN_ID].includes(lkProfileId) &&
+      ([LK_LONG_RUN_ID, LK_RECOVERABLE_RUN_ID, LK_SOL61_RUN_ID].includes(
+        lkProfileId,
+      ) &&
         modelTurns === LK_LONG_RUN_BUDGETS.modelTurns),
     "60 turns require the explicit LK long-run profile",
   );
@@ -131,7 +141,8 @@ export function lkFollowupBudgets(manifest, provider) {
   const profile = manifest?.lkFollowup;
   if (profile === undefined) return null;
   assert.equal(provider, "lk", "LK follow-up is LK-only");
-  const recoverable = profile.id === LK_RECOVERABLE_RUN_ID;
+  const sol61 = profile.id === LK_SOL61_RUN_ID;
+  const recoverable = sol61 || profile.id === LK_RECOVERABLE_RUN_ID;
   const longRun = recoverable || profile.id === LK_LONG_RUN_ID;
   const providerContext = usesLkProviderContext(profile.id);
   const alignedWindow = lkPlanningContextWindow(profile.id);
@@ -186,7 +197,7 @@ export function lkFollowupBudgets(manifest, provider) {
   assert.deepEqual(profile.budgets, budgets);
   assert.equal(manifest.cohort?.provider, "lk");
   assert.equal(manifest.cohort?.id, profile.id);
-  assert.equal(manifest.cohort?.model, "gpt-6.2-sol");
+  assert.equal(manifest.cohort?.model, sol61 ? LK_SOL61_MODEL : "gpt-6.2-sol");
   assert.equal(manifest.cohort?.historicalScoresUnchanged, true);
   for (const field of [
     "volcengineBudgetRetry",
@@ -195,6 +206,7 @@ export function lkFollowupBudgets(manifest, provider) {
   ])
     assert.equal(manifest[field], undefined, "conflicting execution profile");
   // Older manifests and their execution identities retain their original budgets.
+  if (sol61) return LK_SOL61_RUN_BUDGETS;
   if (recoverable) return LK_RECOVERABLE_RUN_BUDGETS;
   if (longRun) return LK_LONG_RUN_BUDGETS;
   return providerContext

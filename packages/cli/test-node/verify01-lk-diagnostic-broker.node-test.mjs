@@ -13,6 +13,8 @@ import {
 import { nativeEnvironment } from "../scripts/verify01-native-task-campaign.mjs";
 import {
   LK_RECOVERABLE_RUN_BUDGETS,
+  LK_SOL61_MODEL,
+  LK_SOL61_RUN_BUDGETS,
   lkFollowupBudgets,
   lkFollowupGuidance,
 } from "../scripts/verify01-lk-followup.mjs";
@@ -208,6 +210,65 @@ test("LK delivers a sanitized in-stream failure after writing evidence and block
   } finally {
     await broker.close();
   }
+});
+
+test("the Sol 6.1 broker validates its own request and response model", async (t) => {
+  const root = mkdtempSync(join(tmpdir(), "cc-lk-sol61-"));
+  const task = "verify-02";
+  const bodies = [];
+  const broker = await createLkDiagnosticBroker({
+    outputDir: join(root, "broker"),
+    key: "offline-fixture-provider-key",
+    allowedTaskIds: [task],
+    executionBudgets: LK_SOL61_RUN_BUDGETS,
+    async requestImpl(body) {
+      bodies.push(body);
+      const model = bodies.length === 3 ? LK_BROKER.model : LK_SOL61_MODEL;
+      const choice = { index: 0, finish_reason: "stop" };
+      const raw = body.stream
+        ? `data: ${JSON.stringify({ model, choices: [{ ...choice, delta: { content: "done" } }], usage })}\n\ndata: [DONE]\n\n`
+        : JSON.stringify({
+            model,
+            choices: [
+              { ...choice, message: { role: "assistant", content: "done" } },
+            ],
+            usage,
+          });
+      return { status: 200, raw: Buffer.from(raw) };
+    },
+  });
+  t.after(async () => {
+    await broker.close();
+    rmSync(root, { recursive: true, force: true });
+  });
+  broker.beginTask(task);
+  const send = (model, stream) =>
+    fetch(`${broker.baseUrl}/chat/completions`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${broker.childKey}` },
+      body: JSON.stringify({ ...request, model, stream }),
+    });
+  for (const stream of [false, true])
+    assert.match(await (await send(LK_SOL61_MODEL, stream)).text(), /done/);
+  assert.match(
+    await (await send(LK_SOL61_MODEL, true)).text(),
+    /RESPONSE_MODEL_UNKNOWN/,
+  );
+  assert.deepEqual(
+    bodies.map(({ model }) => model),
+    Array(3).fill(LK_SOL61_MODEL),
+  );
+  assert.equal(broker.taskStatus(task).usageCompleteRequests, 2);
+  assert.throws(
+    () =>
+      lkDiagnosticBody(
+        request,
+        undefined,
+        LK_SOL61_RUN_BUDGETS.outputTokens,
+        LK_SOL61_MODEL,
+      ),
+    /MODEL_MISMATCH/,
+  );
 });
 
 for (const failure of ["timeout", "upstream"]) {
