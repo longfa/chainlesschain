@@ -271,7 +271,12 @@ test("the Sol 6.1 broker validates its own request and response model", async (t
   );
 });
 
-for (const failure of ["timeout", "upstream", "proxy-upstream"]) {
+for (const failure of [
+  "timeout",
+  "upstream",
+  "proxy-upstream",
+  "upstream-unavailable",
+]) {
   test(`the new LK cohort accounts for each physical attempt after ${failure}`, async (t) => {
     const root = mkdtempSync(join(tmpdir(), "cc-lk-replay-"));
     t.after(() => rmSync(root, { recursive: true, force: true }));
@@ -282,17 +287,21 @@ for (const failure of ["timeout", "upstream", "proxy-upstream"]) {
     const task = "verify-01";
     const bad = frame({ error: { type: "upstream_error" } });
     const providerError =
-      failure === "proxy-upstream"
+      failure === "upstream-unavailable"
         ? frame({
-            model: LK_BROKER.model,
-            choices: [{ index: 0, delta: { content: "Unsettled partial" } }],
-          }) +
-          frame({
-            type: "proxy.upstream_error",
-            req_id: "provider-private-id",
-            message: "provider-private-message",
+            error: { type: "new_api_error", code: "upstream_unavailable" },
           })
-        : bad;
+        : failure === "proxy-upstream"
+          ? frame({
+              model: LK_BROKER.model,
+              choices: [{ index: 0, delta: { content: "Unsettled partial" } }],
+            }) +
+            frame({
+              type: "proxy.upstream_error",
+              req_id: "provider-private-id",
+              message: "provider-private-message",
+            })
+          : bad;
     const upstreamResponse =
       providerError +
       frame({ model: "", choices: [], usage }) +
@@ -310,7 +319,10 @@ for (const failure of ["timeout", "upstream", "proxy-upstream"]) {
       outputDir,
       key: "offline-lk-fixture-key",
       allowedTaskIds: [task],
-      executionBudgets: LK_RECOVERABLE_RUN_BUDGETS,
+      executionBudgets:
+        failure === "upstream-unavailable"
+          ? { ...LK_RECOVERABLE_RUN_BUDGETS, incompleteStreamReplay: true }
+          : LK_RECOVERABLE_RUN_BUDGETS,
       async waitBeforeRetry(ms) {
         assert.equal(ms, 20_000);
         const first = read("request-1.receipt.json");

@@ -252,7 +252,10 @@ function readStreamUsage(
       }
       continue;
     }
-    const providerError = chatCompletionsFrameError(event);
+    const providerError = chatCompletionsFrameError(
+      event,
+      incompleteStreamReplay,
+    );
     const identifiers = [providerError?.type, providerError?.code].filter(
       (id) => id != null && id !== "",
     );

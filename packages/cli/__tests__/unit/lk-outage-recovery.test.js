@@ -259,6 +259,7 @@ describe("LK outage recovery", () => {
   it.each([
     { error: { type: "upstream_error" } },
     { type: "proxy.upstream_error", req_id: "fixture", message: "private" },
+    { error: { type: "new_api_error", code: "upstream_unavailable" } },
   ])(
     "retries an early LK upstream error with the same prompt and delivers one answer",
     async (providerError) => {
@@ -317,7 +318,10 @@ describe("LK outage recovery", () => {
     vi.stubEnv("CC_MAX_RETRIES", "4");
     const fetch = vi.fn(
       () =>
-        new Response(prefix + 'data: {"error":{"type":"upstream_error"}}\n\n'),
+        new Response(
+          prefix +
+            'data: {"error":{"type":"new_api_error","code":"upstream_unavailable"}}\n\n',
+        ),
     );
     vi.stubGlobal("fetch", fetch);
     const onStreamRetry = vi.fn();

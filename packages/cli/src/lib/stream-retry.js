@@ -63,8 +63,15 @@ export function chatCompletionsFrameHasResponseEvidence(frame) {
   );
 }
 
-export function chatCompletionsFrameError(frame) {
-  if (frame?.error) return frame.error;
+export function chatCompletionsFrameError(frame, recognizeUnavailable = true) {
+  const error = frame?.error;
+  if (
+    recognizeUnavailable &&
+    error?.type === "new_api_error" &&
+    error.code === "upstream_unavailable"
+  )
+    return { type: "upstream_error" };
+  if (error) return error;
   if (
     frame?.type === "proxy.upstream_error" &&
     typeof frame.req_id === "string" &&
