@@ -42,5 +42,8 @@ Linux CLI 首次运行把两笔用量的合计断言为 220。按候选自己给
 
 - 把本轮四份 `upstream_error` 原始响应送入新评测代理，用离线响应模拟恢复。每组保留两次实际请求回执。首个回执保留失败码和错误后报告的 token 数，确认用量保持为空。
 - Linux VS Code `verify-05` 使用正式包和新评测代理，21 次模型请求的用量均已确认，生成与独立验收均通过，无重试。 [独立验收](https://github.com/longfa/chainlesschain/actions/runs/48508809635/artifacts/16385825956)
-- Windows CLI `verify-01` 使用正式包和新评测代理，23 次模型请求的用量均已确认，生成通过，无重试。候选存在并通过源码范围校验，独立验收报告 `CANDIDATE_REGRESSION`，端到端仍未通过。 [独立验收](https://github.com/longfa/chainlesschain/actions/runs/48508311680/artifacts/16385762126)
+- Windows CLI `verify-01` 使用正式包和新评测代理，23 次模型请求的用量均已确认，生成通过，无重试。候选把未列入目录的模型规划值断言为 `null`，实际返回 `32768`，并带有 `windowSource: "generic-default"`、`windowAssumed: true`。独立验收报告 `CANDIDATE_REGRESSION`，端到端仍未通过。 [独立验收](https://github.com/longfa/chainlesschain/actions/runs/48508311680/artifacts/16385762126)
 - 修复提交的未发布 CLI、VS Code 和 JetBrains 包已通过候选构建。下载归档与 GitHub Actions 的 SHA-256 匹配，各包与构建清单的摘要匹配。 [候选包清单](../verify01-package-sets/2026-12-10-lk-public183-fix-candidate.json) · [构建及测试](https://github.com/longfa/chainlesschain/actions/runs/48508311439)
+- Linux VS Code `verify-23` 使用修复候选和同一个冻结项目，第 43 轮返回 `success`。43 次请求均有确认用量，无重试。候选通过预检和独立验收。此次预检直接通过，第二次预检反馈分支由离线回归覆盖。 [原生交付](https://github.com/longfa/chainlesschain/actions/runs/48512763881/artifacts/16385933822) · [独立验收](https://github.com/longfa/chainlesschain/actions/runs/48512763881/artifacts/16387168720)
+
+以上是三项原样本的定向复测。全量通过数仍引用本轮 45 项原始结果。
