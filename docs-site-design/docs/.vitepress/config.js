@@ -137,6 +137,10 @@ export default defineConfig({
             link: "/modules/110-agent-platform-release-boundaries",
           },
           {
+            text: "CLI .183 超时与交付恢复",
+            link: "/release-runtime-update-2026-12-10-183",
+          },
+          {
             text: "CLI .180 上下文策略",
             link: "/release-runtime-update-2026-12-09-182",
           },

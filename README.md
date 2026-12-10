@@ -2,7 +2,7 @@
 
 ## 当前 CLI / IDE 公开版本
 
-CLI **0.166.183** 和 Open VSX **0.37.219** 已公开，扩展推荐 CLI **0.166.183**。运行 `npm i -g chainlesschain@0.166.183 --registry https://registry.npmjs.org`，重启宿主后执行 `cc doctor`。JetBrains **0.4.233** 正在执行发布检查。 [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.183) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.219) · [升级说明](docs-site/docs/chainlesschain/cli-ide-update-2026-12-10-183.md)
+CLI **0.166.183** 和 Open VSX **0.37.219** 已公开，扩展推荐 CLI **0.166.183**。运行 `npm i -g chainlesschain@0.166.183 --registry https://registry.npmjs.org`，重启宿主后执行 `cc doctor`。JetBrains **0.4.233** 已通过三平台宿主测试并上传，等待商店公开上架。 [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.183) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.219) · [升级说明](docs-site/docs/chainlesschain/cli-ide-update-2026-12-10-183.md)
 
 CLI 可在尚无可见输出时重试一次 LK 响应超时，修复文件交付过程中的重复读取和搜索，并为工作日志去除重复诊断。CLI 的发布提交通过 Linux、Windows 的 CLI CI 和 Strict Sandbox。npm 门禁回执记录因容量延后的 macOS 检查。发布状态为 **NOT_PAID_READY / NOT_ADMITTED / HOLD**。 [npm 回读](https://github.com/longfa/chainlesschain/actions/runs/48459369548)
 

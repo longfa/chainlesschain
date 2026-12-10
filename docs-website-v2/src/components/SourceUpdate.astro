@@ -105,8 +105,8 @@ const items = english
     </p>
     <p class="mt-3 text-sm text-muted">
       {english
-        ? `The CLI ${paidRetest.cliVersion} candidate passed ${paidRetest.strictAccepted}/${paidRetest.total} in the paid VERIFY01 campaign, versus ${paidRetest.previousFirstAttemptAccepted}/${paidRetest.total} in the previous round. Independent first runs passed ${paidRetest.firstRunAccepted}/${paidRetest.firstRunTotal}. Of the samples planned for macOS, ${paidRetest.linuxSubstitutes} ran on Linux and ${paidRetest.windowsSubstitutes} on Windows. Among the ${paidRetest.matchedHostTotal} samples with the same platform and entry point, passes changed from ${paidRetest.matchedHostPreviousAccepted} to ${paidRetest.matchedHostAccepted}.`
-        : `CLI ${paidRetest.cliVersion} 候选包在 VERIFY01 36+9 付费验收中通过 ${paidRetest.strictAccepted}/${paidRetest.total}，上一轮为 ${paidRetest.previousFirstAttemptAccepted}/${paidRetest.total}。独立首次运行通过 ${paidRetest.firstRunAccepted}/${paidRetest.firstRunTotal}。原计划在 macOS 执行的样本中，${paidRetest.linuxSubstitutes} 项在 Linux 运行，${paidRetest.windowsSubstitutes} 项在 Windows 运行。两轮实际平台和入口一致的 ${paidRetest.matchedHostTotal} 项中，通过数从 ${paidRetest.matchedHostPreviousAccepted} 升到 ${paidRetest.matchedHostAccepted}。`}
+        ? `CLI ${paidRetest.cliVersion} passed ${paidRetest.strictAccepted}/${paidRetest.total} in the VERIFY01 campaign after the substitute-host runs. Independent first runs passed ${paidRetest.firstRunAccepted}/${paidRetest.firstRunTotal}. Of the samples planned for macOS, ${paidRetest.linuxSubstitutes} ran on Linux and ${paidRetest.windowsSubstitutes} on Windows. Among the ${paidRetest.matchedHostTotal} samples with the same platform and entry point, passes changed from ${paidRetest.matchedHostPreviousAccepted} to ${paidRetest.matchedHostAccepted}.`
+        : `CLI ${paidRetest.cliVersion} 的 VERIFY01 36+9 合并替代宿主补跑后通过 ${paidRetest.strictAccepted}/${paidRetest.total}。独立首次运行通过 ${paidRetest.firstRunAccepted}/${paidRetest.firstRunTotal}。原计划在 macOS 执行的样本中，${paidRetest.linuxSubstitutes} 项在 Linux 运行，${paidRetest.windowsSubstitutes} 项在 Windows 运行。两轮实际平台和入口一致的 ${paidRetest.matchedHostTotal} 项中，通过数从 ${paidRetest.matchedHostPreviousAccepted} 变为 ${paidRetest.matchedHostAccepted}。`}
       <a class="text-ember hover:underline" href={paidRetest.reportUrl}>{english ? "Sample results ↗" : "逐项结果 ↗"}</a>
     </p>
     <p class="mt-3 text-sm text-muted">
@@ -116,8 +116,8 @@ const items = english
       <a class="text-ember hover:underline" href={prereleaseRetest.evidence}>{english ? "Prerelease evidence ↗" : "预发布评测记录 ↗"}</a>
     </p>
     <p class="mt-3 text-sm text-muted">
-      {english ? releaseStatus.sourceMainStatus : "LK 连接中断后按 60 秒或 20 秒重试符合条件的请求并继续任务。CLI 修复了读取停滞、无效压缩和 SSH 部署目标识别。 主线 2370a82ce3 根据任务内容检索恢复证据。"}
-      <a class="text-ember hover:underline" href="https://github.com/longfa/chainlesschain/tree/main/docs/research/cli/verify01-lk-candidate181-20261207">{english ? "Failure analysis ↗" : "失败复盘 ↗"}</a>
+      {english ? releaseStatus.sourceMainStatus : "CLI 对满足条件的 LK 响应超时重试一次，保留已完成的工具结果，并恢复重复读取和搜索造成的文件交付停滞。"}
+      <a class="text-ember hover:underline" href={paidRetest.reportUrl}>{english ? "Failure analysis ↗" : "失败复盘 ↗"}</a>
     </p>
     <p class="mt-3 text-sm text-muted">
       {english

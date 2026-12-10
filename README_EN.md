@@ -2,7 +2,7 @@
 
 ## Current CLI / IDE release
 
-CLI **0.166.183** and Open VSX **0.37.219** are public and verified. The extension recommends CLI **0.166.183**. Install with `npm i -g chainlesschain@0.166.183 --registry https://registry.npmjs.org`, restart the host, and run `cc doctor`. JetBrains **0.4.233** release checks are in progress. [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.183) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.219) · [Upgrade notes](docs-site/docs/chainlesschain/cli-ide-update-2026-12-10-183.md)
+CLI **0.166.183** and Open VSX **0.37.219** are public and verified. The extension recommends CLI **0.166.183**. Install with `npm i -g chainlesschain@0.166.183 --registry https://registry.npmjs.org`, restart the host, and run `cc doctor`. JetBrains **0.4.233** passed all three host platforms and was uploaded to the Marketplace. Public listing is pending. [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.183) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.219) · [Upgrade notes](docs-site/docs/chainlesschain/cli-ide-update-2026-12-10-183.md)
 
 The CLI can retry an LK response timeout once before visible output. It interrupts repeated file discovery during delivery and deduplicates worklog diagnostics. CLI CI and Strict Sandbox passed on Linux and Windows for the exact release commit. The npm gate records the macOS capacity deferral. Release status is **NOT_PAID_READY / NOT_ADMITTED / HOLD**. [npm readback](https://github.com/longfa/chainlesschain/actions/runs/48459369548)
 
