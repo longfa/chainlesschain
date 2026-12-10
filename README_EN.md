@@ -2,13 +2,11 @@
 
 ## Current CLI / IDE release
 
-CLI **0.166.182**, Open VSX **0.37.218**, and JetBrains **0.4.232** are publicly available and verified. Both extensions recommend CLI **0.166.182**. Install with `npm i -g chainlesschain@0.166.182 --registry https://registry.npmjs.org`, restart the host, and run `cc doctor`. [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.182) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.218) · [JetBrains Marketplace](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1234840) · [Upgrade notes](https://docs.chainlesschain.com/chainlesschain/cli-ide-update-2026-12-09-182.html)
+CLI **0.166.183** and Open VSX **0.37.219** are public and verified. The extension recommends CLI **0.166.183**. Install with `npm i -g chainlesschain@0.166.183 --registry https://registry.npmjs.org`, restart the host, and run `cc doctor`. JetBrains **0.4.233** release checks are in progress. [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.183) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.219) · [Upgrade notes](docs-site/docs/chainlesschain/cli-ide-update-2026-12-10-183.md)
 
-The CLI retries eligible LK outages at 60-second or 20-second intervals and resumes the task. It also recovers stalled reads, skips duplicate compaction, and resolves SSH deployment targets. CLI CI and Strict Sandbox passed on Linux and Windows for the exact release commit. The npm gate records the macOS capacity deferral. Both IDE extensions passed Linux, Windows, and macOS validation. Release status is **NOT_PAID_READY / NOT_ADMITTED / HOLD**. [Publication evidence](https://github.com/longfa/chainlesschain/blob/main/docs/research/cli/evidence/release182-public/publication.json)
+The CLI can retry an LK response timeout once before visible output. It interrupts repeated file discovery during delivery and deduplicates worklog diagnostics. CLI CI and Strict Sandbox passed on Linux and Windows for the exact release commit. The npm gate records the macOS capacity deferral. Release status is **NOT_PAID_READY / NOT_ADMITTED / HOLD**. [npm readback](https://github.com/longfa/chainlesschain/actions/runs/48459369548)
 
-The previous CLI 0.166.181 VERIFY01 candidate passed 30/45 overall, 27/36 standard tasks, and 3/9 independent first runs. This release includes the follow-up on failed samples. [Sample results](https://github.com/longfa/chainlesschain/tree/main/docs/research/cli/verify01-lk-candidate181-20261207)
-
-Main commit `2370a82ce3` adds task-focused file evidence retrieval on resume. The public CLI was built from `1ca0bf1604`. [Runtime design](https://design.chainlesschain.com/release-runtime-update-2026-12-09-182.html)
+CLI **0.166.182** passed **27/45** VERIFY01 samples after the substitute-host runs, including **24/36** standard tasks and **3/9** independent first runs. The next LK profile supports 60 model turns and 72 physical requests. [Results and failure analysis](docs/research/cli/verify01-lk-public182-20261209/failure-summary.md)
 
 ## CLI 0.166.170 public pairing
 

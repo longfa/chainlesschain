@@ -2,13 +2,11 @@
 
 ## 当前 CLI / IDE 公开版本
 
-CLI **0.166.182**、Open VSX **0.37.218** 和 JetBrains **0.4.232** 均已公开并完成下载核验。两个插件都推荐 CLI **0.166.182**。 运行 `npm i -g chainlesschain@0.166.182 --registry https://registry.npmjs.org`，重启宿主后执行 `cc doctor`。 [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.182) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.218) · [JetBrains](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1234840) · [升级说明](https://docs.chainlesschain.com/chainlesschain/cli-ide-update-2026-12-09-182.html)
+CLI **0.166.183** 和 Open VSX **0.37.219** 已公开，扩展推荐 CLI **0.166.183**。运行 `npm i -g chainlesschain@0.166.183 --registry https://registry.npmjs.org`，重启宿主后执行 `cc doctor`。JetBrains **0.4.233** 正在执行发布检查。 [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.183) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.219) · [升级说明](docs-site/docs/chainlesschain/cli-ide-update-2026-12-10-183.md)
 
-LK 连接中断后按 60 秒或 20 秒重试符合条件的请求并继续任务。CLI 修复了读取停滞、无效压缩和 SSH 部署目标识别。CLI 精确发布提交通过 Linux 与 Windows 的 CLI CI 和 Strict Sandbox。npm 发布回执记录因运行器容量延后的 macOS 检查。两款 IDE 插件均通过 Linux、Windows 和 macOS 验证。 发布状态为 **NOT_PAID_READY / NOT_ADMITTED / HOLD**。 [发布回执](https://github.com/longfa/chainlesschain/blob/main/docs/research/cli/evidence/release182-public/publication.json)
+CLI 可在尚无可见输出时重试一次 LK 响应超时，修复文件交付过程中的重复读取和搜索，并为工作日志去除重复诊断。CLI 的发布提交通过 Linux、Windows 的 CLI CI 和 Strict Sandbox。npm 门禁回执记录因容量延后的 macOS 检查。发布状态为 **NOT_PAID_READY / NOT_ADMITTED / HOLD**。 [npm 回读](https://github.com/longfa/chainlesschain/actions/runs/48459369548)
 
-上一轮 CLI 0.166.181 的 VERIFY01 候选包通过 30/45，普通任务 27/36，独立首次运行 3/9。本轮逐项复查了失败样本。 [逐项结果](https://github.com/longfa/chainlesschain/tree/main/docs/research/cli/verify01-lk-candidate181-20261207)
-
-主线 `2370a82ce3` 在任务恢复时优先检索相关文件证据。该提交晚于公开 CLI 的构建来源 `1ca0bf1604`。 [设计文档](https://design.chainlesschain.com/release-runtime-update-2026-12-09-182.html)
+CLI **0.166.182** 的 VERIFY01 合并替代宿主补跑后通过 **27/45**，正式任务 **24/36**，首次运行 **3/9**。下一轮 LK 配置可选择 60 个模型轮次和 72 次实际请求。 [逐项结果与失败原因](docs/research/cli/verify01-lk-public182-20261209/failure-summary.md)
 
 ## CLI 0.166.170 的公开配对
 
