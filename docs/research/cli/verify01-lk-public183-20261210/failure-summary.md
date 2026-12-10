@@ -37,3 +37,10 @@ Linux CLI 首次运行把两笔用量的合计断言为 220。按候选自己给
 - CLI 对内容相同的 `edit_file` 保持原文件字节，明确报告零处替换。候选预检保留与当前候选摘要匹配的失败位置，供剩余轮次修复。独立验收仍以自己的回执为准。 [verify-23 独立验收](https://github.com/longfa/chainlesschain/actions/runs/48482474000/artifacts/16372999040)
 - CLI 直连 LK 在响应尚未交付文本、工具或结算的情况下，让早期 `upstream_error` 与超时共用一次响应重试额度。评测代理的新档位可对尚未交给 CLI 的失败响应重试一次，重试计入 72 次实际请求上限。每次请求分别写回执。错误后收到的供应商用量单独记录为待确认。 [重测包清单](../verify01-package-sets/2026-12-10-lk-public183-recovery.json)
 - 本次候选夹具错误用于 v9 生成提示，覆盖导出名、草稿状态字段、容器字段位宽和可识别错误行为的断言。Linux JetBrains 首次运行的 Gradle 配置下载曾返回 HTTP 429，失败发生在模型和插件任务启动前。 [JetBrains 交付](https://github.com/longfa/chainlesschain/actions/runs/48482479435/artifacts/16373781222)
+
+## 定向复测
+
+- 把本轮四份 `upstream_error` 原始响应送入新评测代理，用离线响应模拟恢复。每组保留两次实际请求回执。首个回执保留失败码和错误后报告的 token 数，确认用量保持为空。
+- Linux VS Code `verify-05` 使用正式包和新评测代理，21 次模型请求的用量均已确认，生成与独立验收均通过，无重试。 [独立验收](https://github.com/longfa/chainlesschain/actions/runs/48508809635/artifacts/16385825956)
+- Windows CLI `verify-01` 使用正式包和新评测代理，23 次模型请求的用量均已确认，生成通过，无重试。候选存在并通过源码范围校验，独立验收报告 `CANDIDATE_REGRESSION`，端到端仍未通过。 [独立验收](https://github.com/longfa/chainlesschain/actions/runs/48508311680/artifacts/16385762126)
+- 修复提交的未发布 CLI、VS Code 和 JetBrains 包已通过候选构建。下载归档与 GitHub Actions 的 SHA-256 匹配，各包与构建清单的摘要匹配。 [候选包清单](../verify01-package-sets/2026-12-10-lk-public183-fix-candidate.json) · [构建及测试](https://github.com/longfa/chainlesschain/actions/runs/48508311439)
