@@ -740,7 +740,7 @@ export function runReviewStage(
           kind: "baseline",
           ...runner.tests(spec.baselineTests, false, true),
         });
-    } else if (stage === "candidate-preflight") {
+    } else if (stage === "candidate-preflight" && !spec.mutants?.length) {
       receipt.tests.push({
         kind: "candidate",
         ...runner.tests(spec.expectedFiles),
@@ -752,10 +752,11 @@ export function runReviewStage(
         ...runner.tests(spec.baselineTests, false, true),
       });
     } else {
-      receipt.tests.push({
-        kind: "baseline",
-        ...runner.tests(spec.baselineTests, false, true),
-      });
+      if (stage === "check")
+        receipt.tests.push({
+          kind: "baseline",
+          ...runner.tests(spec.baselineTests, false, true),
+        });
       receipt.tests.push({
         kind: "candidate",
         ...runner.tests(spec.expectedFiles),
@@ -798,7 +799,9 @@ export function runReviewStage(
     receipt.pass = true;
     receipt.detail =
       stage === "candidate-preflight"
-        ? "Candidate tests passed on the unchanged source."
+        ? spec.mutants?.length
+          ? "Candidate tests passed on the original source and detected the preflight behavior change."
+          : "Candidate tests passed on the unchanged source."
         : "Independent operator checks passed; this is not a provider or task-outcome sample.";
   } catch (error) {
     receipt.pass = false;

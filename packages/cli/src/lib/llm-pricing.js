@@ -307,6 +307,8 @@ export function lookupRate(provider, model, table = PRICE_TABLE) {
   if (!entries) return null;
   const openAiMinorGeneration =
     p === "openai" ? /gpt-5\.\d+/u.exec(m)?.[0] : undefined;
+  const haikuVersion =
+    /(?:^|[.:/])(?:claude-)?haiku-(\d+)(?:[.-](\d+))?(?=[.:-]|$)/u.exec(m);
   // Longest pattern first so specific beats generic regardless of table order.
   const sorted = [...entries].sort((a, b) => b.match.length - a.match.length);
   for (const e of sorted) {
@@ -331,7 +333,13 @@ export function lookupRate(provider, model, table = PRICE_TABLE) {
         continue;
       if (
         e.match === "haiku" &&
-        /(?:^|[.:/])(?:claude-)?haiku-(?:[5-9]|\d{2,})(?:[.-]|$)/u.test(m) &&
+        haikuVersion &&
+        // The legacy rate covers Haiku 4.5 and its dated IDs. Other
+        // versioned minors and later majors need their own price.
+        (Number(haikuVersion[1]) >= 5 ||
+          (haikuVersion[1] === "4" &&
+            haikuVersion[2] !== undefined &&
+            haikuVersion[2] !== "5")) &&
         !e.explicitOverride
       )
         continue;

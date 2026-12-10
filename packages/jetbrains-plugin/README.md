@@ -2,9 +2,13 @@
 
 ## Release compatibility
 
-Plugin **0.4.233** recommends `chainlesschain@0.166.183`. Install with `npm i -g chainlesschain@0.166.183 --registry https://registry.npmjs.org`, restart the IDE, and run Doctor. The paired CLI can retry an LK response timeout before visible output and reduces repeated reads during file delivery. [Marketplace versions](https://plugins.jetbrains.com/plugin/32208-chainlesschain-ide/versions)
+Plugin **0.4.234** recommends `chainlesschain@0.166.184`. Install with `npm i -g chainlesschain@0.166.184 --registry https://registry.npmjs.org`, restart the IDE, and run Doctor. The paired CLI can retry eligible early LK errors and return candidate diagnostics earlier during file delivery. [Marketplace versions](https://plugins.jetbrains.com/plugin/32208-chainlesschain-ide/versions)
 
 ## Current Marketplace release
+
+JetBrains **0.4.233** pairs with public CLI **0.166.183**. [Verified download](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1234995) · [Publication evidence](https://github.com/longfa/chainlesschain/blob/main/docs/research/cli/evidence/release183-public/publication.json)
+
+## Previous public release 0.4.231
 
 JetBrains **0.4.231** is listed and its download has been verified. [JetBrains public download](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1233689)
 

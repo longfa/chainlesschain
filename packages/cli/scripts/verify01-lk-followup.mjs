@@ -24,6 +24,8 @@ export const LK_BEHAVIOR_CONTRAST_POLICY =
   "source-verified-behavioral-controls-v8";
 export const LK_FIXTURE_VERDICT_POLICY =
   "source-verified-behavioral-controls-v9";
+export const LK_BEHAVIOR_PREFLIGHT_POLICY =
+  "source-verified-behavioral-controls-v10";
 export const LK_FOLLOWUP_BUDGETS = Object.freeze({
   modelTurns: 40,
   physicalRequests: 48,
@@ -173,7 +175,9 @@ export function lkFollowupBudgets(manifest, provider) {
             LK_DELIVERY_FIXTURE_POLICY,
             LK_BEHAVIOR_REPLAY_POLICY,
             LK_BEHAVIOR_CONTRAST_POLICY,
-            ...(recoverable ? [LK_FIXTURE_VERDICT_POLICY] : []),
+            ...(recoverable
+              ? [LK_FIXTURE_VERDICT_POLICY, LK_BEHAVIOR_PREFLIGHT_POLICY]
+              : []),
           ]
         : []),
     ].includes(profile.promptPolicy),
@@ -295,6 +299,19 @@ const fixtureVerdictControls = Object.freeze({
     "For each successful fallback, assert both the selected provider call and the exact public result expected from that route. Re-run the assertions mentally against a route that ignores the failure type or returns a constant value.",
 });
 
+const behaviorPreflightControls = Object.freeze({
+  "verify-01":
+    "Keep endpoint and model identity fixed except for the endpoint under comparison. Inspect the profile's window provenance, documented limits and runtime verification. A returned generic or provider-default planning estimate is marked assumed and does not establish a documented or verified window.",
+  "verify-04":
+    "For aggregation, enumerate the token fields from each request row and add like fields using the actual accounting contract. Independently check totals and request count before deriving billing expectations.",
+  "verify-09":
+    "Use a fresh history snapshot for each branch or rewind assertion because retaining a prefix changes the store. Exercise real compaction and rewind against a correctly attributed item and an otherwise identical item with mismatched source evidence.",
+  "verify-16":
+    "Validate a stable source first. For concurrent replacement, use a deterministic filesystem hook during a single observation, while its handle is still open. A rename between two completed observations does not exercise this boundary. Assert the actual verification decision.",
+  "verify-35":
+    "Exercise a real terminal admission or workflow error and a transient provider error through the same public fallback path. Keep the backup available in both cases. Assert that the terminal error is preserved and the backup is never invoked, including the wrapped-cause case when the public classifier supports it.",
+});
+
 export function lkFollowupGuidance(manifest, provider, taskId, sampleKind) {
   if (!lkFollowupBudgets(manifest, provider)) return "";
   const original = `\nFollow-up execution policy ${manifest.lkFollowup.id} (a separate cohort; historical results are unchanged).
@@ -309,8 +326,10 @@ ${controls[taskId] || "Cover every stated behavior using source-verified positiv
     sampleKind === "first-run"
       ? "\nFor this independent first run, establish one working positive fixture from the source before composing the edge cases. Trace its real call path and fixture dependencies before reusing it for each rejection check."
       : "";
-  const fixtureVerdict =
-    manifest.lkFollowup.promptPolicy === LK_FIXTURE_VERDICT_POLICY;
+  const fixtureVerdict = [
+    LK_FIXTURE_VERDICT_POLICY,
+    LK_BEHAVIOR_PREFLIGHT_POLICY,
+  ].includes(manifest.lkFollowup.promptPolicy);
   const behaviorContrast =
     fixtureVerdict ||
     manifest.lkFollowup.promptPolicy === LK_BEHAVIOR_CONTRAST_POLICY;
@@ -355,7 +374,12 @@ ${controls[taskId] || "Cover every stated behavior using source-verified positiv
   const fixtureVerdictReadback = fixtureVerdict
     ? `\n${fixtureVerdictControls[taskId] ?? "Check expected totals from the actual fixture rows and fields before asserting the aggregated result. If candidate preflight returns a failing line, inspect the current saved file and reproduce the positive fixture before making further edits."}`
     : "";
-  return `${original}${requirementReadback}${sourceFixtureReadback}${deliveryFixtureReadback}${behaviorReplayReadback}${contrastReadback}${fixtureVerdictReadback}
+  const behaviorPreflightReadback =
+    manifest.lkFollowup.promptPolicy === LK_BEHAVIOR_PREFLIGHT_POLICY &&
+    behaviorPreflightControls[taskId]
+      ? `\n${behaviorPreflightControls[taskId]}`
+      : "";
+  return `${original}${requirementReadback}${sourceFixtureReadback}${deliveryFixtureReadback}${behaviorReplayReadback}${contrastReadback}${fixtureVerdictReadback}${behaviorPreflightReadback}
 
 Candidate readback before delivery:
 - Check each non-local JavaScript identifier against its import or declaration and each import against the deliverable's own directory.

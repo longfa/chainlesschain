@@ -11,6 +11,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed - cc CLI 0.166.184 and IDE pairing (candidate, 2026-12-10)
+
+- Let early LK upstream stream failures and timeouts share one response retry before visible output, tool calls, or usage settlement.
+- Preserve the no-replay boundary when a streaming failure reaches provider fallback.
+- Skip disk writes for identical edits and report zero replacements.
+- Return candidate preflight diagnostics for the current saved files while repair turns remain.
+- Retain separate failure and usage receipts when the opt-in VERIFY01 broker retries an LK response.
+- Keep unlisted Claude Haiku 4 minor generations unpriced while retaining explicit operator rates.
+- Pair CLI 0.166.184 with Open VSX 0.37.220 and JetBrains 0.4.234.
+
 ### Fixed - cc CLI 0.166.183 and IDE pairing (candidate, 2026-12-10)
 
 - Retry an LK response timeout once before any visible output or completed model response, with usage uncertainty retained in the retry record.

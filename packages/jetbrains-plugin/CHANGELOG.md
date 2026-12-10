@@ -1,5 +1,9 @@
 # Changelog — ChainlessChain IDE Bridge (JetBrains)
 
+## [0.4.234] - Candidate
+
+- Pair with CLI 0.166.184 for bounded LK response retries and earlier delivery diagnostics.
+
 ## [0.4.233] - Candidate
 
 - Pair with CLI 0.166.183 for LK response-timeout recovery and focused file delivery.

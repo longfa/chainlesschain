@@ -16,6 +16,8 @@ const diagnostics = Object.freeze({
     "A candidate assertion failed on the original implementation.",
   CANDIDATE_EXECUTION_FAILED:
     "A candidate test raised an error on the original implementation.",
+  CANDIDATE_BEHAVIOR_NOT_DETECTED:
+    "The candidate passes on the original implementation but its assertions do not reject a changed behavior.",
 });
 
 export function candidatePreflightIssue(response, files) {
@@ -112,6 +114,8 @@ export function candidatePreflightPrompt(issue) {
   const hint =
     issue.reason === "authenticated-dispatch-required"
       ? " AgentRouter.dispatch requires an authenticated composition. For an admission-only case inspect the non-dispatching admission API. For dispatch behavior inspect its required inputs and use the project's isolated test fixtures."
-      : "";
+      : issue.code === "CANDIDATE_BEHAVIOR_NOT_DETECTED"
+        ? " Build a working positive fixture and one distinct negative control from the public task. Assert the returned outcome and the effect at the responsible API boundary."
+        : "";
   return `${diagnostics[issue.code]}${hint} Diagnostic: ${JSON.stringify(issue)}. Check the indicated file and fix confirmed test issues once within the same write scope and remaining budget. Independent acceptance has not run.`;
 }

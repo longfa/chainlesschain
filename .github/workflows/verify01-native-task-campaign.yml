@@ -389,12 +389,31 @@ jobs:
       - name: Prepare JetBrains Gradle wrapper
         if: matrix.entry == 'jetbrains' && runner.os != 'Windows'
         run: chmod +x packages/jetbrains-plugin/gradlew
+      - name: Restore versioned JetBrains Gradle dependencies
+        if: matrix.entry == 'jetbrains'
+        uses: actions/cache@v5
+        with:
+          path: |
+            .gradle-native-tasks/wrapper/dists
+            .gradle-native-tasks/caches/modules-2
+            !.gradle-native-tasks/caches/modules-2/**/*.lock
+          key: verify01-jetbrains-gradle-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/jetbrains-plugin/gradle/wrapper/gradle-wrapper.properties', 'packages/jetbrains-plugin/build.gradle.kts', 'packages/jetbrains-plugin/settings.gradle.kts') }}
       - name: Bootstrap exact Gradle
         if: matrix.entry == 'jetbrains'
+        id: native-gradle-bootstrap
         run: >-
           node scripts/lib/verify01-gradle-bootstrap.mjs
+          --configure-project
           --project-dir packages/jetbrains-plugin
           --artifact-dir "${{ runner.temp }}/verify01-native-gradle"
+      - name: Preserve JetBrains dependency preparation evidence
+        if: ${{ always() && steps.native-gradle-bootstrap.outcome != '' && steps.native-gradle-bootstrap.outcome != 'skipped' }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: verify01-native-gradle-${{ matrix.cell_id || matrix.group }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/verify01-native-gradle/
+          if-no-files-found: error
+          retention-days: 14
       - name: Download exact tested JetBrains build when explicitly selected
         if: matrix.entry == 'jetbrains' && inputs.package_set == 'latest'
         env:

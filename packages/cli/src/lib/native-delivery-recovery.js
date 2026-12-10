@@ -128,11 +128,17 @@ export async function createNativeDeliveryRecovery(options, env = process.env) {
   );
   let continuationKind = null;
   let executionRequested = false;
-  let rejectedFile;
+  let rejectedFiles;
   let repairIssuedWithTurns;
   let repairLocation;
   let correctionChecked = false;
   let checkedCorrection = null;
+  const candidateChanged = (files) =>
+    rejectedFiles?.some(
+      (previous) =>
+        files.find((file) => file.path === previous.path)?.digest !==
+        previous.digest,
+    );
   const deliveryCheckpoint = createDeliveryCheckpoint(
     cwd,
     before,
@@ -192,7 +198,11 @@ export async function createNativeDeliveryRecovery(options, env = process.env) {
           )
         )
           return null;
-        rejectedFile = current.files.find((file) => file.path === issue.path);
+        rejectedFiles = current.files.filter(
+          (file) =>
+            issue.code === "CANDIDATE_BEHAVIOR_NOT_DETECTED" ||
+            file.path === issue.path,
+        );
         repairIssuedWithTurns = remaining;
         repairLocation = issue;
         continuationKind = CANDIDATE_PREFLIGHT_CONTINUATION;
@@ -234,12 +244,12 @@ export async function createNativeDeliveryRecovery(options, env = process.env) {
     policy,
     before,
     get correctionPending() {
-      return Boolean(rejectedFile);
+      return Boolean(rejectedFiles?.length);
     },
     shouldCheckEarlyCorrection(remaining, consecutiveReadOnlyRounds) {
       return (
         earlyPreflight &&
-        rejectedFile &&
+        rejectedFiles?.length > 0 &&
         !correctionChecked &&
         remaining === 4 &&
         consecutiveReadOnlyRounds >= 2
@@ -253,15 +263,7 @@ export async function createNativeDeliveryRecovery(options, env = process.env) {
         );
         return sameFiles ? checkedCorrection.verdict : null;
       }
-      const revised = receipt.files.find(
-        (file) => file.path === rejectedFile?.path,
-      );
-      if (
-        correctionChecked ||
-        !revised ||
-        revised.digest === rejectedFile.digest
-      )
-        return null;
+      if (correctionChecked || !candidateChanged(receipt.files)) return null;
       correctionChecked = true;
       const { requestCandidateCorrection } =
         await import("./native-candidate-execution-preflight.js");
@@ -286,7 +288,7 @@ export async function createNativeDeliveryRecovery(options, env = process.env) {
     },
     async checkpoint(remaining, consecutiveReadOnlyRounds) {
       if (
-        rejectedFile &&
+        rejectedFiles?.length > 0 &&
         (remaining === 2 || (earlyPreflight && remaining === 4)) &&
         repairIssuedWithTurns - remaining >= 2 &&
         consecutiveReadOnlyRounds >= 2
@@ -294,14 +296,7 @@ export async function createNativeDeliveryRecovery(options, env = process.env) {
         const current = await verifyDelivery(cwd, before, {
           signal: options.signal,
         });
-        if (
-          current.status === "verified" &&
-          current.files.some(
-            (file) =>
-              file.path === rejectedFile.path &&
-              file.digest === rejectedFile.digest,
-          )
-        ) {
+        if (current.status === "verified" && !candidateChanged(current.files)) {
           const beforeFinalTurn = earlyPreflight && remaining === 2;
           return {
             kind: beforeFinalTurn

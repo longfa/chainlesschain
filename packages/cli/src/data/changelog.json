@@ -3,6 +3,19 @@
   "releases": [
     {
       "productVersion": null,
+      "cliVersion": "0.166.184",
+      "cliVersions": ["0.166.184"],
+      "date": "2026-12-10",
+      "title": "",
+      "sections": [
+        {
+          "heading": "Fixed - cc CLI 0.166.184 and IDE pairing (candidate, 2026-12-10)",
+          "body": "- Let early LK upstream stream failures and timeouts share one response retry before visible output, tool calls, or usage settlement.\n- Preserve the no-replay boundary when a streaming failure reaches provider fallback.\n- Skip disk writes for identical edits and report zero replacements.\n- Return candidate preflight diagnostics for the current saved files while repair turns remain.\n- Retain separate failure and usage receipts when the opt-in VERIFY01 broker retries an LK response.\n- Keep unlisted Claude Haiku 4 minor generations unpriced while retaining explicit operator rates.\n- Pair CLI 0.166.184 with Open VSX 0.37.220 and JetBrains 0.4.234."
+        }
+      ]
+    },
+    {
+      "productVersion": null,
       "cliVersion": "0.166.183",
       "cliVersions": ["0.166.183"],
       "date": "2026-12-10",

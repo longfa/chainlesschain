@@ -137,6 +137,32 @@ describe("llm-pricing — lookupRate", () => {
     });
   });
 
+  it("leaves unknown Haiku 4 minors unpriced for reporting and budget lookup", () => {
+    const provider = "anthropic";
+    const model = "claude-haiku-4-9";
+    for (const known of ["claude-haiku-4-5", "claude-haiku-4-5-20251001"]) {
+      expect(lookupRate(provider, known)).toMatchObject({ in: 1, out: 5 });
+    }
+    for (const unknown of [
+      model,
+      "us.anthropic.claude-haiku-4-9-20251001-v1:0",
+    ]) {
+      expect(lookupRate(provider, unknown)).toBeNull();
+      expect(
+        estimateCost({
+          provider,
+          model: unknown,
+          inputTokens: 1000,
+          outputTokens: 1000,
+        }),
+      ).toMatchObject({ matched: false, free: false, rate: null });
+    }
+    const table = mergePricing({
+      anthropic: [{ match: "haiku", in: 2, out: 7 }],
+    });
+    expect(lookupRate(provider, model, table)).toMatchObject({ in: 2, out: 7 });
+  });
+
   it("prices Doubao Seed 2.0 above the generic seed fallback", () => {
     // doubao-seed-2-0-lite-260215 must hit the 2.0 lite rate (out 0.5), not the
     // generic "seed" 0.28 that underprices 2.0 output by ~2x.

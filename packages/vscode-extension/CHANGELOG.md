@@ -1,5 +1,9 @@
 # Changelog — ChainlessChain IDE Bridge (VS Code)
 
+## [0.37.220] - Candidate
+
+- Pair with CLI 0.166.184 for bounded LK response retries and earlier delivery diagnostics.
+
 ## [0.37.219] - Candidate
 
 - Pair with CLI 0.166.183 for LK response-timeout recovery and focused file delivery.

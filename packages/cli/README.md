@@ -1,5 +1,11 @@
 # chainlesschain CLI
 
+## CLI 0.166.184 and IDE pairing
+
+This package is **0.166.184**. Install it with `npm i -g chainlesschain@0.166.184 --registry https://registry.npmjs.org`, restart the host, and run `cc doctor`. The matching extensions are Open VSX **0.37.220** and JetBrains **0.4.234**. IDE publication follows npm readback.
+
+Early LK upstream errors and response timeouts share one retry before the CLI receives output, a tool call, or usage settlement. Identical edits leave the file intact and report zero replacements. Opted-in VERIFY01 sessions return the candidate's current preflight failure while repair turns remain. Targeted native retests passed `verify-23` and `verify-05`. The candidate for `verify-01` still failed independent acceptance. Release limits are **NOT_PAID_READY / NOT_ADMITTED / HOLD** for automatic promotion. [VERIFY01 findings](https://github.com/longfa/chainlesschain/blob/main/docs/research/cli/verify01-lk-public183-20261210/failure-summary.md)
+
 ## CLI 0.166.183 and IDE pairing
 
 This package is **0.166.183**. Install it with `npm i -g chainlesschain@0.166.183 --registry https://registry.npmjs.org`, restart the host, and run `cc doctor`. Open VSX **0.37.219** and JetBrains **0.4.233** are the matching versions, with IDE publication following CLI verification. [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.183)

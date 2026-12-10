@@ -21,6 +21,7 @@ import {
   reviewTestSupport,
   runReviewStage,
 } from "./verify01-review-runtime.mjs";
+import { VERIFY01_REVIEW_SPECS } from "./verify01-review-specs.mjs";
 
 const executeFile = promisify(execFile);
 const worker = fileURLToPath(import.meta.url);
@@ -30,6 +31,19 @@ const unreadable = { status: "unavailable" };
 export function candidateExecutionDiagnostic(receipt, files) {
   if (receipt.cleanupFailure) return unreadable;
   if (receipt.pass) return { status: "passed" };
+  if (
+    receipt.stage === "candidate-preflight" &&
+    receipt.failedMutation &&
+    receipt.detail === "candidate tests did not reject the behavioral mutant"
+  ) {
+    // Release the verdict only. The source path, changed code and expected
+    // outcome remain in the operator's disposable review workspace.
+    return {
+      status: "candidate-failed",
+      code: "CANDIDATE_BEHAVIOR_NOT_DETECTED",
+      path: files[0],
+    };
+  }
   const failure = receipt.failure;
   if (failure?.stage !== "candidate") return unreadable;
   const { code, failedTests, fileFailures } = failure;
@@ -149,6 +163,7 @@ export function startNativeCandidatePreflight({
   imageId,
   deadline,
   extract,
+  checkBehavior = false,
 }) {
   if (!files.every((file) => /\.(?:test|spec)\.[cm]?js$/u.test(file)))
     return null;
@@ -171,11 +186,18 @@ export function startNativeCandidatePreflight({
   try {
     fs.mkdirSync(frozen);
     extract(frozen);
+    const review = checkBehavior
+      ? VERIFY01_REVIEW_SPECS.find((entry) => entry.taskId === taskId)
+      : null;
+    if (checkBehavior) assert.ok(review?.sourcePath && review.mutants?.[0]);
     const spec = {
       taskId,
       expectedFiles: files,
       baselineTests: [],
       imageId,
+      ...(review
+        ? { sourcePath: review.sourcePath, mutants: [review.mutants[0]] }
+        : {}),
       testSupport: reviewTestSupport((file) =>
         fs.readFileSync(path.join(frozen, file)),
       ),
@@ -208,9 +230,14 @@ export function startNativeCandidatePreflight({
         requestId = request.id;
         if (recheck) {
           const index = files.indexOf(response.path);
+          assert.ok(index >= 0);
           assert.ok(
-            index >= 0 &&
-              request.files[index]?.digest !== originalFiles[index].digest,
+            response.code === "CANDIDATE_BEHAVIOR_NOT_DETECTED"
+              ? originalFiles.some(
+                  (file, position) =>
+                    request.files[position]?.digest !== file.digest,
+                )
+              : request.files[index]?.digest !== originalFiles[index].digest,
           );
           // The candidate ran in an exited container with /workspace mounted readonly.
           // Only unlink the exact deliverables originally created with wx by this operator.

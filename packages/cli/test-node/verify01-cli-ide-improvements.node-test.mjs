@@ -177,6 +177,41 @@ test("dispatch precondition diagnostic admits only a fixed reason and matching i
   );
 });
 
+test("behavior preflight returns an actionable verdict without exposing the changed source", () => {
+  const file = "packages/cli/__tests__/example.test.js";
+  const receipt = {
+    pass: false,
+    stage: "candidate-preflight",
+    detail: "candidate tests did not reject the behavioral mutant",
+    failedMutation: {
+      name: "operator-only change",
+      sourceSha256: "private digest",
+    },
+  };
+  const safeIssue = {
+    status: "candidate-failed",
+    code: "CANDIDATE_BEHAVIOR_NOT_DETECTED",
+    path: file,
+  };
+  assert.deepEqual(candidateExecutionDiagnostic(receipt, [file]), safeIssue);
+  const { status, ...payload } = safeIssue;
+  assert.deepEqual(
+    candidatePreflightIssue(safeIssue, [{ path: file }]),
+    payload,
+  );
+  assert.equal(status, "candidate-failed");
+  assert.equal(
+    candidateExecutionDiagnostic({ ...receipt, stage: "check" }, [file]).status,
+    "unavailable",
+  );
+  assert.equal(
+    candidateExecutionDiagnostic({ ...receipt, cleanupFailure: "unfenced" }, [
+      file,
+    ]).status,
+    "unavailable",
+  );
+});
+
 test("execution diagnostics are bounded to the original candidate and require operator evidence", () => {
   const file = "packages/cli/__tests__/example.test.js";
   const issue = candidateExecutionDiagnostic(
@@ -248,19 +283,26 @@ test("execution diagnostics are bounded to the original candidate and require op
   const earlyPolicy = "native-delivery-recovery-v5";
   const earlyNative = { ...native, recoveryPolicy: earlyPolicy };
   const earlyEvents = stream([
-    { ...config, policy: earlyPolicy }, repair, result,
+    { ...config, policy: earlyPolicy },
+    repair,
+    result,
   ]);
   for (const entry of ["cli", "vscode", "jetbrains"]) {
     assert.equal(
-      assessNativeGeneration(earlyNative, earlyEvents, entry).passed, true,
+      assessNativeGeneration(earlyNative, earlyEvents, entry).passed,
+      true,
     );
     assert.equal(
-      assessNativeGeneration(earlyNative, events, entry).passed, false,
+      assessNativeGeneration(earlyNative, events, entry).passed,
+      false,
     );
     assert.equal(
       assessNativeGeneration(
-        { ...earlyNative, candidatePreflight: null }, earlyEvents, entry,
-      ).passed, false,
+        { ...earlyNative, candidatePreflight: null },
+        earlyEvents,
+        entry,
+      ).passed,
+      false,
     );
   }
   const currentIssue = {
