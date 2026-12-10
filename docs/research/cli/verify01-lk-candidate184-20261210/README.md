@@ -40,3 +40,11 @@
 | `first-run-darwin-vscode` | 请求 43 和重试 44 均在收到 HTTP 状态前超时。[回执](https://github.com/longfa/chainlesschain/actions/runs/48520327553/artifacts/16397936820)                                                                                                                                         | [Linux VS Code 替代计划 macOS 宿主](https://github.com/longfa/chainlesschain/actions/runs/48528971955) |
 
 Sol 6.1 复测复用同一候选包、冻结项目、实际宿主、入口、请求预算和独立验收标准，使用独立执行标识与按模型校验的请求及用量回执。Sol 6.2 原批次和复测分别统计。发布仍需完成独立验收和发布工作流。[Sol 6.1 清单](../verify01-package-sets/2026-12-10-lk-candidate184-sol61.json)
+
+`verify-34` 的请求 11 和重试 12 均在收到 HTTP 200 后响应超时。Sol 6.1 复测沿用原批次的 Linux CLI 宿主，替代任务计划中的 macOS。[回执](https://github.com/longfa/chainlesschain/actions/runs/48520318174/artifacts/16397937200) · [Sol 6.1 复测](https://github.com/longfa/chainlesschain/actions/runs/48529276309)
+
+## 轮次耗尽
+
+`verify-32` 的 60 次 LK 请求均有完整用量。工具轨迹包含 61 次搜索、47 次读取和 3 次写入。第 54 轮曾收到 Vitest 导入方式的静态预检诊断，第 59 轮提交修订，任务随后以轮次耗尽结束。相同 Linux VS Code 入口已提交 Sol 6.1 复测。[回执](https://github.com/longfa/chainlesschain/actions/runs/48520311439/artifacts/16397404549) · [Sol 6.1 复测](https://github.com/longfa/chainlesschain/actions/runs/48531566368)
+
+CLI 原先用完整命中列表、上下文片段和分页游标判断搜索是否重复。同一命中在改变上下文宽度或页大小后被记成新证据，混有新命中的批次又会清零计数。修复后按文件与具体匹配位置及内容记录证据，混合批次保留已累计的重复次数。对原始工具结果重放到第一次写入，原实现没有请求恢复，修复后第 28、33 和 35 轮完成时触发恢复。相关本地回归 134 项通过，真实入口与发布检查待重跑。

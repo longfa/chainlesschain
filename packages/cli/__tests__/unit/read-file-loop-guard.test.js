@@ -46,6 +46,54 @@ function fixture({ maxChars = 2600 } = {}) {
 }
 
 describe("ReadFileLoopGuard recovery", () => {
+  it("recognizes the same search hits across result caps and context widths", () => {
+    const guard = new ReadFileLoopGuard();
+    const first = { offset: 9401, line: 275, column: 1, text: "drawPreview" };
+    const second = { offset: 9555, line: 280, column: 4, text: "drawPreview" };
+    const additional = {
+      offset: 9800,
+      line: 290,
+      column: 6,
+      text: "drawPreview",
+    };
+    const search = (matches, contextChars, nextOffset) =>
+      guard.record(
+        "search_files",
+        {
+          path: "/work/view.js",
+          nextOffset,
+          matches: matches.map((match) => ({
+            ...match,
+            context: ".".repeat(contextChars),
+            nextRead: { offset: match.line, limit: contextChars },
+          })),
+        },
+        false,
+        { pattern: "drawPreview", contextChars, maxMatches: matches.length },
+      );
+
+    guard.startBatch();
+    search([first, second], 1000, null);
+    guard.finishBatch();
+    guard.startBatch();
+    search([first], 220, 9426);
+    guard.finishBatch();
+    guard.startBatch();
+    search([second], 500, null);
+    search([additional], 500, null);
+    guard.finishBatch();
+    expect(guard.takeRecoveryTurn()).toBe(false);
+    guard.startBatch();
+    search([first, additional], 50, 9900);
+    guard.finishBatch();
+    expect(guard.takeRecoveryTurn()).toBe(true);
+
+    guard.startBatch();
+    search([{ ...additional, offset: 9990, line: 298 }], 500, null);
+    guard.finishBatch();
+    expect(guard.repeatCount).toBe(0);
+  });
+
   it("recognizes repeated bad search options across terms while preserving new evidence and corrected searches", () => {
     const guard = new ReadFileLoopGuard();
     const search = (pattern, contextChars, matches) => {

@@ -8,6 +8,7 @@ import {
 } from "./retained-context-preview.js";
 const MAX_FILES = 12;
 const MAX_UNDELIVERED_READS = 6;
+const MAX_DELIVERY_SEARCH_OBSERVATIONS = 256;
 const DELIVERY_RETRY_LINES = 20;
 const DELIVERY_RETRY_MAX_CHARS = 6000;
 
@@ -38,33 +39,46 @@ function rereadFingerprint(span, restoring) {
   );
 }
 
-function deliverySearchFingerprint(args, result) {
-  if (!args || typeof result?.path !== "string") return null;
-  let observation;
+function deliverySearchObservations(args, result) {
+  if (!args || typeof result?.path !== "string") return [];
+  let observations;
   if (result.code === "ERR_TEXT_SEARCH_OPTIONS" && result.invalidOption) {
     // Changing the search term cannot repair the same invalid option.
-    observation = [
-      result.code,
-      result.invalidOption,
-      args[result.invalidOption],
+    observations = [
+      [result.code, result.invalidOption, args[result.invalidOption]],
     ];
   } else if (!result.error && Array.isArray(result.matches)) {
-    // Ignore per-call telemetry; distinct misses can establish distinct facts.
-    observation = [
-      result.path,
-      result.matches.length
-        ? result.matches
-        : [
+    const file =
+      process.platform === "win32" ? result.path.toLowerCase() : result.path;
+    const encoding = args.encoding ?? "utf8";
+    // A different page boundary or amount of surrounding context can show
+    // the same match again. Track each source match so overlapping result
+    // pages cannot turn previously seen evidence into progress.
+    observations = result.matches.length
+      ? result.matches.map(({ offset, line, column, text }) => [
+          "match",
+          file,
+          encoding,
+          offset,
+          line,
+          column,
+          text,
+        ])
+      : [
+          [
+            "miss",
+            file,
+            encoding,
             args.pattern,
             args.regex === true,
             args.caseSensitive === true,
             args.offset ?? 0,
-            args.encoding ?? "utf8",
           ],
-      result.nextOffset,
-    ];
-  } else return null;
-  return createHash("sha256").update(JSON.stringify(observation)).digest("hex");
+        ];
+  } else return [];
+  return observations.map((observation) =>
+    createHash("sha256").update(JSON.stringify(observation)).digest("hex"),
+  );
 }
 
 /** Per-run read coverage and recovery, independent of compacted transcripts. */
@@ -583,14 +597,20 @@ export class ReadFileLoopGuard {
     // pause and prevent read_file from ever becoming available again.
     if (isToolRecoveryPaused(result)) return;
     if (tool === "search_files" && this.batch && deliverySearchArgs) {
-      const fingerprint = deliverySearchFingerprint(deliverySearchArgs, result);
-      if (!fingerprint) return;
-      if (this.deliverySearches.has(fingerprint)) {
+      const observations = deliverySearchObservations(
+        deliverySearchArgs,
+        result,
+      );
+      if (observations.length === 0) return;
+      const unseen = observations.filter(
+        (key) => !this.deliverySearches.has(key),
+      );
+      if (unseen.length === 0) {
         this.batch.repeatedSearch = true;
       } else {
         this.batch.freshSearch = true;
-        this.deliverySearches.add(fingerprint);
-        if (this.deliverySearches.size > 64)
+        for (const key of unseen) this.deliverySearches.add(key);
+        while (this.deliverySearches.size > MAX_DELIVERY_SEARCH_OBSERVATIONS)
           this.deliverySearches.delete(
             this.deliverySearches.values().next().value,
           );
@@ -686,8 +706,13 @@ export class ReadFileLoopGuard {
       }
     } else {
       if (this.batch.duplicates) this.repeatedBatches++;
-      if (this.batch.freshSearch) this.repeatedSearchBatches = 0;
-      else if (this.batch.repeatedSearch) this.repeatedSearchBatches++;
+      // Keep an existing repeat count across mixed search batches. A fresh
+      // focused search can resume progress without erasing repeated work in
+      // the same batch.
+      if (this.batch.freshSearch && !this.batch.repeatedSearch)
+        this.repeatedSearchBatches = 0;
+      else if (this.batch.repeatedSearch && !this.batch.freshSearch)
+        this.repeatedSearchBatches++;
       // New search findings reset a search loop, not a duplicate read loop.
       this.recoveryOfferedAt = Math.min(
         this.recoveryOfferedAt,
