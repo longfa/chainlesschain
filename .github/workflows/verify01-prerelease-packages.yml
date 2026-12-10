@@ -117,6 +117,7 @@ jobs:
       - name: Package VS Code candidate
         working-directory: packages/vscode-extension
         run: |
+          npm run test:unit
           npm run check:agent-sdk
           node scripts/sync-elicitation-schema.mjs --check
           npx --yes @vscode/vsce@3.9.2 package --no-dependencies --out "../../release-candidates/chainlesschain-ide-$(node -p "require('./package.json').version").vsix"
