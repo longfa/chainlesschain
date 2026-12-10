@@ -74,7 +74,7 @@ features:
     link: /chainlesschain/desktop-model-governance
   - icon: 🧑‍💻
     title: CLI 和 IDE 配套版本
-    details: "Open VSX 0.37.219 推荐 CLI 0.166.183。JetBrains 配套状态见升级说明。"
+    details: "Open VSX 0.37.219 和 JetBrains 0.4.233 均推荐 CLI 0.166.183。"
     link: /chainlesschain/cli-ide-update-2026-12-10-183
   - icon: 🔐
     title: 安全优先
@@ -102,7 +102,7 @@ features:
 
 ## 当前公开版本（2026-12-10）
 
-CLI **0.166.183** 和 Open VSX **0.37.219** 已公开并完成下载核验。Open VSX 推荐 CLI **0.166.183**。CLI 在尚无可见输出的 LK 响应超时后重试符合条件的请求，并恢复重复搜索和读取造成的文件交付停滞。
+CLI **0.166.183**、Open VSX **0.37.219** 和 JetBrains **0.4.233** 均已公开并完成下载核验。两个插件都推荐 CLI **0.166.183**。CLI 在尚无可见输出的 LK 响应超时后重试符合条件的请求，并恢复重复搜索和读取造成的文件交付停滞。
 
 VERIFY01 在 CLI **0.166.182** 上合并替代宿主补跑后通过 **27/45**，正式任务 **24/36**，独立首次运行 **3/9**。 [逐项结果](https://github.com/longfa/chainlesschain/blob/06ea303477d5137af69ef0e220107214ffd95812/docs/research/cli/verify01-lk-public182-20261209/failure-summary.md) · [升级指南](/chainlesschain/cli-ide-update-2026-12-10-183)
 

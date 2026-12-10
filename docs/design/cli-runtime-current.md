@@ -2,7 +2,7 @@
 
 ## 2026-12-10 当前公开运行时
 
-CLI **0.166.183** 和 Open VSX **0.37.219** 已公开并完成下载核验。CLI 可重试尚未交付可见内容的 LK 响应超时，并在文件交付停滞时暂停重复读取和搜索。 [运行时设计](./release-runtime-update-2026-12-10-183) · [用户升级指南](https://docs.chainlesschain.com/chainlesschain/cli-ide-update-2026-12-10-183.html)
+CLI **0.166.183**、Open VSX **0.37.219** 和 JetBrains **0.4.233** 均已公开并完成下载核验。两个插件都推荐 CLI **0.166.183**。CLI 可重试尚未交付可见内容的 LK 响应超时，并在文件交付停滞时暂停重复读取和搜索。 [运行时设计](./release-runtime-update-2026-12-10-183) · [用户升级指南](https://docs.chainlesschain.com/chainlesschain/cli-ide-update-2026-12-10-183.html)
 
 ## 2026-12-09 历史公开运行时
 

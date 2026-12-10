@@ -2,7 +2,7 @@
 
 ## 概述
 
-CLI **0.166.183** 已通过 GitHub Actions OIDC 发布，公开下载包与发布制品的 SHA-256 和 SHA-512 一致。Open VSX **0.37.219** 已公开并核对下载包，推荐 CLI **0.166.183**。JetBrains **0.4.233** 已通过三平台宿主测试并上传，等待商店公开上架。 [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.183) · [CLI 回读](https://github.com/longfa/chainlesschain/actions/runs/48459369548) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.219) · [JetBrains 发布记录](https://github.com/longfa/chainlesschain/actions/runs/48459446712)
+CLI **0.166.183**、Open VSX **0.37.219** 和 JetBrains **0.4.233** 均已公开并完成下载核验。两个插件都推荐 CLI **0.166.183**。npm 下载包的 SHA-256 和 SHA-512 与发布制品一致，JetBrains 商店包内 637 项与正式构建一致。 [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.183) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.219) · [JetBrains Marketplace](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1234995) · [发布核验](https://github.com/longfa/chainlesschain/blob/main/docs/research/cli/evidence/release183-public/publication.json)
 
 ## 使用示例
 

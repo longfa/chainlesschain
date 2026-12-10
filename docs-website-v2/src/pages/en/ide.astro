@@ -287,7 +287,7 @@ const VSCODE_VSIX_URL = `https://open-vsx.org/api/chainlesschain/chainlesschain-
             [
               "Sync",
               "CLI and channel status",
-              `npm latest is chainlesschain@${CLI_VERSION} at commit ${CLI_RELEASE_COMMIT}. Exact-commit CLI CI/Strict, including Linux ARM64 Strict, and npm OIDC publication with public readback succeeded. Open VSX ${VSCODE_VERSION} and JetBrains ${JETBRAINS_VERSION} are both public; Microsoft Marketplace is not published.`,
+              `npm latest is chainlesschain@${CLI_VERSION} at commit ${CLI_RELEASE_COMMIT}. ${releaseStatus.npmLatestGateStatus} npm OIDC publication and public verification succeeded. Open VSX ${VSCODE_VERSION} and JetBrains ${JETBRAINS_VERSION} are public. Microsoft Marketplace publication remains pending.`,
             ],
             [
               "Complete",

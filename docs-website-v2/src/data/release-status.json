@@ -10,7 +10,7 @@
   "npmLatestGateStatus": "CLI CI and CLI Strict Sandbox passed on Linux and Windows for the exact release commit. The npm gate records the macOS runner capacity deferral for both workflows.",
   "cliReleaseGateConclusion": "success",
   "sourceCandidateCommit": "b8922b06be1f1aedc864b2da8bba55b0a74f3164",
-  "sourceHeadCommit": "b8922b06be1f1aedc864b2da8bba55b0a74f3164",
+  "sourceHeadCommit": "89f6cf3bbebd811bafb85164b2e51460416f3ed2",
   "documentedDesktopCommit": "93917e15d6fd65a4a0147f2e5b5aace1bc87294a",
   "postReleaseDesktopGovernanceCommit": "3fa3a4b258bbcb60b23b4298cec375661ad6f410",
   "sourceMainStatus": "The CLI retries eligible LK response timeouts once, preserves completed tool results, and steers stalled file delivery away from repetitive reads and searches.",
@@ -27,7 +27,7 @@
   "openVsxDownloadsMilestone": "80,000+",
   "openVsxDownloadsDisplayZh": "8 万+",
   "openVsxDownloadsDisplayEn": "80K+",
-  "jetBrainsMarketplaceVersion": "0.4.232",
+  "jetBrainsMarketplaceVersion": "0.4.233",
   "sourceJetBrainsVersion": "0.4.233",
   "vsCodeReleaseCommit": "b8922b06be1f1aedc864b2da8bba55b0a74f3164",
   "lastFullyGatedVsCodeVersion": "0.37.219",
@@ -36,8 +36,8 @@
   "contextMemoryKernelVersion": "0.1.12",
   "personalDataHubVersion": "0.4.66",
   "coreDbVersion": "0.1.5",
-  "jetBrainsRecommendedCliVersion": "0.166.182",
-  "jetBrainsReleaseCommit": "1ca0bf16044c3261f887034f0356461cb7ac0840",
+  "jetBrainsRecommendedCliVersion": "0.166.183",
+  "jetBrainsReleaseCommit": "b8922b06be1f1aedc864b2da8bba55b0a74f3164",
   "unpublishedCliVersions": [
     "0.166.23",
     "0.166.27",
@@ -55,8 +55,8 @@
     "0.166.134",
     "0.166.137"
   ],
-  "jetBrainsCandidateStatus": "JetBrains 0.4.233 passed the host tests and was uploaded. Public listing is pending.",
-  "jetBrainsCandidateStatusZh": "JetBrains 0.4.233 已通过宿主测试并上传，等待商店公开上架。",
+  "jetBrainsCandidateStatus": "JetBrains 0.4.233 is public. The marketplace download matches the contents of the release build.",
+  "jetBrainsCandidateStatusZh": "JetBrains 0.4.233 已公开，商店下载包与正式制品的包内内容一致。",
   "sourceSessionCoreVersion": "0.3.27",
   "sourcePersonalDataHubVersion": "0.4.66",
   "productVersion": "v5.0.3.145",
@@ -65,7 +65,7 @@
   "jetBrainsCandidateVersion": "0.4.233",
   "jetBrainsCandidateRecommendedCliVersion": "0.166.183",
   "jetBrainsCandidateCommit": "b8922b06be1f1aedc864b2da8bba55b0a74f3164",
-  "jetBrainsPublicationStatus": "uploaded_public_listing_pending",
+  "jetBrainsPublicationStatus": "public-verified",
   "taskRetestStatus": "COMPLETE_VERIFIED_HISTORICAL_PUBLIC140_CORRECTED_ROUND",
   "taskRetestRecords": 45,
   "taskRetestNewAccepted": 1,
@@ -74,7 +74,7 @@
   "remainingUnaccepted": 4,
   "releaseEvidence": "https://github.com/longfa/chainlesschain/actions/runs/48459369548",
   "taskEvidence": "https://github.com/chainlesschain/chainlesschain/blob/df9295e33ad04aec0aa74cab4dd242766d5556a4/docs/research/cli/verify01-36-plus-9-task-list.md",
-  "sourceSnapshotStatus": "CLI 0.166.183 and Open VSX 0.37.219 are publicly available and verified. Open VSX recommends CLI 0.166.183. JetBrains 0.4.233 was uploaded and awaits public listing.",
+  "sourceSnapshotStatus": "CLI 0.166.183, Open VSX 0.37.219, and JetBrains 0.4.233 are publicly available and verified. Both extensions recommend CLI 0.166.183.",
   "currentReleaseModelTaskRetest": "OFFLINE_REGRESSION_ONLY",
   "verify01PaidRetest": {
     "cliVersion": "0.166.182",
@@ -143,7 +143,7 @@
       "receiptUrl": "https://github.com/chainlesschain/chainlesschain/blob/08ffc589ec0f0c7ad5af87eb54c5efcce739a2f9/docs/research/cli/evidence/release108-public/publication.json"
     }
   },
-  "jetBrainsUpdateId": 1234840,
+  "jetBrainsUpdateId": 1234995,
   "historicalTaskRetestRelease": "0.166.138",
   "upgradeGuide": "https://docs.chainlesschain.com/chainlesschain/cli-ide-update-2026-12-10-183.html",
   "recoveryGuide": "https://docs.chainlesschain.com/chainlesschain/agent-input-and-recovery.html",
@@ -307,7 +307,7 @@
   },
   "documentationReview": {
     "checkedAt": "2026-12-10",
-    "sourceCommit": "b8922b06be1f1aedc864b2da8bba55b0a74f3164",
+    "sourceCommit": "89f6cf3bbebd811bafb85164b2e51460416f3ed2",
     "evidenceUrl": "https://github.com/longfa/chainlesschain/blob/main/docs/research/cli/evidence/release183-public/publication.json"
   },
   "release129Channels": {
@@ -936,8 +936,8 @@
       "zipEntryContentsIdentical": true
     }
   },
-  "jetBrainsPublicRecommendedCliVersion": "0.166.182",
-  "jetBrainsCandidatePublicationStatus": "uploaded_public_listing_pending",
+  "jetBrainsPublicRecommendedCliVersion": "0.166.183",
+  "jetBrainsCandidatePublicationStatus": "public-verified",
   "release167Channels": {
     "cli": {
       "version": "0.166.167",

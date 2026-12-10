@@ -1,5 +1,9 @@
 # ChainlessChain 设计文档网站
 
+## 2026-12-10 网站与文档同步
+
+CLI **0.166.183**、Open VSX **0.37.219** 和 JetBrains **0.4.233** 均已公开并完成下载核验。两个插件都推荐 CLI **0.166.183**。运行时设计覆盖 LK 超时重试、重复读取和搜索的恢复、工作日志去重，以及独立验收与轮次配置。正式发布提交为 `b8922b06be`。 [用户升级指南](https://docs.chainlesschain.com/chainlesschain/cli-ide-update-2026-12-10-183.html) · [运行时设计](https://design.chainlesschain.com/release-runtime-update-2026-12-10-183.html) · [发布核验](https://github.com/longfa/chainlesschain/blob/main/docs/research/cli/evidence/release183-public/publication.json)
+
 ## 2026-12-09 网站与文档同步
 
 设计文档按主线 `2370a82ce3` 和正式发布提交 `1ca0bf1604` 核对，覆盖 LK 请求重试、读取停滞恢复、上下文压缩、SSH 部署和工作记录按需检索。CLI **0.166.182** 与 Open VSX **0.37.218** 已公开核验。JetBrains **0.4.232** 已公开并完成下载核验。 [运行时设计](https://design.chainlesschain.com/release-runtime-update-2026-12-09-182.html) · [用户升级指南](https://docs.chainlesschain.com/chainlesschain/cli-ide-update-2026-12-09-182.html)

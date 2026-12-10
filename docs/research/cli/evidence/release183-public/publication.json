@@ -1,5 +1,5 @@
 {
-  "observedAt": "2026-12-10T04:03:40.532Z",
+  "observedAt": "2026-12-10T05:19:22.057Z",
   "cli": {
     "status": "verified-public",
     "version": "0.166.183",
@@ -95,7 +95,7 @@
       }
     },
     "jetbrains": {
-      "status": "uploaded-public-listing-pending",
+      "status": "verified-public",
       "version": "0.4.233",
       "recommendedCli": "0.166.183",
       "source": "b8922b06be1f1aedc864b2da8bba55b0a74f3164",
@@ -159,6 +159,15 @@
         "reason": "version-not-visible",
         "attempts": 12,
         "observedAt": "2026-12-10T04:03:40.532Z"
+      },
+      "public": {
+        "updateId": 1234995,
+        "downloadUrl": "https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1234995",
+        "approved": true,
+        "listed": true,
+        "matchedEntries": 637,
+        "officialArchiveSha256": "1b9582ff09ad89a174de00f36494a27dcc7afe8acb2214b0c6f35a2023d8ba08",
+        "publicArchiveSha256": "eb2fdd42de43a16788d930a856d062c6490c6129f95b04dc9f5e0e5ef5018cd3"
       }
     }
   }
