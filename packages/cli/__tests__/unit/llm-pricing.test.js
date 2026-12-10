@@ -163,6 +163,35 @@ describe("llm-pricing — lookupRate", () => {
     expect(lookupRate(provider, model, table)).toMatchObject({ in: 2, out: 7 });
   });
 
+  it("does not charge the legacy Sonnet rate for an unlisted 4.x minor", () => {
+    const provider = "anthropic";
+    for (const model of [
+      "claude-sonnet-4-20250514",
+      "claude-sonnet-4-5-20250929",
+      "claude-sonnet-4-6",
+    ]) {
+      expect(lookupRate(provider, model)).toMatchObject({ in: 3, out: 15 });
+    }
+    const model = "claude-sonnet-4-7";
+    for (const variant of [
+      model,
+      "us.anthropic.claude-sonnet-4-7-20251001-v1:0",
+    ]) {
+      expect(lookupRate(provider, variant)).toBeNull();
+      expect(
+        estimateCost({ provider, model: variant, inputTokens: 1000 }),
+      ).toMatchObject({ matched: false, rate: null });
+    }
+    const table = mergePricing({
+      anthropic: [{ match: model, in: 2, out: 9 }],
+    });
+    expect(lookupRate(provider, model, table)).toMatchObject({ in: 2, out: 9 });
+    expect(lookupRate("openai", "gpt-5.2")).toMatchObject({
+      in: 1.75,
+      out: 14,
+    });
+  });
+
   it("prices Doubao Seed 2.0 above the generic seed fallback", () => {
     // doubao-seed-2-0-lite-260215 must hit the 2.0 lite rate (out 0.5), not the
     // generic "seed" 0.28 that underprices 2.0 output by ~2x.

@@ -309,6 +309,10 @@ export function lookupRate(provider, model, table = PRICE_TABLE) {
     p === "openai" ? /gpt-5\.\d+/u.exec(m)?.[0] : undefined;
   const haikuVersion =
     /(?:^|[.:/])(?:claude-)?haiku-(\d+)(?:[.-](\d+))?(?=[.:-]|$)/u.exec(m);
+  const sonnet4Revision =
+    p === "anthropic"
+      ? /(?:^|[.:/])(?:claude-)?sonnet-4[.-](\d+)(?=[.:-]|$)/u.exec(m)?.[1]
+      : undefined;
   // Longest pattern first so specific beats generic regardless of table order.
   const sorted = [...entries].sort((a, b) => b.match.length - a.match.length);
   for (const e of sorted) {
@@ -340,6 +344,15 @@ export function lookupRate(provider, model, table = PRICE_TABLE) {
           (haikuVersion[1] === "4" &&
             haikuVersion[2] !== undefined &&
             haikuVersion[2] !== "5")) &&
+        !e.explicitOverride
+      )
+        continue;
+      if (
+        e.match === "sonnet" &&
+        sonnet4Revision &&
+        // An eight-digit suffix on Sonnet 4 identifies a dated snapshot.
+        !/^\d{8}$/u.test(sonnet4Revision) &&
+        !["0", "5", "6"].includes(sonnet4Revision) &&
         !e.explicitOverride
       )
         continue;
