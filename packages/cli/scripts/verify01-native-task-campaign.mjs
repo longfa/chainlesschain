@@ -24,7 +24,7 @@ import {
 import { runtimeRepairBinding } from "./verify01-volcengine-historical-retry.mjs";
 import {
   assertVerify01IdeTurns,
-  LK_BEHAVIOR_PREFLIGHT_POLICY,
+  usesLkBehaviorPreflight,
   lkAgentPlanningFlags,
   lkFollowupGuidance,
   lkPlanningContextWindow,
@@ -1490,9 +1490,9 @@ export async function runNativeCampaign(options) {
                 taskId: task.id,
                 imageId: process.env.CC_VERIFY01_PREFLIGHT_IMAGE_ID,
                 deadline,
-                checkBehavior:
-                  packageManifest.lkFollowup?.promptPolicy ===
-                  LK_BEHAVIOR_PREFLIGHT_POLICY,
+                checkBehavior: usesLkBehaviorPreflight(
+                  packageManifest.lkFollowup?.promptPolicy,
+                ),
                 extract: (target) =>
                   extractNativeArchive(archive, target, deadline),
               });

@@ -26,6 +26,15 @@ export const LK_FIXTURE_VERDICT_POLICY =
   "source-verified-behavioral-controls-v9";
 export const LK_BEHAVIOR_PREFLIGHT_POLICY =
   "source-verified-behavioral-controls-v10";
+export const LK_CANDIDATE_CONTRACT_POLICY =
+  "source-verified-candidate-contracts-v11";
+
+export function usesLkBehaviorPreflight(policy) {
+  return (
+    policy === LK_BEHAVIOR_PREFLIGHT_POLICY ||
+    policy === LK_CANDIDATE_CONTRACT_POLICY
+  );
+}
 export const LK_FOLLOWUP_BUDGETS = Object.freeze({
   modelTurns: 40,
   physicalRequests: 48,
@@ -187,7 +196,11 @@ export function lkFollowupBudgets(manifest, provider) {
             LK_BEHAVIOR_REPLAY_POLICY,
             LK_BEHAVIOR_CONTRAST_POLICY,
             ...(recoverable
-              ? [LK_FIXTURE_VERDICT_POLICY, LK_BEHAVIOR_PREFLIGHT_POLICY]
+              ? [
+                  LK_FIXTURE_VERDICT_POLICY,
+                  LK_BEHAVIOR_PREFLIGHT_POLICY,
+                  LK_CANDIDATE_CONTRACT_POLICY,
+                ]
               : []),
           ]
         : []),
@@ -206,6 +219,11 @@ export function lkFollowupBudgets(manifest, provider) {
   ])
     assert.equal(manifest[field], undefined, "conflicting execution profile");
   // Older manifests and their execution identities retain their original budgets.
+  if (profile.promptPolicy === LK_CANDIDATE_CONTRACT_POLICY)
+    return Object.freeze({
+      ...(sol61 ? LK_SOL61_RUN_BUDGETS : LK_RECOVERABLE_RUN_BUDGETS),
+      incompleteStreamReplay: true,
+    });
   if (sol61) return LK_SOL61_RUN_BUDGETS;
   if (recoverable) return LK_RECOVERABLE_RUN_BUDGETS;
   if (longRun) return LK_LONG_RUN_BUDGETS;
@@ -324,6 +342,33 @@ const behaviorPreflightControls = Object.freeze({
     "Exercise a real terminal admission or workflow error and a transient provider error through the same public fallback path. Keep the backup available in both cases. Assert that the terminal error is preserved and the backup is never invoked, including the wrapped-cause case when the public classifier supports it.",
 });
 
+const candidateContractControls = Object.freeze({
+  "verify-02":
+    "For each exact catalog ID and unknown suffix, compare the public profile fields with the record that supplies them. Check catalog pricing separately if the public profile omits it. Derive the fallback window from the selected provider's default. Use the reported provenance fields to distinguish documented and assumed limits.",
+  "verify-03":
+    "Check both the exact catalog and the ordered pricing patterns for the chosen known and unknown IDs. Dated and undated aliases can differ. Assert the actual matched pattern when testing pattern selection. Keep an observed unsupported match as a product finding.",
+  "verify-04":
+    "Exercise the request-level threshold with a fixture where cache accounting changes which side of the threshold a single request occupies. Compare requests with equal aggregate usage and independently calculate the expected charges.",
+  "verify-06":
+    "Trace the admitted fixture through the actual decomposition call, including its injected model dependency. Confirm the observer is attached to the function the runtime invokes. Keep denied backends in separate tests so a positive fixture failure cannot skip the rejection assertions.",
+  "verify-08":
+    "Trace the public operation that binds a branch history to its parent, then use that binding in the restore path. Compare two admissible parent histories with identical message text to isolate ownership from archive integrity.",
+  "verify-09":
+    "After changing source provenance, rebuild the containing item's own checksum with its public normalizer. Confirm the modified item still projects to the same messages before testing the historical origin check.",
+  "verify-12":
+    "Compare argv as an array of complete tokens. A prompt token may itself contain spaces, quotes or an empty value. Check the behavior for undeclared options separately using the parser's contract.",
+  "verify-19":
+    "Start the test stream with an actual user input before waiting for an approval event. Give each additional turn its own input. Close input after the expected exchange, and settle pending work on timeout. Assert that the request was observed before asserting the cancellation result.",
+  "verify-21":
+    "Use an orphan in the storage format recognized by the repository's shard collector. First establish that the write-capable fixture recognizes it, then compare the same prepared state before and after shadow reads.",
+  "verify-27":
+    "Check the constructor dependency names and callback arguments against the real host call site. Capture a genuine persisted question identity by exercising the supported save path before testing exact resend and mismatches.",
+  "verify-30":
+    "Read the frame and fallback canvas accounting for each supported animation container. Distinguish fixtures that count frames from those that count an additional canvas, and calculate the full decoded total before asserting either boundary.",
+  "verify-35":
+    "Separate a public fallback decision from the narrower predicate for terminal runtime failures. Check the same error type consistently across cases. Configure a backup that would succeed so an unintended second request is observable.",
+});
+
 export function lkFollowupGuidance(manifest, provider, taskId, sampleKind) {
   if (!lkFollowupBudgets(manifest, provider)) return "";
   const original = `\nFollow-up execution policy ${manifest.lkFollowup.id} (a separate cohort; historical results are unchanged).
@@ -341,6 +386,7 @@ ${controls[taskId] || "Cover every stated behavior using source-verified positiv
   const fixtureVerdict = [
     LK_FIXTURE_VERDICT_POLICY,
     LK_BEHAVIOR_PREFLIGHT_POLICY,
+    LK_CANDIDATE_CONTRACT_POLICY,
   ].includes(manifest.lkFollowup.promptPolicy);
   const behaviorContrast =
     fixtureVerdict ||
@@ -387,11 +433,16 @@ ${controls[taskId] || "Cover every stated behavior using source-verified positiv
     ? `\n${fixtureVerdictControls[taskId] ?? "Check expected totals from the actual fixture rows and fields before asserting the aggregated result. If candidate preflight returns a failing line, inspect the current saved file and reproduce the positive fixture before making further edits."}`
     : "";
   const behaviorPreflightReadback =
-    manifest.lkFollowup.promptPolicy === LK_BEHAVIOR_PREFLIGHT_POLICY &&
+    usesLkBehaviorPreflight(manifest.lkFollowup.promptPolicy) &&
     behaviorPreflightControls[taskId]
       ? `\n${behaviorPreflightControls[taskId]}`
       : "";
-  return `${original}${requirementReadback}${sourceFixtureReadback}${deliveryFixtureReadback}${behaviorReplayReadback}${contrastReadback}${fixtureVerdictReadback}${behaviorPreflightReadback}
+  const candidateContractReadback =
+    manifest.lkFollowup.promptPolicy === LK_CANDIDATE_CONTRACT_POLICY &&
+    candidateContractControls[taskId]
+      ? `\n${candidateContractControls[taskId]} Recheck assertions on the same object for conflicting expected values.`
+      : "";
+  return `${original}${requirementReadback}${sourceFixtureReadback}${deliveryFixtureReadback}${behaviorReplayReadback}${contrastReadback}${fixtureVerdictReadback}${behaviorPreflightReadback}${candidateContractReadback}
 
 Candidate readback before delivery:
 - Check each non-local JavaScript identifier against its import or declaration and each import against the deliverable's own directory.
