@@ -55,6 +55,8 @@ CLI 原先用完整命中列表、上下文片段和分页游标判断搜索是�
 
 `verify-33` 下载到正确的 Gradle 分发包，配置项目时连续三次收到 Maven Central HTTP 429，未调用模型。`verify-24` 进入了 JetBrains 任务入口，LK 原请求和重试均未在允许时间内完成。两项需要用修复后候选包复测。[verify-33 准备回执](https://github.com/longfa/chainlesschain/actions/runs/48520311439/artifacts/16400365985) · [verify-24 回执](https://github.com/longfa/chainlesschain/actions/runs/48520311439/artifacts/16399519660)
 
+同批 Linux JetBrains 首次运行和 `verify-24` 都成功完成了 Gradle 配置。两次作业后来因模型响应失败而跳过缓存保存，`verify-33` 随后再次向 Maven Central 请求依赖。工作流改为在 Gradle 配置成功后立即保存同一键的依赖缓存，缓存仍绑定平台、架构和 Gradle 配置文件。[JetBrains 首次运行日志](https://github.com/longfa/chainlesschain/actions/runs/48520311439/job/149080498728) · [verify-24 日志](https://github.com/longfa/chainlesschain/actions/runs/48520311439/job/149082042460)
+
 `verify-09` 的第 38 个请求只收到部分内容、用量上报和 `[DONE]`，缺少 `finish_reason`，因此验收未接收该响应。该样本需要用修复后候选包复测。[回执](https://github.com/longfa/chainlesschain/actions/runs/48520338419/artifacts/16401220696)
 
 合并两项 CLI 修复的候选源码为 `9bfa5db731e9123a05b3637860844cc602b39f99`。该提交重新打包，并运行 Linux、Windows 和 macOS 的 CLI 发布检查。[候选包](https://github.com/longfa/chainlesschain/actions/runs/48534810172) · [CLI CI](https://github.com/longfa/chainlesschain/actions/runs/48534972360) · [CLI Strict Sandbox](https://github.com/longfa/chainlesschain/actions/runs/48534972745)

@@ -391,7 +391,8 @@ jobs:
         run: chmod +x packages/jetbrains-plugin/gradlew
       - name: Restore versioned JetBrains Gradle dependencies
         if: matrix.entry == 'jetbrains'
-        uses: actions/cache@v5
+        id: native-gradle-cache
+        uses: actions/cache/restore@v5
         with:
           path: |
             .gradle-native-tasks/wrapper/dists
@@ -414,6 +415,20 @@ jobs:
           path: ${{ runner.temp }}/verify01-native-gradle/
           if-no-files-found: error
           retention-days: 14
+      - name: Save verified JetBrains Gradle dependencies
+        # Record a successful bootstrap before later model execution can fail.
+        if: >-
+          matrix.entry == 'jetbrains' &&
+          steps.native-gradle-bootstrap.outcome == 'success' &&
+          steps.native-gradle-cache.outputs.cache-hit != 'true' &&
+          steps.native-gradle-cache.outputs.cache-primary-key != ''
+        uses: actions/cache/save@v5
+        with:
+          path: |
+            .gradle-native-tasks/wrapper/dists
+            .gradle-native-tasks/caches/modules-2
+            !.gradle-native-tasks/caches/modules-2/**/*.lock
+          key: ${{ steps.native-gradle-cache.outputs.cache-primary-key }}
       - name: Download exact tested JetBrains build when explicitly selected
         if: matrix.entry == 'jetbrains' && inputs.package_set == 'latest'
         env:
