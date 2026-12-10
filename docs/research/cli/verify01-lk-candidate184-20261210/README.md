@@ -69,8 +69,12 @@ Sol 6.1 的 `verify-26` 和 Linux VS Code 首次运行也收到 HTTP 200，但�
 
 ## Astra 审阅与修复复验
 
-Astra 复核了 13 个已生成但未通过独立验收的候选。Windows VS Code 首次运行对同一属性做了相互矛盾的断言。Sol 6.1 的 `verify-02` 把冻结源码默认的 128,000 令牌上下文写成 256,000。另一个 Windows JetBrains 样本复现了实际计价缺陷，价格目录无条目的 `claude-sonnet-4-7` 套用了 Sonnet 通用费率。修复后该型号返回无匹配费率，已支持型号与显式价格覆写仍可用。计价相关 57 项测试通过，42 个独立行为对照的源码锚点仍可定位。[计价修复](https://github.com/longfa/chainlesschain/commit/41385295ad3e56af262bc5453281c719ca95ac7a)
+Astra 复核了 13 个已生成但未通过独立验收的候选，其中 12 个由候选夹具、断言或覆盖不足导致。Windows VS Code 首次运行对同一属性做了相互矛盾的断言。Sol 6.1 的 `verify-02` 把冻结源码默认的 128,000 令牌上下文写成 256,000。另一个 Windows JetBrains 样本同时暴露了真实计价缺陷和错误对照，价格目录无条目的 `claude-sonnet-4-7` 套用了 Sonnet 通用费率。修复后该型号返回无匹配费率，已支持型号与显式价格覆写仍可用。计价相关 57 项测试通过，42 个独立行为对照的源码锚点仍可定位。[计价修复](https://github.com/longfa/chainlesschain/commit/41385295ad3e56af262bc5453281c719ca95ac7a)
 
 修复搜索停滞后的 Sol 6.2 `verify-32` 已在 Linux VS Code 完成生成和独立验收。包含计价修复的最新产品源码重新打包和验证。IDE 版本和配对元数据沿用已通过的三平台检查。[verify-32 独立验收](https://github.com/longfa/chainlesschain/actions/runs/48558296102/artifacts/16411247879) · [新候选打包](https://github.com/longfa/chainlesschain/actions/runs/48560488423) · [CLI CI](https://github.com/longfa/chainlesschain/actions/runs/48560617534) · [CLI Strict Sandbox](https://github.com/longfa/chainlesschain/actions/runs/48560617837)
 
 新档位 `source-verified-candidate-contracts-v11` 提醒模型核对公开接口字段、实际默认值、真实夹具和同一对象上的断言一致性，同时提供缓冲区内响应提前结束的一次重试。任务和独立验收中的行为对照沿用原标准。Astra 用两份 `verify-02` 失败候选制作人工更正夹具，75 项原基线和 12 项夹具测试均通过。两份夹具各用 3 条断言拒绝了原有行为对照。原始模型成绩保持原记录。
+
+`verify-29` 修复后完成了生成，59 次 LK 请求均有完整用量。独立验收发现候选虚构了模块导出 `createPermissionModeState`，两条测试均在真实 ACK 处理前抛出异常。新档位已增加对真实模块导出和宿主调用方式的核对提示。[生成回执](https://github.com/longfa/chainlesschain/actions/runs/48558305655/artifacts/16413576169) · [独立验收回执](https://github.com/longfa/chainlesschain/actions/runs/48558305655/artifacts/16411719179)
+
+包含 Sonnet 计价修复的候选归档 SHA-256 和三份内部交付物已核验。两种模型的清单都使用 v11，冻结项目和候选包来自 `41385295ad3e56af262bc5453281c719ca95ac7a`。该提交的 CLI Strict Sandbox 已通过，CLI CI 仍在运行。[候选归档](https://github.com/longfa/chainlesschain/actions/runs/48560488423/artifacts/16412374020) · [Sol 6.2 清单](../verify01-package-sets/2026-12-10-lk-candidate184-pricing-recovery.json) · [Sol 6.1 清单](../verify01-package-sets/2026-12-10-lk-candidate184-pricing-recovery-sol61.json) · [冻结项目](../verify01-project-revisions/2026-12-10-lk-candidate184-pricing-recovery.json)

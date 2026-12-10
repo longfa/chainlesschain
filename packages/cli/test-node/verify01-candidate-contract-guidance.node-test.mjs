@@ -59,6 +59,15 @@ for (const [suffix, historicalBudgets] of [
       assert.match(currentGuidance, /provider's default/);
       assert.match(currentGuidance, /conflicting expected values/);
     }
+    const previousPermissionGuidance = lkFollowupGuidance(
+      previous,
+      "lk",
+      "verify-29",
+    );
+    const permissionGuidance = lkFollowupGuidance(current, "lk", "verify-29");
+    assert.doesNotMatch(previousPermissionGuidance, /public exports/);
+    assert.match(permissionGuidance, /public exports and its host call site/);
+    assert.match(permissionGuidance, /conversation state and event fields/);
   });
 }
 

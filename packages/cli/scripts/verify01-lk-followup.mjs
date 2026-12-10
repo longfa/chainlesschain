@@ -363,6 +363,8 @@ const candidateContractControls = Object.freeze({
     "Use an orphan in the storage format recognized by the repository's shard collector. First establish that the write-capable fixture recognizes it, then compare the same prepared state before and after shadow reads.",
   "verify-27":
     "Check the constructor dependency names and callback arguments against the real host call site. Capture a genuine persisted question identity by exercising the supported save path before testing exact resend and mismatches.",
+  "verify-29":
+    "Read the permission mode module's public exports and its host call site before constructing the fixture. Apply acknowledgements through the exported function using the host's actual conversation state and event fields. Establish one accepted acknowledgement, then vary one identity field at a time and separately check an unsuccessful acknowledgement.",
   "verify-30":
     "Read the frame and fallback canvas accounting for each supported animation container. Distinguish fixtures that count frames from those that count an additional canvas, and calculate the full decoded total before asserting either boundary.",
   "verify-35":
