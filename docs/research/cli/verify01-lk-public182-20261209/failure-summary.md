@@ -11,6 +11,22 @@ CLI `0.166.182`、LK `gpt-6.2-sol` 原轮共 45 项，21 项端到端通过，13
 |    5 | `verify-09`、`verify-10`、`verify-33`、`verify-36`、Linux CLI 首次运行 | 候选测试失败点依次为来源断言不符、无效后台代理 ID、PNG 夹具无效、后台任务数量断言不符、定价返回 `null`。产品归因需要对应的控制回放。 [原轮验收](https://github.com/longfa/chainlesschain/actions/runs/48343783012/artifacts/16316449378)                                                                                                                                                                                                 |
 |   11 | macOS CLI 和 VS Code 各 4 项，另有 3 项首次运行                        | macOS arm64 托管作业未获 runner 分配。已在 Linux 和 Windows 提交功能补测。 [作业注释](https://github.com/longfa/chainlesschain/actions/runs/48343783012/job/148487852524) · [Linux CLI](https://github.com/longfa/chainlesschain/actions/runs/48436754349) · [Linux VS Code](https://github.com/longfa/chainlesschain/actions/runs/48436754426) · [Windows JetBrains](https://github.com/longfa/chainlesschain/actions/runs/48436754213) |
 
+## 替代宿主补跑结果
+
+11 个缺证样本改用 Windows 和 Linux 补跑，全部完成生成，6 项通过独立验收。合并补跑后，`0.166.182` 共 **27/45** 项端到端通过，正式任务 **24/36**，首次运行 **3/9**。本轮生成通过 39 项，独立候选验收通过 28 项。
+
+合并补跑后，两轮有 41 项的样本、实际宿主和入口相同。`0.166.181` 候选版通过 27 项，`0.166.182` 通过 25 项。 [上轮逐项记录](../verify01-lk-candidate181-20261207/results.json)
+
+| 计划入口        | 实际宿主 | 通过 | 未通过 |
+| --------------- | -------- | ---: | -----: |
+| macOS CLI       | Linux    |  3/5 |      2 |
+| macOS VS Code   | Linux    |  3/5 |      2 |
+| macOS JetBrains | Windows  |  0/1 |      1 |
+
+- Linux CLI 首次运行的分页断言与实际边界不符。`verify-16` 的候选测试未识别预期行为变化。 [首次运行验收](https://github.com/longfa/chainlesschain/actions/runs/48436754349/artifacts/16352690091) · [verify-16 验收](https://github.com/longfa/chainlesschain/actions/runs/48436754349/artifacts/16351067199)
+- Linux VS Code 首次运行的夹具调用了不存在的 `store.appendMessage`。`verify-26` 的敏感字段投影用例在正向断言失败。 [首次运行验收](https://github.com/longfa/chainlesschain/actions/runs/48436754426/artifacts/16350712255) · [verify-26 验收](https://github.com/longfa/chainlesschain/actions/runs/48436754426/artifacts/16350886923)
+- Windows JetBrains 首次运行的两个候选测试都在合法历史前缀的正向断言处失败，期望 `2`，实际 `null`。 [首次运行验收](https://github.com/longfa/chainlesschain/actions/runs/48436754213/artifacts/16352707064)
+
 ## 下一版修复
 
 - **LK 超时。** CLI 的 LK 请求收到响应头后停滞且尚未交付输出时，可以按 LK 重试间隔再发一次。已经显示的输出和已完成的工具步骤会被保留。失败尝试在重试记录中保留超时和用量未确认状态。离线回放覆盖正文停滞、响应头未到、连续超时和部分响应已显示。
