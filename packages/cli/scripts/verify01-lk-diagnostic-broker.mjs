@@ -203,7 +203,11 @@ function reportedUsage(usage) {
   };
 }
 
-function readStreamUsage(raw, model = LK_BROKER.model) {
+function readStreamUsage(
+  raw,
+  model = LK_BROKER.model,
+  incompleteStreamReplay = false,
+) {
   let usage,
     finish,
     done = false,
@@ -319,6 +323,22 @@ function readStreamUsage(raw, model = LK_BROKER.model) {
   }
   if (upstreamError) throw upstreamError;
   check(!awaitingProviderError, "CHOICES_INVALID");
+  if (
+    incompleteStreamReplay &&
+    modelSeen &&
+    finish === undefined &&
+    toolNames.size === 0 &&
+    (!done || usage !== undefined)
+  ) {
+    // The broker held every frame back. An early EOF or a usage-only
+    // terminator still leaves the request unsettled and its usage unconfirmed.
+    const unconfirmedUsage = reportedUsage(usage);
+    if (usage === undefined || unconfirmedUsage)
+      throw Object.assign(new Error("DIAGNOSTIC_LK_INCOMPLETE_STREAM"), {
+        providerStreamType: "incomplete_stream",
+        reportedUsage: unconfirmedUsage,
+      });
+  }
   check(done && modelSeen, "INCOMPLETE_STREAM");
   check(
     [...toolNames.values()].every((name) => tools.has(name)),
@@ -353,18 +373,27 @@ export function lkDiagnosticStreamUsage(raw, body) {
 export function lkDiagnosticPolicy(budgets) {
   if (budgets?.modelTurns === LK_LONG_RUN_BUDGETS.modelTurns) {
     const recoverable = budgets.providerRetries === 1;
+    const incompleteStreamReplay =
+      recoverable && budgets.incompleteStreamReplay === true;
     const expected = recoverable
       ? budgets.model === undefined
         ? LK_RECOVERABLE_RUN_BUDGETS
         : LK_SOL61_RUN_BUDGETS
       : LK_LONG_RUN_BUDGETS;
-    assert.deepEqual(budgets, expected, "unsupported LK budget profile");
+    assert.deepEqual(
+      budgets,
+      incompleteStreamReplay
+        ? { ...expected, incompleteStreamReplay: true }
+        : expected,
+      "unsupported LK budget profile",
+    );
     return Object.freeze({
       ...LK_BROKER,
       model: expected.model ?? LK_BROKER.model,
       maximumRequestsPerTask: budgets.physicalRequests,
       maximumAnswerTokens: budgets.outputTokens,
       ...(recoverable ? { retries: 1 } : {}),
+      ...(incompleteStreamReplay ? { incompleteStreamReplay: true } : {}),
     });
   }
   if (budgets?.modelTurns !== 40) return LK_BROKER;
@@ -411,7 +440,8 @@ export async function createLkDiagnosticBroker(options) {
         policy.maximumAnswerTokens,
         policy.model,
       ),
-    sseUsage: (raw) => readStreamUsage(raw, policy.model),
+    sseUsage: (raw) =>
+      readStreamUsage(raw, policy.model, policy.incompleteStreamReplay),
     checkUsagePolicy: (row, body) =>
       checkOutputLimit(row, body, policy.contextWindowTokens),
     safeStreamError: (error) =>
@@ -420,7 +450,8 @@ export async function createLkDiagnosticBroker(options) {
       (error.message === "DIAGNOSTIC_TIMEOUT_USAGE_UNKNOWN" &&
         (response?.status == null || response.status === 200)) ||
       (response?.status === 200 &&
-        error.providerStreamType === "upstream_error"),
+        (error.providerStreamType === "upstream_error" ||
+          error.providerStreamType === "incomplete_stream")),
     reportedUsageAfterFailure: (error) => error.reportedUsage,
     jsonUsage: (raw) => readJsonUsage(raw, policy.model),
     estimateField: "tokenOnlyEstimateUsd",

@@ -372,6 +372,95 @@ for (const failure of ["timeout", "upstream", "proxy-upstream"]) {
   });
 }
 
+for (const [failure, optIn, willReplay] of [
+  ["early EOF", true, true],
+  ["usage with no finish reason", true, true],
+  ["early EOF on a historical profile", false, false],
+  ["missing terminator after a finish reason", true, false],
+]) {
+  test(`LK gates incomplete response replay for ${failure}`, async (t) => {
+    const root = mkdtempSync(join(tmpdir(), "cc-lk-incomplete-"));
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    const outputDir = join(root, "broker");
+    const task = "verify-01";
+    const model = LK_BROKER.model;
+    const frame = (payload) => `data: ${JSON.stringify(payload)}\n\n`;
+    const partial = frame({
+      model,
+      choices: [{ index: 0, delta: { content: "Unconfirmed partial" } }],
+    });
+    const usageOnly = failure === "usage with no finish reason";
+    const missingTerminator =
+      failure === "missing terminator after a finish reason";
+    const full = frame({
+      model,
+      choices: [
+        { index: 0, delta: { content: "Completed" }, finish_reason: "stop" },
+      ],
+      usage,
+    });
+    const done = "data: [DONE]\n\n";
+    const initial = missingTerminator
+      ? full
+      : partial +
+        (usageOnly ? frame({ model, choices: [], usage }) + done : "");
+    let calls = 0;
+    const broker = await createLkDiagnosticBroker({
+      outputDir,
+      key: "offline-lk-incomplete",
+      allowedTaskIds: [task],
+      executionBudgets: optIn
+        ? { ...LK_RECOVERABLE_RUN_BUDGETS, incompleteStreamReplay: true }
+        : LK_RECOVERABLE_RUN_BUDGETS,
+      async waitBeforeRetry(ms) {
+        assert.equal(ms, 20_000);
+      },
+      async requestImpl() {
+        calls++;
+        return {
+          status: 200,
+          raw: Buffer.from(calls === 1 ? initial : full + done),
+        };
+      },
+    });
+    try {
+      broker.beginTask(task);
+      const response = await fetch(`${broker.baseUrl}/chat/completions`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${broker.childKey}` },
+        body: JSON.stringify({ ...request, stream: true }),
+      });
+      const text = await response.text();
+      assert.equal(calls, willReplay ? 2 : 1);
+      if (willReplay) {
+        assert.equal(text, full + done);
+        const replay = JSON.parse(
+          readFileSync(join(outputDir, "request-2.dispatch.json")),
+        );
+        assert.equal(replay.retryOf, 1);
+      } else {
+        assert.equal(response.status, 403);
+        assert.match(text, /DIAGNOSTIC_LK_INCOMPLETE_STREAM/);
+      }
+      const original = JSON.parse(
+        readFileSync(join(outputDir, "request-1.receipt.json")),
+      );
+      assert.equal(original.errorCode, "DIAGNOSTIC_LK_INCOMPLETE_STREAM");
+      assert.equal(original.usage, null);
+      assert.deepEqual(
+        original.providerReportedUsage,
+        usageOnly ? usage : undefined,
+      );
+      assert.equal(
+        broker.taskStatus(task).recoveredRequests,
+        willReplay ? 1 : 0,
+      );
+    } finally {
+      await broker.close();
+    }
+  });
+}
+
 for (const [limit, upstreamStatus] of [
   [1, 200],
   [2, 401],

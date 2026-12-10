@@ -59,6 +59,8 @@ CLI 原先用完整命中列表、上下文片段和分页游标判断搜索是�
 
 `verify-09` 的第 38 个请求只收到部分内容、用量上报和 `[DONE]`，缺少 `finish_reason`，因此验收未接收该响应。该样本需要用修复后候选包复测。[回执](https://github.com/longfa/chainlesschain/actions/runs/48520338419/artifacts/16401220696)
 
+Sol 6.1 的 `verify-26` 和 Linux VS Code 首次运行也收到 HTTP 200，但在部分响应帧后提前断开，缺少结束原因和用量。新评测档位允许诊断代理在内容仍处于缓冲区时重试一次。三份真实响应的离线回放均保留了原始失败回执，并在第二次收到完整模拟响应后继续。带用量的 `verify-09` 首次上报仍记为未确认，旧档位保留原有行为。[verify-26 回执](https://github.com/longfa/chainlesschain/actions/runs/48526832046/artifacts/16405320000) · [Linux VS Code 首次运行回执](https://github.com/longfa/chainlesschain/actions/runs/48526824435/artifacts/16402924919)
+
 合并两项 CLI 修复的候选源码为 `9bfa5db731e9123a05b3637860844cc602b39f99`。该提交重新打包，并运行 Linux、Windows 和 macOS 的 CLI 发布检查。[候选包](https://github.com/longfa/chainlesschain/actions/runs/48534810172) · [CLI CI](https://github.com/longfa/chainlesschain/actions/runs/48534972360) · [CLI Strict Sandbox](https://github.com/longfa/chainlesschain/actions/runs/48534972745)
 
 原 Sol 6.2 批次已结束。45 项中 29 项生成成功，16 项通过独立验收。Sol 6.1 单独复测 11 项，`verify-04`、`verify-13`、`verify-16`、`verify-23`、`verify-32`、`verify-34` 通过独立验收。`verify-02` 生成成功，候选中的三个未知型号断言未通过。`verify-05` 在 60 个有效请求后耗尽轮次，其余三项在 LK 响应阶段失败。[verify-02 独立验收](https://github.com/longfa/chainlesschain/actions/runs/48526748432/artifacts/16402159802) · [verify-05 生成回执](https://github.com/longfa/chainlesschain/actions/runs/48526755645/artifacts/16402954730)
