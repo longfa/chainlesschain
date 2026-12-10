@@ -4,12 +4,12 @@
 
 CLI **0.166.184** 已在 npm 公开。注册表下载与 GitHub 的发布制品字节一致，独立回读核验了签名溯源和依赖版本。 [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.184) · [OIDC 发布](https://github.com/longfa/chainlesschain/actions/runs/48595130896) · [独立回读](https://github.com/longfa/chainlesschain/actions/runs/48621284916)
 
-| 渠道                  | 配套版本   | 当前状态                                                                              |
-| --------------------- | ---------- | ------------------------------------------------------------------------------------- |
-| Open VSX              | `0.37.220` | [发布工作流运行中](https://github.com/longfa/chainlesschain/actions/runs/48621594559) |
-| JetBrains Marketplace | `0.4.234`  | [发布工作流运行中](https://github.com/longfa/chainlesschain/actions/runs/48621593942) |
+| 渠道                  | 配套版本   | 当前状态                                                                                          |
+| --------------------- | ---------- | ------------------------------------------------------------------------------------------------- |
+| Open VSX              | `0.37.220` | [已公开并完成下载核验](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.220) |
+| JetBrains Marketplace | `0.4.234`  | [发布工作流运行中](https://github.com/longfa/chainlesschain/actions/runs/48621593942/attempts/3)  |
 
-两款配套插件都推荐 CLI `0.166.184`。上一版已公开插件的下载地址见 [0.166.183 升级指南](./cli-ide-update-2026-12-10-183)。
+两款配套插件都推荐 CLI `0.166.184`。Open VSX 的公开 VSIX 与发布制品字节一致。上一版已公开插件的下载地址见 [0.166.183 升级指南](./cli-ide-update-2026-12-10-183)。 [Open VSX 下载核验](https://github.com/longfa/chainlesschain/actions/runs/48621594559/job/149443126645)
 
 ## 使用示例
 
