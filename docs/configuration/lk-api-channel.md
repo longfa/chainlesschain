@@ -3,7 +3,7 @@
 平台文档已列出 [GPT-6.2 Sol](https://chainlesschain.net/apidoc#model/gpt-6.2-sol) 和 [GPT-6.2 Astra](https://chainlesschain.net/apidoc#model/gpt-6.2-astra)，两者支持 OpenAI Chat Completions 和 Responses。
 主地址 `https://api.vv666.ai`，备用 `https://api.lk666.ai`，地址由用户选择。
 
-CLI **0.166.161** 已在 npm 公开。配套 IDE 为 Open VSX **0.37.196** 和 JetBrains **0.4.211**。[更新说明与商店状态](../../docs-site/docs/chainlesschain/cli-ide-update-2026-11-23-161.md)
+CLI **0.166.184** 已在 npm 公开并完成下载核验。配套 IDE 为 Open VSX **0.37.220** 和 JetBrains **0.4.234**。 [更新说明与商店状态](../../docs-site/docs/chainlesschain/cli-ide-update-2026-12-11-184.md)
 
 ## 模型配置
 
