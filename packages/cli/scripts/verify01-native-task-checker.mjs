@@ -597,6 +597,7 @@ export async function checkNativeCampaign({
     schema: "chainlesschain.verify01-native-task-acceptance/v1",
     executionSourceCommit: checkerSourceSha,
     deliverySourceCommit: sourceSha,
+    ...(source.verifiedRepair ? { verifiedRepair: true } : {}),
     projectCommit: source.projectCommit,
     planDigest: source.planDigest,
     ...(revisionBinding ? { projectRevision: revisionBinding } : {}),
@@ -632,6 +633,9 @@ export async function checkNativeCampaign({
       kind: sample.kind,
       versions,
       ...packageBinding,
+      ...(native.verifiedRepair
+        ? { verifiedRepair: native.verifiedRepair }
+        : {}),
       originalGenerationPassed: native.generationPassed === true,
       generationPassed: false,
       host: native.host,
@@ -675,6 +679,21 @@ export async function checkNativeCampaign({
         deferUnchanged: true,
       });
       row.candidateDelivery = assessCandidateChanges(candidates, before);
+      if (source.verifiedRepair) {
+        const seeds = native.verifiedRepair?.files;
+        assert.deepEqual(
+          seeds?.map((s) => s.file),
+          task.expectedFiles,
+        );
+        if (!candidates.some((c, i) => c.digest !== seeds[i].digest)) {
+          row.candidateDelivery = {
+            ...row.candidateDelivery,
+            passed: false,
+            failure:
+              "correction left the independently rejected draft unchanged",
+          };
+        }
+      }
       const scope = inspectNativeScope(before, after, task.expectedFiles);
       assert.deepEqual(native.changedPaths, scope.changedPaths);
       assert.equal(native.sourceScopePassed, scope.sourceScopePassed);

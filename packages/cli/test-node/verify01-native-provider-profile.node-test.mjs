@@ -411,8 +411,8 @@ test("the real acceptance workflow binds explicit repaired source and rejects su
     .split("- name: Bind fresh provider delivery identity before acceptance")[1]
     .split("- name: Pin independent Linux checker image")[0];
   assert.match(
-    step,
-    /NATIVE_PROJECT_REVISION_FILE: \$\{\{ inputs\.project_revision_file \|\| '' \}\}/u,
+    workflow.split("\njobs:")[0],
+    /NATIVE_PROJECT_REVISION_FILE: \$\{\{ inputs\.project_revision_file \|\| .*inputs\.provider == 'lk'.*2026-12-11-lk-public184\.json.*\|\| '' \}\}/u,
   );
   const script = step.match(/<<'NODE'\r?\n([\s\S]+?)\r?\n\s+NODE/u)?.[1];
   assert.ok(script, "execute the exact workflow identity step");

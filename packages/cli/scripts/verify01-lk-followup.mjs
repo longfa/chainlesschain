@@ -29,10 +29,13 @@ export const LK_BEHAVIOR_PREFLIGHT_POLICY =
 export const LK_CANDIDATE_CONTRACT_POLICY =
   "source-verified-candidate-contracts-v11";
 
+export const LK_VERIFIED_REPAIR_POLICY = "source-verified-candidate-repair-v12";
+
 export function usesLkBehaviorPreflight(policy) {
   return (
     policy === LK_BEHAVIOR_PREFLIGHT_POLICY ||
-    policy === LK_CANDIDATE_CONTRACT_POLICY
+    policy === LK_CANDIDATE_CONTRACT_POLICY ||
+    policy === LK_VERIFIED_REPAIR_POLICY
   );
 }
 export const LK_FOLLOWUP_BUDGETS = Object.freeze({
@@ -200,6 +203,7 @@ export function lkFollowupBudgets(manifest, provider) {
                   LK_FIXTURE_VERDICT_POLICY,
                   LK_BEHAVIOR_PREFLIGHT_POLICY,
                   LK_CANDIDATE_CONTRACT_POLICY,
+                  LK_VERIFIED_REPAIR_POLICY,
                 ]
               : []),
           ]
@@ -219,7 +223,11 @@ export function lkFollowupBudgets(manifest, provider) {
   ])
     assert.equal(manifest[field], undefined, "conflicting execution profile");
   // Older manifests and their execution identities retain their original budgets.
-  if (profile.promptPolicy === LK_CANDIDATE_CONTRACT_POLICY)
+  if (
+    [LK_CANDIDATE_CONTRACT_POLICY, LK_VERIFIED_REPAIR_POLICY].includes(
+      profile.promptPolicy,
+    )
+  )
     return Object.freeze({
       ...(sol61 ? LK_SOL61_RUN_BUDGETS : LK_RECOVERABLE_RUN_BUDGETS),
       incompleteStreamReplay: true,
@@ -371,6 +379,33 @@ const candidateContractControls = Object.freeze({
     "Separate a public fallback decision from the narrower predicate for terminal runtime failures. Check the same error type consistently across cases. Configure a backup that would succeed so an unintended second request is observable.",
 });
 
+const verifiedRepairControls = {
+  "verify-02":
+    "Derive the exact profile shape and context limits separately for known IDs and unknown suffixes. Distinguish an absent own property from a property containing undefined.",
+  "verify-03":
+    "Trace catalog membership and billing lookup independently. Test an exact key, an accepted family or alias, and a verified unknown through their respective public lookups.",
+  "verify-04":
+    "Build a small ledger of actual request events, including cached versus uncached input. Assert each projected bucket is present before comparing its values and independently sum those rows.",
+  "verify-05":
+    "Follow a real admitted object from its public builder through validation. For a partial mock preserve the other module exports the real call path constructs.",
+  "verify-06":
+    "For an admitted request observe the required dispatch. Check an exact call count only when the public contract fixes it. For a denied request assert the side effect is absent.",
+  "verify-07":
+    "Include the first observed page in the accumulated result. Derive the expected sequence from the seeded messages independently of the cursor walk.",
+  "verify-09":
+    "Trace the public operation that consumes sourceRef.digest. Testing rewind head and count alone cannot exercise item-origin binding. Cover a well-formed but inconsistent source digest. Keep the head, count, messages and enclosing item integrity valid for that case. Check acceptance before changing the one field.",
+  "verify-10":
+    "Partition the independently ordered fixture at the requested page offsets; include a partial final page. Check every page against its own slice.",
+  "verify-19":
+    "Wait for the pending approval to exist, cancel it and observe what the blocked tool actually receives. Deliver the late decision and assert the next request remains independently pending until its own decision.",
+  "verify-21":
+    "Locate a real caller of the public import or restore operation and verify its name and arguments against the exported object before using it in setup.",
+  "verify-26":
+    "Establish one schema that the actual compiler accepts and one that enters fallback. Assert the paths separately before inspecting their persisted projections.",
+  "verify-36":
+    "Exercise the persisted profile both with and without the optional output cap. Derive each format version and round-trip assertions from those two independent fixtures.",
+};
+
 export function lkFollowupGuidance(manifest, provider, taskId, sampleKind) {
   if (!lkFollowupBudgets(manifest, provider)) return "";
   const original = `\nFollow-up execution policy ${manifest.lkFollowup.id} (a separate cohort; historical results are unchanged).
@@ -389,6 +424,7 @@ ${controls[taskId] || "Cover every stated behavior using source-verified positiv
     LK_FIXTURE_VERDICT_POLICY,
     LK_BEHAVIOR_PREFLIGHT_POLICY,
     LK_CANDIDATE_CONTRACT_POLICY,
+    LK_VERIFIED_REPAIR_POLICY,
   ].includes(manifest.lkFollowup.promptPolicy);
   const behaviorContrast =
     fixtureVerdict ||
@@ -440,11 +476,17 @@ ${controls[taskId] || "Cover every stated behavior using source-verified positiv
       ? `\n${behaviorPreflightControls[taskId]}`
       : "";
   const candidateContractReadback =
-    manifest.lkFollowup.promptPolicy === LK_CANDIDATE_CONTRACT_POLICY &&
-    candidateContractControls[taskId]
+    [LK_CANDIDATE_CONTRACT_POLICY, LK_VERIFIED_REPAIR_POLICY].includes(
+      manifest.lkFollowup.promptPolicy,
+    ) && candidateContractControls[taskId]
       ? `\n${candidateContractControls[taskId]} Recheck assertions on the same object for conflicting expected values.`
       : "";
-  return `${original}${requirementReadback}${sourceFixtureReadback}${deliveryFixtureReadback}${behaviorReplayReadback}${contrastReadback}${fixtureVerdictReadback}${behaviorPreflightReadback}${candidateContractReadback}
+  const verifiedRepairReadback =
+    manifest.lkFollowup.promptPolicy === LK_VERIFIED_REPAIR_POLICY &&
+    verifiedRepairControls[taskId]
+      ? `\n${verifiedRepairControls[taskId]}`
+      : "";
+  return `${original}${verifiedRepairReadback}${requirementReadback}${sourceFixtureReadback}${deliveryFixtureReadback}${behaviorReplayReadback}${contrastReadback}${fixtureVerdictReadback}${behaviorPreflightReadback}${candidateContractReadback}
 
 Candidate readback before delivery:
 - Check each non-local JavaScript identifier against its import or declaration and each import against the deliverable's own directory.

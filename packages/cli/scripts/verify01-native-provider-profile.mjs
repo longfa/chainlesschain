@@ -14,6 +14,7 @@ import {
   lkDiagnosticPolicy,
   createLkDiagnosticBroker,
 } from "./verify01-lk-diagnostic-broker.mjs";
+import { LK_VERIFIED_REPAIR_POLICY } from "./verify01-lk-followup.mjs";
 import { nativeExecutionBudgets } from "./verify01-native-execution-budgets.mjs";
 import { runtimeRepairBinding } from "./verify01-volcengine-historical-retry.mjs";
 import { assertNativeRevisionProvider } from "./verify01-project-revision.mjs";
@@ -163,6 +164,10 @@ export function assertNativeProviderIdentity(
   const manifest = packageBinding?.bytes
     ? JSON.parse(packageBinding.bytes.toString("utf8"))
     : null;
+  if (summary.verifiedRepair !== undefined) {
+    assert.equal(summary.verifiedRepair, true);
+    assert.equal(manifest?.lkFollowup?.promptPolicy, LK_VERIFIED_REPAIR_POLICY);
+  }
   const budgets = nativeExecutionBudgets(manifest, provider);
   const profile = nativeProviderProfile(provider, { budgets });
   if (
@@ -238,6 +243,7 @@ export function assertNativeProviderIdentity(
       JSON.stringify({
         sourceSha,
         taskPlanDigest: summary.planDigest,
+        ...(summary.verifiedRepair === true ? { verifiedRepair: true } : {}),
         versions: summary.versions,
         packageSetDigest: summary.packageSetDigest || null,
         modelTransport: summary.modelTransport,

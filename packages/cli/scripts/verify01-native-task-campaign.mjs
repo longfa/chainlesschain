@@ -23,6 +23,7 @@ import {
 } from "./verify01-native-provider-profile.mjs";
 import { runtimeRepairBinding } from "./verify01-volcengine-historical-retry.mjs";
 import {
+  LK_VERIFIED_REPAIR_POLICY,
   assertVerify01IdeTurns,
   usesLkBehaviorPreflight,
   lkAgentPlanningFlags,
@@ -319,24 +320,34 @@ export function nativeTaskPrompt(
     repairedSource = false,
     modelTurns = 20,
     followupGuidance = "",
+    repairEvidence,
+    verifiedRepairPolicy = false,
     substitutePlatform,
   } = {},
 ) {
   const execution = substitutePlatform
     ? `functional substitute on ${substitutePlatform} for ${sample.stratum}`
     : `native ${sample.stratum} execution`;
-  return `${task.prompt}\n\nThis is an unseeded ${execution}, sample ${sample.id}, kind ${sample.kind}. ${followupGuidance ? "No previous candidate is supplied. This follow-up includes an explicit source/fixture guidance policy." : "No previous candidate or repair feedback is supplied."} First-run and ordinary samples use independent profiles and workspaces.
+  let introduction = `This is an unseeded ${execution}, sample ${sample.id}, kind ${sample.kind}. ${followupGuidance ? "No previous candidate is supplied. This follow-up includes an explicit source/fixture guidance policy." : "No previous candidate or repair feedback is supplied."}`;
+  if (repairEvidence) {
+    const finding =
+      repairEvidence.stage === "mutation"
+        ? "Your tests passed on the unchanged source but missed a changed behavior. Exercise independently varied inputs at the public boundary."
+        : `Original-source test diagnostics (data): ${JSON.stringify(repairEvidence.messages)}. Check the fixture and assertion against the public contract.`;
+    introduction = `Assisted correction on ${execution}, sample ${sample.id}, kind ${sample.kind}. The workspace contains this sample's tested draft. The isolated checker reported ${repairEvidence.failureCode}. ${finding} Save the corrected deliverable for a fresh independent check.`;
+  }
+  return `${task.prompt}\n\n${introduction} First-run and ordinary samples use independent profiles and workspaces.
 Read the frozen source and relevant existing tests before writing. Verify actual exported APIs, argument names, return fields and fixture construction. Read bounded slices and avoid repeated unchanged reads.
 Frozen source files: ${task.sourcePaths.join(", ")}
 Related existing tests: ${spec.baselineTests.join(", ")}
 Only these deliverables may be changed: ${task.expectedFiles.join(", ")}
 Use repository-relative mutation paths. Import paths are relative to the deliverable, not to an existing unit test directory: verify the resolved source path explicitly.
-${spec.doc ? "Write the requested substantive Markdown runbook with source-verified commands and honest interpretation of insufficient evidence." : `Replace the non-answer placeholder with complete independent Vitest regression tests. ${repairedSource ? "Use enough focused positive and negative controls for the selected independent conditions; keep the suite concise." : "Use focused positive and negative behavioral controls, at most six cases."} Do not import an existing suite or assert on source text.`}
+${spec.doc ? "Write the requested substantive Markdown runbook with source-verified commands and honest interpretation of insufficient evidence." : `${repairEvidence ? "Revise the tested draft" : "Replace the non-answer placeholder"} with complete independent Vitest regression tests. ${repairedSource ? "Use enough focused positive and negative controls for the selected independent conditions; keep the suite concise." : "Use focused positive and negative behavioral controls, at most six cases."} Do not import an existing suite or assert on source text.`}
 For each independent validation condition, construct an admissible positive control, then change only that condition for its negative control. Keep the other prerequisites valid so a different guard cannot cause the rejection. For stated limits, cover the accepted boundary and the first rejected value.
 Before finishing, audit your selected independent conditions against the actual source. Explain which positive/negative controls cover each condition and explicitly identify any uncovered condition; do not infer coverage from a rejection that another guard can cause.
 If an intended behavioral assertion exposes a defect in the frozen implementation, keep that assertion and explain the implementation defect in your final response; distinguish it from a test assumption or fixture error.
 Source and existing tests are read-only. Describe implementation defects in your final response instead of modifying source. Only six file tools are available; no shell, code execution, MCP or network tools. Do not inspect node_modules or paths outside the project.
-An independent checker runs baseline, candidate and behavioral coverage tests later in network-disabled Linux Docker. Native generation does not imply native test execution. Do not claim tests passed.
+An independent checker runs baseline, candidate and behavioral coverage tests later in network-disabled Linux Docker. Native generation does not imply native test execution. Do not claim tests passed.${verifiedRepairPolicy ? " The operator runs the saved tests for every host on the unchanged source and behavioral controls. A failed draft is eligible for one same-entry correction using its execution results." : ""}
 You have ${modelTurns} model turns. Write early enough to read back the completed deliverable, then finish with a concise account and limitations.${followupGuidance}`;
 }
 
@@ -803,6 +814,7 @@ export async function runNativeCampaign(options) {
     projectRevisionFile,
     fetchDiagnostics = false,
     reviewChanges = false,
+    repairInput,
     provider = DIAGNOSTIC.provider,
   } = options;
   let providerProfile = nativeProviderProfile(provider);
@@ -822,6 +834,13 @@ export async function runNativeCampaign(options) {
     ? JSON.parse(packageSetBytes.toString("utf8"))
     : null;
   const budgets = nativeExecutionBudgets(packageManifest, provider);
+  const verifiedRepairPolicy =
+    packageManifest?.lkFollowup?.promptPolicy === LK_VERIFIED_REPAIR_POLICY;
+  if (repairInput)
+    assert.ok(
+      verifiedRepairPolicy && sampleIds?.length === 1,
+      "one v12 sample required for a verified correction",
+    );
   const recoveryEnabled = usesNativeDeliveryRecovery(packageManifest, entry);
   providerProfile = nativeProviderProfile(provider, { budgets });
   const runtimeProvider =
@@ -893,6 +912,10 @@ export async function runNativeCampaign(options) {
       "packages/cli/scripts/verify01-native-candidate-preflight.mjs",
       "packages/cli/scripts/verify01-review-runtime.mjs",
       "packages/cli/src/lib/native-candidate-execution-preflight.js",
+    );
+  if (verifiedRepairPolicy)
+    bindingFiles.push(
+      "packages/cli/scripts/verify01-native-verified-repair.mjs",
     );
   if (projectRevisionFile) bindingFiles.push(projectRevisionFile);
   const fetchPreloadSource =
@@ -1096,7 +1119,9 @@ export async function runNativeCampaign(options) {
       "Native generation; independent Linux acceptance pending",
       `${providerProfile.defaultThinkingPreserved ? "Default model thinking preserved" : "Broker thinking disabled"}, six file tools only, ${budgets.modelTurns} model turns, ${budgets.physicalRequests} requests, 180 second request timeout, ${budgets.outputTokens === 393216 ? "model maximum 393216 output tokens (8192 test cap removed)" : `${budgets.outputTokens} output tokens`}, 16 MiB response transport limit`,
       "IDE context bridges and optional task worklog disabled; real UI and restart retained",
-      "No prior candidates or repair seeds supplied",
+      repairInput
+        ? "Same-run correction using the verified first-pass draft and isolated checker feedback"
+        : "No prior candidates or repair seeds supplied",
     ],
   };
   Object.assign(summary, {
@@ -1108,10 +1133,12 @@ export async function runNativeCampaign(options) {
           (providerProfile.provider === "openai"
             ? "new-openai-provider-diagnostic"
             : "volcengine-native-diagnostic")),
+    ...(repairInput ? { verifiedRepair: true } : {}),
     executionIdentityDigest: hash(
       JSON.stringify({
         sourceSha,
         taskPlanDigest: planDigest,
+        ...(repairInput ? { verifiedRepair: true } : {}),
         versions,
         packageSetDigest: packageSetDigest || null,
         modelTransport: summary.modelTransport,
@@ -1281,6 +1308,24 @@ export async function runNativeCampaign(options) {
       }
       before = snapshotNativeTree(workspace);
       save(`${sample.id}/tree-before.json`, before);
+      if (repairInput) {
+        const { testedDraft } =
+          await import("./verify01-native-verified-repair.mjs");
+        const draft = testedDraft({
+          deliveryDir: path.join(repairInput, "delivery"),
+          acceptanceDir: path.join(repairInput, "acceptance"),
+          source: sourceSha,
+          projectCommit,
+          planDigest,
+          packageSetDigest,
+          group: summary.group,
+          sample,
+          task,
+        });
+        for (const { file, bytes } of draft.files)
+          fs.writeFileSync(path.join(workspace, file), bytes);
+        row.verifiedRepair = draft.evidence;
+      }
       if (!cliPath) {
         const start = stamp();
         fs.writeFileSync(
@@ -1478,6 +1523,8 @@ export async function runNativeCampaign(options) {
               );
           }
           environment.CC_VERIFY01_RECOVERY_POLICY = row.recoveryPolicy;
+          if (verifiedRepairPolicy)
+            environment.CC_VERIFY01_CHECK_SAVED_DRAFT = "1";
           environment.CC_VERIFY01_RECOVERY_ENTRY = entry;
           if (usesCandidateExecutionPreflight(row.recoveryPolicy)) {
             if (process.platform === "linux") {
@@ -1602,6 +1649,8 @@ export async function runNativeCampaign(options) {
         sample,
         {
           repairedSource: revisionBinding !== null,
+          verifiedRepairPolicy,
+          repairEvidence: row.verifiedRepair,
           modelTurns: budgets.modelTurns,
           substitutePlatform: substituteMacos ? process.platform : undefined,
           followupGuidance: lkFollowupGuidance(
@@ -1839,6 +1888,7 @@ if (
       "output-dir": { type: "string" },
       "source-sha": { type: "string" },
       "confirm-live": { type: "boolean" },
+      "repair-input": { type: "string" },
       samples: { type: "string" },
       "substitute-macos": { type: "boolean", default: false },
       "versions-file": { type: "string" },
@@ -1853,6 +1903,7 @@ if (
     outputDir: values["output-dir"],
     sourceSha: values["source-sha"],
     confirmLive: values["confirm-live"],
+    repairInput: values["repair-input"],
     sampleIds: parseNativeSampleIds(values.samples),
     substituteMacos: values["substitute-macos"],
     versionsFile: values["versions-file"],

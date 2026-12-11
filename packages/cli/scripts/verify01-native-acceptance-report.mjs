@@ -22,6 +22,7 @@ export function collectNativeAcceptance({
   plan,
   sampleIds,
   revisionBinding = null,
+  assisted = false,
 }) {
   assert.match(source, /^[a-f0-9]{40}$/u);
   const selected =
@@ -53,6 +54,11 @@ export function collectNativeAcceptance({
     assert.equal(
       summary.schema,
       "chainlesschain.verify01-native-task-acceptance/v1",
+    );
+    assert.equal(
+      Boolean(summary.verifiedRepair),
+      assisted,
+      "acceptance attempt mismatch",
     );
     assert.equal(summary.executionSourceCommit, source);
     assert.equal(summary.deliverySourceCommit, source);
@@ -139,6 +145,12 @@ export function collectNativeAcceptance({
         diagnostics: row.check?.failure ?? null,
         setupReceiptDigest: row.setup?.receiptDigest ?? null,
         checkReceiptDigest: row.check?.receiptDigest ?? null,
+        ...(assisted
+          ? {
+              firstPassCheckReceiptDigest:
+                row.verifiedRepair?.checkReceiptDigest,
+            }
+          : {}),
         finishedAt: row.finishedAt ?? null,
       });
     }
@@ -175,6 +187,41 @@ export function collectNativeAcceptance({
   };
 }
 
+export function verifiedRepairOutcome(firstPass, corrections) {
+  const original = new Map(firstPass.samples.map((row) => [row.sampleId, row]));
+  const corrected = [];
+  for (const row of corrections.samples) {
+    if (row.missing) continue;
+    const prior = original.get(row.sampleId);
+    assert.ok(
+      prior && !prior.passed && prior.checkReceiptDigest,
+      "unexpected repair attempt",
+    );
+    // A host may fail before the seed was loaded. Keep that failed attempt in
+    // the report while requiring a bound first-pass receipt for any credit.
+    if (
+      !row.firstPassCheckReceiptDigest &&
+      row.generationPassed === false &&
+      !row.passed
+    )
+      continue;
+    assert.equal(
+      row.firstPassCheckReceiptDigest,
+      prior.checkReceiptDigest,
+      "correction belongs to another draft",
+    );
+    if (row.passed) corrected.push(row.sampleId);
+  }
+  return {
+    total: firstPass.total,
+    firstPassPassed: firstPass.passed,
+    corrected,
+    passedAfterRepair: firstPass.passed + corrected.length,
+    repairsComplete: corrections.complete,
+    repairs: corrections.samples,
+  };
+}
+
 if (
   process.argv[1] &&
   path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
@@ -186,6 +233,8 @@ if (
       "package-set-file": { type: "string" },
       "output-dir": { type: "string" },
       "sample-ids": { type: "string" },
+      "repair-dir": { type: "string" },
+      "repair-ids": { type: "string" },
       "project-revision-file": { type: "string" },
     },
   });
@@ -201,22 +250,39 @@ if (
     baseProjectCommit: DIAGNOSTIC.projectCommit,
     basePlanDigest: DIAGNOSTIC.planDigest,
   });
-  const report = collectNativeAcceptance({
+  const options = {
     inputDir: values["input-dir"],
     source: values.source,
     packages: loadNativePackageSet(values["package-set-file"]),
     plan,
     revisionBinding,
     sampleIds: values["sample-ids"]?.split(","),
-  });
+  };
+  const report = collectNativeAcceptance(options);
+  if (values["repair-dir"]) {
+    const sampleIds = values["repair-ids"]?.split(",").filter(Boolean) ?? [];
+    const corrections = sampleIds.length
+      ? collectNativeAcceptance({
+          ...options,
+          inputDir: values["repair-dir"],
+          sampleIds,
+          assisted: true,
+        })
+      : { samples: [], complete: true };
+    report.verifiedRepair = verifiedRepairOutcome(report, corrections);
+  }
   fs.mkdirSync(values["output-dir"], { recursive: true });
   fs.writeFileSync(
     path.join(values["output-dir"], "results.json"),
     JSON.stringify(report, null, 2) + "\n",
   );
   const message = `${report.status}: ${report.passed}/${report.total} end-to-end; generation ${report.generationPassed}, candidate acceptance ${report.candidateAcceptancePassed}; missing ${report.missing.length}. Historical scores unchanged.\n`;
-  console.log(message.trim());
+  const repairMessage = report.verifiedRepair
+    ? `After one correction: ${report.verifiedRepair.passedAfterRepair}/${report.total}; repaired ${report.verifiedRepair.corrected.length}; correction evidence complete: ${report.verifiedRepair.repairsComplete}.\n`
+    : "";
+  console.log((message + repairMessage).trim());
   if (process.env.GITHUB_STEP_SUMMARY)
-    fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, message);
-  process.exitCode = report.complete ? 0 : 2;
+    fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, message + repairMessage);
+  process.exitCode =
+    report.complete && report.verifiedRepair?.repairsComplete !== false ? 0 : 2;
 }

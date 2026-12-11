@@ -1,0 +1,201 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { createHash } from "node:crypto";
+import {
+  testedDraft,
+  repairableCandidate,
+  repairMatrix,
+} from "../scripts/verify01-native-verified-repair.mjs";
+import { verifiedRepairOutcome } from "../scripts/verify01-native-acceptance-report.mjs";
+import {
+  lkFollowupGuidance,
+  lkFollowupBudgets,
+} from "../scripts/verify01-lk-followup.mjs";
+
+const hash = (value) =>
+  `sha256:${createHash("sha256").update(value).digest("hex")}`;
+function fixture(t, stage) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "cc-verified-repair-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const source = "e".repeat(40),
+    group = "darwin-jetbrains",
+    taskId = "verify-09",
+    sampleId = "first-run-darwin-jetbrains";
+  const file = "packages/cli/__tests__/candidate.test.js",
+    text = "it('follows the origin', () => {});";
+  const options = {
+    source,
+    group,
+    task: { id: taskId, expectedFiles: [file] },
+    sample: { id: sampleId },
+    packageSetDigest: hash("packages"),
+    projectCommit: "d".repeat(40),
+    planDigest: hash("plan"),
+    deliveryDir: path.join(root, "delivery"),
+    acceptanceDir: path.join(root, `first-${group}-${sampleId}-${source}`),
+  };
+  function save(dir, name, data) {
+    const target = path.join(dir, name);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    const bytes = typeof data === "string" ? data : JSON.stringify(data);
+    fs.writeFileSync(target, bytes);
+    return hash(bytes);
+  }
+  const common = {
+    group,
+    executionSourceCommit: source,
+    planDigest: options.planDigest,
+    projectCommit: options.projectCommit,
+    packageSetDigest: options.packageSetDigest,
+    selectedSampleIds: [sampleId],
+  };
+  const candidate = {
+    file,
+    path: `${sampleId}/candidate/${file}`,
+    bytes: Buffer.byteLength(text),
+    digest: hash(text),
+  };
+  save(options.deliveryDir, candidate.path, text);
+  save(options.deliveryDir, `${sampleId}/tree-before.json`, {
+    [file]: { digest: hash("placeholder") },
+  });
+  const sourceSummaryDigest = save(options.deliveryDir, "summary.json", {
+    ...common,
+    schema: "chainlesschain.verify01-native-task-campaign/v1",
+    samples: [
+      { sampleId, taskId, expectedFiles: [file], candidates: [candidate] },
+    ],
+  });
+  const code =
+    stage === "mutation"
+      ? "MUTANT_NOT_REJECTED_BY_ASSERTION"
+      : "CANDIDATE_REGRESSION";
+  const failure = {
+    stage,
+    code,
+    outcome:
+      stage === "mutation" ? "behavior_change_survived" : "assertion_failure",
+    failedTests: [{ messages: ["fixture mismatch"] }],
+  };
+  const receiptPath = "pack/evidence.json",
+    receiptDigest = save(options.acceptanceDir, receiptPath, {
+      taskId,
+      stage: "check",
+      pass: false,
+      failure,
+      failedMutation: { name: "private-control" },
+    });
+  const row = {
+    sampleId,
+    taskId,
+    generationPassed: true,
+    sourceScopePassed: true,
+    passed: false,
+    setup: { pass: true },
+    check: { pass: false, failure, receiptPath, receiptDigest },
+    candidateDelivery: { files: [{ file, candidateDigest: candidate.digest }] },
+  };
+  save(options.acceptanceDir, `${sampleId}/result.json`, row);
+  save(options.acceptanceDir, "summary.json", {
+    ...common,
+    schema: "chainlesschain.verify01-native-task-acceptance/v1",
+    deliverySourceCommit: source,
+    acceptanceHost: "linux-docker",
+    sourceSummaryDigest,
+    samples: [row],
+  });
+  return {
+    root,
+    options,
+    row,
+    candidate,
+    cell: {
+      cell_id: `${group}-${sampleId}`,
+      group,
+      sample_ids: sampleId,
+      entry: "jetbrains",
+      os: "macos-15",
+    },
+  };
+}
+for (const stage of ["candidate", "mutation"])
+  test(`same-entry repair verifies ${stage} receipts and draft bytes`, (t) => {
+    const { root, options, row, candidate, cell } = fixture(t, stage);
+    assert.deepEqual(repairMatrix([cell], root, "first", options.source), {
+      include: [cell],
+    });
+    const { evidence } = testedDraft(options);
+    assert.deepEqual(
+      evidence.messages,
+      stage === "candidate" ? ["fixture mismatch"] : [],
+    );
+    assert.doesNotMatch(JSON.stringify(evidence), /private-control/);
+    assert.throws(() => testedDraft({ ...options, group: "win32-cli" }));
+    fs.appendFileSync(path.join(options.deliveryDir, candidate.path), " ");
+    assert.throws(() => testedDraft(options), /digest mismatch/);
+    for (const changed of [
+      { passed: true },
+      { generationPassed: false },
+      { setup: { pass: false } },
+      { check: { pass: false, failure: { stage: "baseline" } } },
+    ])
+      assert.equal(repairableCandidate({ ...row, ...changed }), false);
+  });
+test("a corrected result must be bound to its failed first-pass receipt", () => {
+  const prior = {
+      sampleId: "verify-09",
+      passed: false,
+      checkReceiptDigest: hash("original"),
+    },
+    row = {
+      sampleId: prior.sampleId,
+      passed: true,
+      firstPassCheckReceiptDigest: prior.checkReceiptDigest,
+    };
+  const original = { passed: 28, total: 45, samples: [prior] },
+    corrections = { complete: true, samples: [row] };
+  assert.equal(
+    verifiedRepairOutcome(original, corrections).passedAfterRepair,
+    29,
+  );
+  assert.throws(() =>
+    verifiedRepairOutcome(original, {
+      ...corrections,
+      samples: [{ ...row, firstPassCheckReceiptDigest: hash("other") }],
+    }),
+  );
+});
+test("fresh native and first-run guidance checks digest binding and caller cancellation without changing the v11 profile", () => {
+  const manifest = (name) =>
+    JSON.parse(
+      fs.readFileSync(
+        new URL(
+          `../../../docs/research/cli/verify01-package-sets/${name}.json`,
+          import.meta.url,
+        ),
+      ),
+    );
+  const before = manifest("2026-12-11-lk-public184"),
+    after = manifest("2026-12-12-lk-public184-verified-repair");
+  assert.deepEqual(
+    lkFollowupBudgets(after, "lk"),
+    lkFollowupBudgets(before, "lk"),
+  );
+  for (const kind of ["task", "first-run"]) {
+    assert.match(
+      lkFollowupGuidance(after, "lk", "verify-09", kind),
+      /public operation that consumes sourceRef.digest/,
+    );
+    assert.doesNotMatch(
+      lkFollowupGuidance(before, "lk", "verify-09", kind),
+      /public operation that consumes sourceRef.digest/,
+    );
+    assert.match(
+      lkFollowupGuidance(after, "lk", "verify-19", kind),
+      /what the blocked tool actually receives/,
+    );
+  }
+});
