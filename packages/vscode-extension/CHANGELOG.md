@@ -1,5 +1,10 @@
 # Changelog — ChainlessChain IDE Bridge (VS Code)
 
+## [0.37.221] - Candidate
+
+- Show failed shell commands with exit information and focused test output in chat.
+- Recommend CLI 0.166.185.
+
 ## [0.37.220] - Candidate
 
 - Pair with CLI 0.166.184 for bounded LK response retries and earlier delivery diagnostics.

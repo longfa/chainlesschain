@@ -11,6 +11,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed - cc CLI 0.166.185 and IDE pairing (candidate, 2026-12-12)
+
+- Report failed background commands with exit information and retain their paginated output.
+- Distinguish shell launch errors from sandbox denials and show command failures in VS Code and JetBrains chat.
+- Check saved drafts earlier in opted-in VERIFY01 sessions and return failed drafts to the original CLI or IDE for one correction and independent recheck.
+- Pair CLI 0.166.185 with Open VSX 0.37.221 and JetBrains 0.4.235.
+
 ### Fixed - cc CLI 0.166.184 and IDE pairing (candidate, 2026-12-10)
 
 - Let early LK upstream stream failures and timeouts share one response retry before visible output, tool calls, or usage settlement.

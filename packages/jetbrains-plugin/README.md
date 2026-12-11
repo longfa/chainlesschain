@@ -2,7 +2,7 @@
 
 ## Release compatibility
 
-Plugin **0.4.234** recommends `chainlesschain@0.166.184`. Install with `npm i -g chainlesschain@0.166.184 --registry https://registry.npmjs.org`, restart the IDE, and run Doctor. The paired CLI can retry eligible early LK errors and return candidate diagnostics earlier during file delivery. [Marketplace versions](https://plugins.jetbrains.com/plugin/32208-chainlesschain-ide/versions)
+Plugin **0.4.235** recommends `chainlesschain@0.166.185`. Install with `npm i -g chainlesschain@0.166.185 --registry https://registry.npmjs.org`, restart the IDE, and run Doctor. Chat shows command failures and focused test output, including failed background commands. [Marketplace versions](https://plugins.jetbrains.com/plugin/32208-chainlesschain-ide/versions)
 
 ## Current Marketplace release
 

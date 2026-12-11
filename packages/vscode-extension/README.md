@@ -4,7 +4,7 @@ ChainlessChain agent workspace for VS Code-compatible editors with streaming cha
 
 ## Release pairing
 
-Version **0.37.220** recommends CLI **0.166.184**. Install it with `npm i -g chainlesschain@0.166.184 --registry https://registry.npmjs.org`, restart the editor, and run `cc doctor`. The paired CLI can retry eligible early LK errors and return candidate diagnostics earlier during file delivery. [Open VSX versions](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/versions)
+Version **0.37.221** recommends CLI **0.166.185**. Install it with `npm i -g chainlesschain@0.166.185 --registry https://registry.npmjs.org`, restart the editor, and run `cc doctor`. Chat shows command failures and focused test output, including failed background commands. [Open VSX versions](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/versions)
 
 ## Current release
 

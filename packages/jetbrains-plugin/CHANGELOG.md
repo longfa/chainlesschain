@@ -1,5 +1,10 @@
 # Changelog — ChainlessChain IDE Bridge (JetBrains)
 
+## [0.4.235] - Candidate
+
+- Show failed shell commands with exit information and focused test output in chat.
+- Recommend CLI 0.166.185.
+
 ## [0.4.234] - Candidate
 
 - Pair with CLI 0.166.184 for bounded LK response retries and earlier delivery diagnostics.
