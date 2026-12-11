@@ -2,6 +2,18 @@
 
 [本轮 Actions](https://github.com/longfa/chainlesschain/actions/runs/48788641106) 使用 npm CLI `0.166.184`、Open VSX `0.37.220` 和 JetBrains Marketplace `0.4.234`。任务项目固定为产品发布提交 `f50dda1a2b4ac543755a0fe43dc0ffd621a0005d`，Windows、Linux 和 macOS 各执行 CLI、VS Code 和 JetBrains 三个入口。LK Sol 6.2 使用提供方上下文上限，每次物理请求保留用量和错误回执。独立验收验证候选产物和行为对照。[正式包下载核验](../evidence/release184-public/publication.json) · [执行配置](../verify01-package-sets/2026-12-11-lk-public184.json)
 
+## 最终结果
+
+45 项均完成生成和独立验收，28 项严格通过。维护任务通过 25/36，独立首次安装通过 3/9。通过的首次安装分别是 Windows CLI、Linux JetBrains 和 macOS VS Code。
+
+| 计划宿主 | 严格通过                                       |
+| -------- | ---------------------------------------------- |
+| Windows  | 8/15                                           |
+| Linux    | 10/15                                          |
+| macOS    | 10/15，其中原生 macOS 9/14，Linux 功能补测 1/1 |
+
+剩余 17 项中，14 项的候选断言、夹具或执行发生错误，3 项未检出独立行为对照。合计 1,118 次物理请求均有用量回执，输入 21,984,243 令牌，输出 218,714 令牌。重复的验收回执已按样本 ID 去重。
+
 ## 首轮结果
 
 45 项均有独立验收结论，44 项完成生成，27 项严格通过。其中维护任务通过 24/36，独立首次安装通过 3/9。9 次首次安装均已交付候选。Windows 严格通过 8/15，Linux 严格通过 10/15，计划 macOS 组严格通过 9/15，其中原生 macOS 8/14、Linux 功能补测 1/1。`verify-17` 因 VS Code 扩展宿主启动超时结束，单项复跑记录见下文。
@@ -61,3 +73,5 @@ Linux CLI 功能补测 `verify-07` 通过了正文分页的独立验收，保留
 JetBrains 的 `verify-36` 候选期望启动配置一律采用格式版本 2。产品按配置内容选择格式，包含输出令牌上限时才采用版本 2。候选夹具没有设置该上限，按既有兼容行为保存为版本 1。[验收回执](https://github.com/longfa/chainlesschain/actions/runs/48800929812/artifacts/16537484835)
 
 VS Code 的 `verify-17` 在 Intel macOS 已安装 VSIX，随后扩展宿主未写出启动或重启捕获，启动器在约 59 分钟后被截止时间终止。LK broker 记录了 0 次请求。首次执行的 `no-result-event` 保留在证据中，使用同一原生 Intel 配置单项复跑。[首次执行回执](https://github.com/longfa/chainlesschain/actions/runs/48800930258/artifacts/16538471676) · [复跑](https://github.com/longfa/chainlesschain/actions/runs/48815830192)
+
+复跑完成生成并通过独立验收，9 次请求均有用量。另用已发布 CLI 在 Linux 容器直接复验两项行为，损坏的进程所有权日志会拒绝执行，合法待回收记录跨实例保留并继续阻断执行。[复跑验收](https://github.com/longfa/chainlesschain/actions/runs/48815830192/artifacts/16538603335)
