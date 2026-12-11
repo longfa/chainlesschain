@@ -4,7 +4,7 @@ layout: home
 hero:
   name: ChainlessChain
   text: 系统设计文档
-  tagline: "CLI 0.166.183 与 Open VSX 0.37.219 已公开"
+  tagline: "CLI 0.166.184 与 Open VSX 0.37.220 已公开"
   image:
     src: /logo.png
     alt: ChainlessChain Logo
@@ -22,8 +22,8 @@ hero:
 features:
   - icon: 🛡️
     title: CLI 与 IDE 的交付恢复
-    details: "了解 LK 响应超时重试、重复读取恢复和独立验收配置。"
-    link: /release-runtime-update-2026-12-10-183
+    details: "了解 LK 候补模型选择、请求记账和重放边界。"
+    link: /release-runtime-update-2026-12-11-184
   - icon: 🏢
     title: 组织目标、授权记忆与站内通知（主线）
     details: 历史产品 .140 已包含显式巡检、多级审批、独立验收、共享记忆与授权通知；当前 .145 独立发行，记忆不自动注入模型。
@@ -94,11 +94,11 @@ features:
   </div>
 </div>
 
-## 当前运行时与发行（2026-12-10）
+## 当前运行时与发行（2026-12-11）
 
-CLI **0.166.183**、Open VSX **0.37.219** 和 JetBrains **0.4.233** 均已公开并完成下载核验。两个插件都推荐 CLI **0.166.183**。CLI 在尚无可见输出的 LK 响应超时后重试符合条件的请求，并恢复重复搜索和读取造成的文件交付停滞。
+CLI **0.166.184** 与 Open VSX **0.37.220** 均已公开并完成下载核验。配套的 JetBrains **0.4.234** 已上传，等待公开上架。CLI Agent 在所选 LK 模型不可用时，可自动尝试同系列的候补模型。 [运行时设计](/release-runtime-update-2026-12-11-184) · [升级指南](https://docs.chainlesschain.com/chainlesschain/cli-ide-update-2026-12-11-184.html)
 
-VERIFY01 在 CLI **0.166.182** 上合并替代宿主补跑后通过 **27/45**，正式任务 **24/36**，独立首次运行 **3/9**。 [逐项结果](https://github.com/longfa/chainlesschain/blob/06ea303477d5137af69ef0e220107214ffd95812/docs/research/cli/verify01-lk-public182-20261209/failure-summary.md) · [运行时设计](/release-runtime-update-2026-12-10-183) · [升级指南](https://docs.chainlesschain.com/chainlesschain/cli-ide-update-2026-12-10-183.html)
+VERIFY01 在 CLI **0.166.182** 上合并替代宿主补跑后通过 **27/45**，正式任务 **24/36**，独立首次运行 **3/9**。 [逐项结果](https://github.com/longfa/chainlesschain/blob/06ea303477d5137af69ef0e220107214ffd95812/docs/research/cli/verify01-lk-public182-20261209/failure-summary.md)
 
 ## 历史发行与源码核对（2026-11-21）
 

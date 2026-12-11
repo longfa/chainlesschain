@@ -59,8 +59,8 @@ const items = english
     </p>
     <p class="mt-3 text-sm text-muted">
       {english
-        ? `CLI, cc ui, and the paired IDE extensions refresh the public LK catalog on demand. The bundled snapshot includes ${lk.modelCount} entries and ${lk.chatModels} chat models, including gpt-6.2-sol and gpt-6.2-astra. The OpenAI-compatible default is ${lk.defaultOpenAiModel}. Switch manually between ${lk.primary} and ${lk.backup} using the same LK Key. Model access depends on the account. Prices, balances, quotas, and bills use platform credits.`
-        : `CLI、cc ui 和配套 IDE 可按需刷新 LK 公开目录。离线快照有 ${lk.modelCount} 项，其中 ${lk.chatModels} 项是对话模型，包括 gpt-6.2-sol 和 gpt-6.2-astra。OpenAI 兼容协议默认使用 ${lk.defaultOpenAiModel}。${lk.primary} 和 ${lk.backup} 可手动切换，共用一个 LK Key。模型访问以账户权限为准。价格、余额、额度和账单以平台算力计。`}
+        ? `CLI, cc ui, and the paired IDE extensions refresh the public LK catalog on demand. The bundled snapshot includes ${lk.modelCount} entries and ${lk.chatModels} chat models, including gpt-6.2-sol and gpt-6.2-astra. The OpenAI-compatible default is ${lk.defaultOpenAiModel}. Use the credential accepted by the selected endpoint, ${lk.primary} or ${lk.backup}. Model access depends on the account. Prices, balances, quotas, and bills use platform credits.`
+        : `CLI、cc ui 和配套 IDE 可按需刷新 LK 公开目录。离线快照有 ${lk.modelCount} 项，其中 ${lk.chatModels} 项是对话模型，包括 gpt-6.2-sol 和 gpt-6.2-astra。OpenAI 兼容协议默认使用 ${lk.defaultOpenAiModel}。选择 ${lk.primary} 或 ${lk.backup} 后，请使用对应地址接受的凭据。模型访问以账户权限为准。价格、余额、额度和账单以平台算力计。`}
     </p>
     <div class="mt-8 grid gap-6 md:grid-cols-3">
       {items.map(([title, description]) => (
@@ -116,7 +116,7 @@ const items = english
       <a class="text-ember hover:underline" href={prereleaseRetest.evidence}>{english ? "Prerelease evidence ↗" : "预发布评测记录 ↗"}</a>
     </p>
     <p class="mt-3 text-sm text-muted">
-      {english ? releaseStatus.sourceMainStatus : "CLI 对满足条件的 LK 响应超时重试一次，保留已完成的工具结果，并恢复重复读取和搜索造成的文件交付停滞。"}
+      {english ? releaseStatus.sourceMainStatus : "所选 LK 模型不可用时，CLI Agent 可尝试同系列的候补模型，并按每次请求实际使用的模型分别记录用量。"}
       <a class="text-ember hover:underline" href={paidRetest.reportUrl}>{english ? "Failure analysis ↗" : "失败复盘 ↗"}</a>
     </p>
     <p class="mt-3 text-sm text-muted">
