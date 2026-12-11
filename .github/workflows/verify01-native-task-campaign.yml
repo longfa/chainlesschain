@@ -385,8 +385,15 @@ jobs:
       - name: Install Linux virtual display
         if: runner.os == 'Linux' && matrix.entry != 'cli'
         run: |
-          sudo apt-get update
-          sudo apt-get install -y xvfb
+          if command -v Xvfb >/dev/null && command -v xvfb-run >/dev/null && command -v xauth >/dev/null; then
+            exit 0
+          fi
+          # Xvfb and xauth come from the runner's signed Ubuntu sources.
+          ubuntu_sources=/etc/apt/sources.list.d/ubuntu.sources
+          test -r "$ubuntu_sources"
+          apt_options=(-o "Dir::Etc::sourcelist=$ubuntu_sources" -o Dir::Etc::sourceparts=- -o Acquire::Retries=3)
+          sudo apt-get "${apt_options[@]}" update
+          sudo apt-get "${apt_options[@]}" install -y xvfb xauth
       - name: Prepare JetBrains Gradle wrapper
         if: matrix.entry == 'jetbrains' && runner.os != 'Windows'
         run: chmod +x packages/jetbrains-plugin/gradlew
