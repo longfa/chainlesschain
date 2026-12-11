@@ -60,7 +60,7 @@ export default defineConfig({
           { text: "厂家管理系统", link: "/manufacturer/overview" },
           {
             text: "当前安装与升级",
-            link: "/chainlesschain/cli-ide-update-2026-12-11-184",
+            link: "/chainlesschain/cli-ide-update-2026-12-12-185",
           },
         ],
       },

@@ -4,7 +4,7 @@ layout: home
 hero:
   name: ChainlessChain
   text: 去中心化个人 AI 管理平台
-  tagline: "CLI 0.166.184 与 Open VSX 0.37.220 已公开"
+  tagline: "CLI 0.166.185 已公开"
   image:
     src: /logo.png
     alt: ChainlessChain Logo
@@ -22,8 +22,8 @@ hero:
 features:
   - icon: ⚠️
     title: 会话恢复与可中断读取
-    details: "安装 CLI 0.166.184，使用 cc doctor 核对 IDE 的 CLI 路径与版本。"
-    link: /chainlesschain/cli-ide-update-2026-12-11-184
+    details: "安装 CLI 0.166.185，使用 cc doctor 核对 IDE 的 CLI 路径与版本。"
+    link: /chainlesschain/cli-ide-update-2026-12-12-185
   - icon: 🔗
     title: CLI / IDE 与桌面目标草稿
     details: "CLI .140 修复损坏工具参数恢复与可信摘要；桌面目标草稿互通仍需匹配客户端构建、显式授权及原生确认，CLI 或插件发布不能替代产品验收。"
@@ -74,8 +74,8 @@ features:
     link: /chainlesschain/desktop-model-governance
   - icon: 🧑‍💻
     title: CLI 和 IDE 配套版本
-    details: "Open VSX 0.37.220 和 JetBrains 0.4.234 配对 CLI 0.166.184，升级指南提供商店状态。"
-    link: /chainlesschain/cli-ide-update-2026-12-11-184
+    details: "Open VSX 0.37.221 和 JetBrains 0.4.235 配对 CLI 0.166.185，升级指南提供商店状态。"
+    link: /chainlesschain/cli-ide-update-2026-12-12-185
   - icon: 🔐
     title: 安全优先
     details: 本地优先、权限控制、会话恢复、Process Broker、跨平台沙箱与加密配置清单共同保护 Agent 执行边界。
@@ -100,9 +100,9 @@ features:
   </div>
 </div>
 
-## 当前公开版本（2026-12-11）
+## 当前公开版本（2026-12-12）
 
-CLI **0.166.184** 与 Open VSX **0.37.220** 均已公开并完成下载核验。使用 LK 时，CLI Agent 可在所选模型不可用时自动尝试同系列的候补模型。 [升级指南与商店状态](/chainlesschain/cli-ide-update-2026-12-11-184)
+CLI **0.166.185** 已公开并完成下载核验。使用 LK 时，CLI Agent 可在所选模型不可用时自动尝试同系列的候补模型。 [升级指南与商店状态](/chainlesschain/cli-ide-update-2026-12-12-185)
 
 VERIFY01 在 CLI **0.166.182** 上合并替代宿主补跑后通过 **27/45**，正式任务 **24/36**，独立首次运行 **3/9**。 [逐项结果](https://github.com/longfa/chainlesschain/blob/06ea303477d5137af69ef0e220107214ffd95812/docs/research/cli/verify01-lk-public182-20261209/failure-summary.md)
 

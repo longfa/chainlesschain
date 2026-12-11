@@ -1,6 +1,6 @@
 # Agent Platform 发布与升级指南
 
-> CLI **0.166.184** 已在 npm 公开并完成下载核验。配套插件为 Open VSX **0.37.220** 和 JetBrains **0.4.234**。 [本轮升级与恢复](./cli-ide-update-2026-12-11-184)
+> CLI **0.166.185** 已在 npm 公开并完成下载核验。配套插件为 Open VSX **0.37.221** 和 JetBrains **0.4.235**。 [本轮升级与恢复](./cli-ide-update-2026-12-12-185)
 
 <!-- release167-public -->
 

@@ -2,7 +2,7 @@
 
 ## Current CLI / IDE release
 
-CLI **0.166.184** and its paired Open VSX extension **0.37.220** are public and their downloads have been verified. Install with `npm i -g chainlesschain@0.166.184 --registry https://registry.npmjs.org`, restart the host, and run `cc doctor`. See the upgrade guide for JetBrains **0.4.234** marketplace status. [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.184) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.220) · [Upgrade guide](docs-site/docs/chainlesschain/cli-ide-update-2026-12-11-184.md)
+CLI **0.166.185** is public and its download has been verified. Install with `npm i -g chainlesschain@0.166.185 --registry https://registry.npmjs.org`, restart the host, and run `cc doctor`. See the upgrade guide for marketplace status for the paired Open VSX **0.37.221** and JetBrains **0.4.235** plugins. [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.185) · [Upgrade guide](docs-site/docs/chainlesschain/cli-ide-update-2026-12-12-185.md)
 
 CLI Agent can try a compatible LK model from the same family when the selected model is unavailable. For example, it can try `gpt-6.1-sol` when `gpt-6.2-sol` is unavailable. CLI CI and Strict Sandbox passed on Linux and Windows for the exact release commit. The npm gate records the macOS capacity deferral. Release status is **NOT_PAID_READY / NOT_ADMITTED / HOLD**. [npm readback](https://github.com/longfa/chainlesschain/actions/runs/48621284916)
 
