@@ -1741,6 +1741,7 @@ function buildChatHtml({ cspSource, nonce, l10n, hostDomToken = null }) {
             (m.errorCode ? " [" + m.errorCode + "]" : "") +
             (m.error ? ": " + m.error : "");
           add("tool err", toolError);
+          if (m.commandOutput) add("pre", m.commandOutput);
           if (m.hint) add("info", m.hint);
           announceTranscript("error", toolError, "tool-error:" + currentTurnState().number + ":" + m.tool);
         }

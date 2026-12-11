@@ -213,23 +213,37 @@ function mapAgentEvent(evt, state) {
             : evt.error?.message || evt.result?.error?.message || null;
       const benign =
         errText === "user_not_reachable" || errText === "user_timeout";
+      const shellPollFailed =
+        evt.tool === "check_shell" && evt.result?.status === "failed";
+      const isError = !benign && (evt.is_error === true || shellPollFailed);
+      const commandFailure =
+        shellPollFailed && Number.isInteger(evt.result?.exitCode)
+          ? `Background command exited with code ${evt.result.exitCode}`
+          : null;
+      const error =
+        typeof errText === "string" && errText ? errText : commandFailure;
+      const output =
+        isError && ["run_shell", "check_shell"].includes(evt.tool)
+          ? [
+              evt.result?.stdout_diagnostics || evt.result?.stdout,
+              evt.result?.stderr_diagnostics || evt.result?.stderr,
+            ]
+              .filter((v) => typeof v === "string" && v.trim())
+              .map((v) => v.trim().slice(-600))
+              .join("\n")
+          : "";
       return {
         kind: "tool_done",
         tool: evt.tool || "?",
-        isError: evt.is_error === true && !benign,
-        ...(evt.is_error === true && !benign
-          ? {
-              ...(typeof errText === "string" && errText
-                ? { error: errText.slice(0, 1200) }
-                : {}),
-              ...(typeof evt.result?.code === "string"
-                ? { errorCode: evt.result.code.slice(0, 120) }
-                : {}),
-              ...(typeof evt.result?.hint === "string"
-                ? { hint: evt.result.hint.slice(0, 1200) }
-                : {}),
-            }
+        isError,
+        ...(isError && error ? { error: error.slice(0, 1200) } : {}),
+        ...(isError && typeof evt.result?.code === "string"
+          ? { errorCode: evt.result.code.slice(0, 120) }
           : {}),
+        ...(isError && typeof evt.result?.hint === "string"
+          ? { hint: evt.result.hint.slice(0, 1200) }
+          : {}),
+        ...(output ? { commandOutput: output } : {}),
         note: benign
           ? evt.tool === "ask_user_question"
             ? "couldn't ask interactively in the panel — proceeding autonomously"

@@ -2438,11 +2438,20 @@ final class ConversationView {
             append("\n→ " + ui.get("tool") + (summary.isEmpty() ? "" : " " + summary) + "\n");
         } else if ("tool_done".equals(kind)) {
             boolean toolError = Boolean.TRUE.equals(ui.get("isError"));
-            append((toolError ? "✗ " : "✓ ") + ui.get("tool") + "\n");
+            String toolLabel = String.valueOf(ui.get("tool"));
             if (toolError) {
-                transcript.announce("Tool error", ui.get("tool") + " failed",
-                        "tool-error:" + transcript.currentTurnNumber() + ":"
-                                + ui.get("tool"));
+                String code = (String) ui.getOrDefault("errorCode", "");
+                String error = (String) ui.getOrDefault("error", "");
+                String detail = toolLabel + " failed" + (code.isEmpty() ? "" : " [" + code + "]")
+                        + (error.isEmpty() ? "" : ": " + error);
+                append("✗ " + detail + "\n");
+                for (String field : new String[]{"commandOutput", "hint"}) {
+                    if (ui.get(field) instanceof String) appendThinking(ui.get(field) + "\n");
+                }
+                transcript.announce("Tool error", detail,
+                        "tool-error:" + transcript.currentTurnNumber() + ":" + toolLabel);
+            } else {
+                append("✓ " + toolLabel + "\n");
             }
             Object note = ui.get("note");
             if (note instanceof String && !((String) note).isEmpty()) {

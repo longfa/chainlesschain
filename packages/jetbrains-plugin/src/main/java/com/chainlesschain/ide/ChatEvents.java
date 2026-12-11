@@ -143,6 +143,12 @@ public final class ChatEvents {
         return value.length() > max ? value.substring(0, max) : value;
     }
 
+    private static String errorMessage(Object error) {
+        if (error instanceof String) return (String) error;
+        Map<String, Object> detail = asMap(error);
+        return detail != null && detail.get("message") instanceof String ? (String) detail.get("message") : "";
+    }
+
     private static boolean isTrue(Object v) {
         return Boolean.TRUE.equals(v);
     }
@@ -323,16 +329,33 @@ public final class ChatEvents {
             // round-trip yet): {error:"user_not_reachable"|"user_timeout"} and the
             // model proceeds autonomously — that is NOT a tool FAILURE, so don't
             // paint a scary "✗ … failed"; surface a quiet note instead.
-            Object errO = evt.get("error");
-            String errText = errO instanceof String ? (String) errO : null;
-            if (errText == null) {
-                Map<String, Object> res = asMap(evt.get("result"));
-                Object re = res == null ? null : res.get("error");
-                if (re instanceof String) errText = (String) re;
+            Map<String, Object> result = asMap(evt.get("result"));
+            if (result == null) result = Collections.emptyMap();
+            String errText = errorMessage(evt.get("error"));
+            if (errText.isEmpty()) errText = errorMessage(result.get("error"));
+            boolean benign = "user_not_reachable".equals(errText) || "user_timeout".equals(errText);
+            boolean pollFailed = "check_shell".equals(tool) && "failed".equals(result.get("status"));
+            boolean isError = !benign && (isTrue(evt.get("is_error")) || pollFailed);
+            m.put("isError", isError);
+            if (isError) {
+                if (errText.isEmpty() && pollFailed && result.get("exitCode") instanceof Number)
+                    errText = "Background command exited with code " + result.get("exitCode");
+                if (!errText.isEmpty()) m.put("error", errText.substring(0, Math.min(1200, errText.length())));
+                if (result.get("code") instanceof String) m.put("errorCode", limitedStr(result, "code", 120));
+                if (result.get("hint") instanceof String) m.put("hint", limitedStr(result, "hint", 1200));
+                if ("run_shell".equals(tool) || "check_shell".equals(tool)) {
+                    List<String> output = new ArrayList<>();
+                    for (String stream : new String[]{"stdout", "stderr"}) {
+                        Object excerpt = result.get(stream + "_diagnostics");
+                        if (!(excerpt instanceof String) || ((String) excerpt).isEmpty()) excerpt = result.get(stream);
+                        if (excerpt instanceof String) {
+                            String value = ((String) excerpt).trim();
+                            if (!value.isEmpty()) output.add(value.substring(Math.max(0, value.length() - 600)));
+                        }
+                    }
+                    if (!output.isEmpty()) m.put("commandOutput", String.join("\n", output));
+                }
             }
-            boolean benign = "user_not_reachable".equals(errText)
-                    || "user_timeout".equals(errText);
-            m.put("isError", isTrue(evt.get("is_error")) && !benign);
             if (benign) {
                 // The panel DOES support interactive questions (question_request
                 // round-trip); this benign path is only reached when the user

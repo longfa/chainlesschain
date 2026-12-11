@@ -935,9 +935,15 @@ it.each([
   ["cli", NATIVE_DELIVERY_EARLY_PREFLIGHT_POLICY, 2],
   ["vscode", NATIVE_DELIVERY_EARLY_PREFLIGHT_POLICY, 4],
   ["jetbrains", NATIVE_DELIVERY_EARLY_PREFLIGHT_POLICY, 6],
+  ...["cli", "vscode", "jetbrains"].map((entry) => [
+    entry,
+    NATIVE_DELIVERY_EARLY_PREFLIGHT_POLICY,
+    15,
+  ]),
 ])(
   "%s receives its %s execution diagnostic with %i turns left",
   async (entry, policy, remaining) => {
+    if (remaining === 15) vi.stubEnv("CC_VERIFY01_CHECK_SAVED_DRAFT", "1");
     const file = "candidate.test.js";
     const mailbox = fs.mkdtempSync(path.join(workspace, "operator-"));
     vi.stubEnv("CC_VERIFY01_RECOVERY_POLICY", policy);

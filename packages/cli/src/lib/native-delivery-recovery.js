@@ -121,6 +121,11 @@ export async function createNativeDeliveryRecovery(options, env = process.env) {
     usesCandidateExecutionPreflight(policy) &&
     Boolean(preflightDirectory && path.isAbsolute(preflightDirectory));
   const earlyPreflight = policy === NATIVE_DELIVERY_EARLY_PREFLIGHT_POLICY;
+  // New operators opt in. Historical v5 profiles keep their original checkpoints.
+  const checkSavedDraft =
+    earlyPreflight &&
+    executionPreflight &&
+    env.CC_VERIFY01_CHECK_SAVED_DRAFT === "1";
   const before = await snapshotDelivery(
     cwd,
     options.fileMutationScope.allowedPaths,
@@ -286,7 +291,11 @@ export async function createNativeDeliveryRecovery(options, env = process.env) {
       checkedCorrection = { files: receipt.files, verdict };
       return verdict;
     },
-    async checkpoint(remaining, consecutiveReadOnlyRounds) {
+    async checkpoint(
+      remaining,
+      consecutiveReadOnlyRounds,
+      hasFileContentChanges = false,
+    ) {
       if (
         rejectedFiles?.length > 0 &&
         (remaining === 2 || (earlyPreflight && remaining === 4)) &&
@@ -319,7 +328,11 @@ export async function createNativeDeliveryRecovery(options, env = process.env) {
         usesCandidateExecutionPreflight(policy) &&
         (remaining === 4 ||
           remaining === 2 ||
-          (earlyPreflight && remaining === 6))
+          (earlyPreflight && remaining === 6) ||
+          (checkSavedDraft &&
+            hasFileContentChanges &&
+            !executionRequested &&
+            remaining > 6))
       ) {
         const repair = await continuation(remaining, true);
         if (repair) return repair;

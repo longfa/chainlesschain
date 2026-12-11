@@ -7809,6 +7809,10 @@ async function executeToolInner(
           override || runtimeDescriptor,
         );
       } catch (err) {
+        const errorCode = typeof err.code === "string" ? err.code : null;
+        const sandboxDenied =
+          err.sandboxFailClosed === true ||
+          errorCode?.startsWith("ERR_PROCESS_SANDBOX");
         return attachDescriptor(
           {
             error: err.message.substring(0, 2000),
@@ -7822,12 +7826,15 @@ async function executeToolInner(
               : {}),
             ...shellOutputPreview(err.stderr, "stderr", 4000),
             exitCode: err.status ?? null,
-            ...(typeof err.code === "string" && err.code
+            ...(errorCode ? { code: errorCode } : {}),
+            ...(errorCode && (!shellDispatchAdmitted || sandboxDenied)
               ? {
                   policy: {
                     decision: "deny",
-                    via: "dispatch-revalidation",
-                    code: err.code,
+                    via: shellDispatchAdmitted
+                      ? "process-sandbox"
+                      : "dispatch-revalidation",
+                    code: errorCode,
                   },
                 }
               : {}),
@@ -7874,6 +7881,12 @@ async function executeToolInner(
         });
       const out = _readBgStream(task.out, outputBudget);
       const err = _readBgStream(task.err, outputBudget);
+      let commandError = task.error;
+      if (!commandError && task.status === "failed") {
+        commandError = task.signal
+          ? `Background command terminated by ${task.signal}`
+          : `Background command exited with code ${task.exitCode}`;
+      }
       return attachDescriptor({
         task_id: task.id,
         status: task.status,
@@ -7881,7 +7894,7 @@ async function executeToolInner(
         command: task.command,
         exitCode: task.exitCode,
         signal: task.signal,
-        ...(task.error ? { error: task.error } : {}),
+        ...(commandError ? { error: commandError } : {}),
         stdout: out.text,
         stderr: err.text,
         has_more_output: out.remaining > 0 || err.remaining > 0,
@@ -16243,6 +16256,7 @@ export async function* agentLoop(messages, options) {
     const checkpoint = await deliveryCheckpoint?.(
       budget.remaining(),
       consecutiveDeliveryReadRounds,
+      hasFileContentChanges,
     );
     if (checkpoint) {
       appendMessages(

@@ -14,6 +14,21 @@ import org.junit.jupiter.api.Test;
 
 /** Real JUnit 5 coverage for the pure {@link ChatEvents} layer. */
 class ChatEventsTest {
+    @Test
+    void failedBackgroundTestsAndToolDenialsCarryTheirDiagnostics() {
+        var failed = ChatEvents.mapAgentEvent(Map.of("type", "tool_result", "tool", "check_shell", "is_error", false,
+                "result", Map.of("status", "failed", "exitCode", 3, "stdout", "x".repeat(800) + " failed assertion", "stderr", "test error")), new ChatEvents.TurnState());
+        assertEquals(true, failed.get("isError"));
+        assertEquals("Background command exited with code 3", failed.get("error"));
+        assertTrue(((String) failed.get("commandOutput")).endsWith("failed assertion\ntest error"));
+        assertTrue(((String) failed.get("commandOutput")).length() <= 1201);
+        var denied = ChatEvents.mapAgentEvent(Map.of("type", "tool_result", "tool", "run_shell", "is_error", true,
+                "result", Map.of("error", Map.of("message", "approval required"), "code", "DENIED", "hint", "Request approval")), new ChatEvents.TurnState());
+        assertEquals("approval required", denied.get("error"));
+        assertEquals("DENIED", denied.get("errorCode"));
+        assertEquals("Request approval", denied.get("hint"));
+    }
+
 
     @Test
     void backgroundResumeFailureUsesOnlyBoundedCliReasonCodes() {
