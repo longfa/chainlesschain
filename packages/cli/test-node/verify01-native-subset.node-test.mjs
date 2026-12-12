@@ -278,6 +278,15 @@ test("workflow validates a single matching host and entry before subset dispatch
     run({ ...comparison, NATIVE_PROJECT_REVISION_FILE: "" }).status,
     0,
   );
+  const resume = {
+    ...comparison,
+    REPAIR_RUN: "10",
+    REPAIR_COMMIT: "b".repeat(40),
+    RESUME_ROUND: "2",
+  };
+  const repairedSubstitute = run(resume);
+  assert.equal(repairedSubstitute.status, 0, repairedSubstitute.stderr);
+  assert.notEqual(run({ ...resume, REPAIR_FULL_DELIVERY: "true" }).status, 0);
   assert.notEqual(
     run({
       PACKAGE_SET_SELECTION: "frozen",

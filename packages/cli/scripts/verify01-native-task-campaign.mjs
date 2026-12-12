@@ -1365,6 +1365,7 @@ export async function runNativeCampaign(options) {
           planDigest,
           packageSetDigest,
           group: summary.group,
+          plannedPlatform: summary.plannedPlatform,
           sample,
           task,
         });

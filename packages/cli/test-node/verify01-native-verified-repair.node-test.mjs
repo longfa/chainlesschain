@@ -5,14 +5,19 @@ import os from "node:os";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { verifyAgentTerminal } from "../src/lib/eval/stream-terminal.js";
+import { outcomeDigest } from "../src/lib/eval/outcomes.js";
 import {
+  attestBudgetRejection,
   testedDraft,
   candidateFailureMessages,
   canContinueRejectedDraft,
   repairableCandidate,
   repairMatrix,
 } from "../scripts/verify01-native-verified-repair.mjs";
-import { verifiedRepairOutcome } from "../scripts/verify01-native-acceptance-report.mjs";
+import {
+  collectNativeAcceptance,
+  verifiedRepairOutcome,
+} from "../scripts/verify01-native-acceptance-report.mjs";
 import {
   lkFollowupGuidance,
   lkFollowupBudgets,
@@ -687,7 +692,88 @@ function arrangeBudgetDraft(t, change = () => {}, entry = "cli") {
   );
   save(options.acceptanceDir, row.sampleId + "/result.json", row);
   save(options.acceptanceDir, "summary.json", acceptance);
-  return { options, acceptance, candidate };
+  const attest = () => {
+    const source = load(options.deliveryDir);
+    const files = [
+      {
+        file: candidate.file,
+        digest: candidate.digest,
+        bytes: fs.readFileSync(path.join(options.deliveryDir, candidate.path)),
+      },
+    ];
+    attestBudgetRejection(
+      options.deliveryDir,
+      options.acceptanceDir,
+      source,
+      acceptance,
+      row,
+      files,
+    );
+    save(options.acceptanceDir, row.sampleId + "/result.json", row);
+    save(options.acceptanceDir, "summary.json", acceptance);
+    return row.verifiedBudgetRejection;
+  };
+  return { options, acceptance, candidate, attest };
+}
+
+// Run 48957880318 saved drafts for first-run-linux-cli (16611116857),
+// verify-05 (16613000233) and verify-23 (16611674498). Their offline failure
+// receipts alone cannot authorize a correction. Supply independent setup here.
+for (const entry of ["cli", "vscode"]) {
+  test(`independent ${entry} budget rejection enables planning and scoring but still requires the raw archive`, (t) => {
+    let plan;
+    const { options, acceptance, attest } = arrangeBudgetDraft(
+      t,
+      ({ delivery, acceptance, row }) => {
+        plan = {
+          commitSha: delivery.projectCommit,
+          samples: [
+            {
+              id: row.sampleId,
+              taskId: row.taskId,
+              stratum: delivery.group + "-volcengine",
+            },
+          ],
+        };
+        delivery.planDigest = acceptance.planDigest = outcomeDigest(plan);
+        row.packageSetDigest = acceptance.packageSetDigest;
+      },
+      entry,
+    );
+    options.planDigest = acceptance.planDigest;
+    const score = () =>
+      collectNativeAcceptance({
+        inputDir: options.acceptanceDir,
+        source: options.source,
+        plan,
+        packages: { packageSetDigest: options.packageSetDigest },
+      }).samples[0];
+    const eligible = () =>
+      canContinueRejectedDraft(options.acceptanceDir, acceptance, 1);
+    assert.equal(score().outcome, "unresolved");
+    assert.equal(eligible(), false);
+    assert.match(attest(), /^sha256:[a-f0-9]{64}$/u);
+    assert.equal(eligible(), true);
+    const result = score();
+    assert.equal(result.outcome, "failed");
+    assert.equal(result.generationPassed, false);
+    assert.equal(result.candidateAcceptancePassed, false);
+    assert.equal(result.passed, false);
+    assert.ok(testedDraft(options).evidence.checkReceiptDigest);
+    const altered = {
+      ...acceptance,
+      sourceSummaryDigest: hash("another delivery"),
+    };
+    assert.equal(
+      canContinueRejectedDraft(options.acceptanceDir, altered, 1),
+      false,
+    );
+    fs.writeFileSync(
+      path.join(options.deliveryDir, options.sample.id, "model-stream.ndjson"),
+      "",
+    );
+    assert.throws(() => testedDraft(options));
+  });
 }
 
 test("manual VS Code correction binds the exited IDE session and resolved retry to the independently rejected candidate", (t) => {
@@ -844,6 +930,19 @@ test("manual VS Code correction binds the exited IDE session and resolved retry 
     ],
   ]) {
     const changed = arrange(change);
+    if (name === "corrections exhausted") {
+      // A final rejected correction is scored but must never seed another one.
+      assert.ok(changed.attest());
+      for (const next of [1, 2, 3])
+        assert.equal(
+          canContinueRejectedDraft(
+            changed.options.acceptanceDir,
+            changed.acceptance,
+            next,
+          ),
+          false,
+        );
+    } else assert.equal(changed.attest(), undefined, name);
     assert.throws(() => testedDraft(changed.options), undefined, name);
   }
 });
@@ -929,6 +1028,7 @@ test("manual CLI correction requires both the budget-exhausted process and indep
     ],
   ]) {
     const fixture = arrange(change);
+    assert.equal(fixture.attest(), undefined, name);
     assert.throws(() => testedDraft(fixture.options), undefined, name);
   }
   fs.appendFileSync(path.join(options.deliveryDir, candidate.path), "changed");
@@ -981,6 +1081,30 @@ for (const stage of ["candidate", "mutation", "document"])
     ])
       assert.equal(repairableCandidate({ ...row, ...changed }), false);
   });
+test("a macOS substitute correction keeps both its planned and execution host", (t) => {
+  const { options } = fixture(t, "candidate");
+  const deliveryPath = path.join(options.deliveryDir, "summary.json");
+  const acceptancePath = path.join(options.acceptanceDir, "summary.json");
+  const delivery = JSON.parse(fs.readFileSync(deliveryPath, "utf8"));
+  const acceptance = JSON.parse(fs.readFileSync(acceptancePath, "utf8"));
+  delivery.group = acceptance.group = "win32-jetbrains";
+  delivery.plannedPlatform = acceptance.plannedPlatform = "darwin";
+  const bytes = JSON.stringify(delivery);
+  acceptance.sourceSummaryDigest = hash(bytes);
+  fs.writeFileSync(deliveryPath, bytes);
+  fs.writeFileSync(acceptancePath, JSON.stringify(acceptance));
+  const substitute = {
+    ...options,
+    group: delivery.group,
+    plannedPlatform: "darwin",
+  };
+  assert.ok(testedDraft(substitute).evidence.checkReceiptDigest);
+  assert.throws(() => testedDraft({ ...substitute, group: "linux-jetbrains" }));
+  assert.throws(() =>
+    testedDraft({ ...substitute, plannedPlatform: undefined }),
+  );
+});
+
 test("a corrected result must be bound to its failed first-pass receipt", () => {
   const prior = {
       sampleId: "verify-09",

@@ -362,7 +362,7 @@ jobs:
             const taskPlan = JSON.parse(fs.readFileSync("docs/research/cli/verify01-plan-2026-10-13-volcengine/plan.json", "utf8"));
             const {LK_VERIFIED_REPAIR_POLICY} = await import("./packages/cli/scripts/verify01-lk-followup.mjs");
             const verifiedRepair = !run && provider === "lk" && JSON.parse(packageBinding.bytes.toString("utf8")).lkFollowup?.promptPolicy === LK_VERIFIED_REPAIR_POLICY;
-            if (repairRun && (!verifiedRepair || !ids || rows.length !== 1 || substituteMacos || run)) throw new Error("resuming correction requires explicit samples, their native host and entry, and the LK verified repair profile");
+            if (repairRun && (!verifiedRepair || !ids || rows.length !== 1 || run || (substituteMacos && process.env.REPAIR_FULL_DELIVERY === "true"))) throw new Error("resuming correction requires explicit samples, their original execution host and entry, and the LK verified repair profile");
             fs.appendFileSync(process.env.GITHUB_OUTPUT, `verified_repair=${verifiedRepair && !repairRun}\n`);
             const twoRounds = verifiedRepair && JSON.parse(packageBinding.bytes.toString("utf8")).lkFollowup.maxCandidateCorrections === 2;
             if (process.env.RESUME_ROUND === "2" && !(twoRounds && repairRun)) throw new Error("second correction resume requires a two-round profile and the preceding correction run");

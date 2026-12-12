@@ -50,6 +50,7 @@ import {
 } from "../src/lib/native-delivery-recovery.js";
 import { CANDIDATE_PREFLIGHT_CONTINUATION } from "../src/lib/native-candidate-execution-preflight.js";
 import { deriveLegacyWindowsTarTree } from "./verify01-legacy-windows-tar.mjs";
+import { attestBudgetRejection } from "./verify01-native-verified-repair.mjs";
 import {
   artifactFile,
   validateNativeCandidate,
@@ -792,6 +793,7 @@ export async function checkNativeCampaign({
           fs.writeFileSync(target, c.bytes, { flag: "wx" });
         }
       });
+      attestBudgetRejection(input, output, source, summary, row, candidates);
     } catch (error) {
       row.failure = error.message;
     }

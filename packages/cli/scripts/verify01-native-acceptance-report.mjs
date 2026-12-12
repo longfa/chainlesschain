@@ -38,7 +38,7 @@ function isExternalProviderFailure(broker) {
   );
 }
 
-function roundOutcome(row, stage, providerInterrupted, checkReceipt) {
+function roundOutcome(row, stage, providerInterrupted, checkReceipt, summary) {
   if (row.passed) return "passed";
   if (
     row.check?.failure?.code === "RUNBOOK_CHECKER_INTERRUPTED" &&
@@ -51,7 +51,7 @@ function roundOutcome(row, stage, providerInterrupted, checkReceipt) {
     (stage === "provider_request" && providerInterrupted)
   )
     return "external";
-  if (repairableCandidate(row, checkReceipt)) return "failed";
+  if (repairableCandidate(row, checkReceipt, summary)) return "failed";
   if (
     row.host?.passed &&
     row.brokerStatus?.passed &&
@@ -221,6 +221,7 @@ export function collectNativeAcceptance({
           failureStage,
           providerInterrupted,
           checkReceipt,
+          summary,
         ),
         generationFailure:
           (row.host?.failureStage === "host_preparation" &&

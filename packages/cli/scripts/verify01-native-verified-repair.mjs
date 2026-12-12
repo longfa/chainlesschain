@@ -179,8 +179,8 @@ function verifyVscodeBudgetCapture(
   );
 }
 
-// Only the manual resume has both original operator artifacts. A terminal
-// event alone cannot distinguish a model interruption from a rejected draft.
+// A terminal event alone cannot distinguish a model interruption from a
+// rejected draft. Check the original delivery and the independent receipt.
 function verifyRejectedBudgetDraft(directory, delivery, row, receipt, files) {
   const native = delivery.samples[0];
   const ide = delivery.entry === "vscode";
@@ -216,6 +216,10 @@ function verifyRejectedBudgetDraft(directory, delivery, row, receipt, files) {
   );
   assert.deepEqual(row.host, native.host);
   assert.deepEqual(row.brokerStatus, native.brokerStatus);
+  assert.deepEqual(
+    files.map((f) => [f.file, f.digest]),
+    row.candidateDelivery.files.map((f) => [f.file, f.candidateDigest]),
+  );
   for (const { file, bytes } of files) {
     const checked = row.candidateDelivery.files.find(
       (entry) => entry.file === file,
@@ -482,7 +486,71 @@ function verifyBudgetRequests(directory, delivery, sampleFile) {
   }
 }
 
-export function repairableCandidate(row, checkReceipt) {
+// Only the independent checker sees both archives. Bind its decision to the
+// exact delivery, observed terminal, candidate bytes and acceptance receipts.
+function budgetRejectionBinding(report, row) {
+  return digest(
+    JSON.stringify({
+      schema: "chainlesschain.verify01-budget-rejection/v1",
+      source: report.sourceSummaryDigest,
+      checker: report.executionSourceCommit,
+      plan: report.planDigest,
+      packages: report.packageSetDigest,
+      prior: row.verifiedRepair,
+      group: report.group,
+      plannedPlatform: report.plannedPlatform,
+      sample: row.sampleId,
+      task: row.taskId,
+      host: row.host,
+      broker: row.brokerStatus,
+      generation: row.generationAssessment,
+      frozen: row.frozenSourceAssessment,
+      files: row.candidateDelivery,
+      setup: row.setup.receiptDigest,
+      check: row.check.receiptDigest,
+    }),
+  );
+}
+
+export function attestBudgetRejection(
+  input,
+  output,
+  source,
+  report,
+  row,
+  files,
+) {
+  if (
+    source.samples.length !== 1 ||
+    !["cli", "vscode"].includes(source.entry) ||
+    row.generationPassed !== false ||
+    row.check?.failure?.code !== "CANDIDATE_REGRESSION"
+  )
+    return;
+  try {
+    const receipt = rejectedCheckReceipt(output, row);
+    verifyRejectedBudgetDraft(input, source, row, receipt, files);
+    row.verifiedBudgetRejection = budgetRejectionBinding(report, row);
+  } catch {
+    // A failed proof leaves the independent test verdict intact and unscored.
+  }
+}
+
+function hasVerifiedBudgetRejection(report, row, receipt) {
+  return (
+    report?.acceptanceHost === "linux-docker" &&
+    report.samples.length === 1 &&
+    /^sha256:[a-f0-9]{64}$/u.test(report.sourceSummaryDigest) &&
+    row.generationPassed === false &&
+    row.candidateAcceptancePassed === false &&
+    row.brokerStatus?.passed === true &&
+    receipt?.pass === false &&
+    receipt.failure?.code === "CANDIDATE_REGRESSION" &&
+    row.verifiedBudgetRejection === budgetRejectionBinding(report, row)
+  );
+}
+
+export function repairableCandidate(row, checkReceipt, report) {
   const failure = row?.check?.failure;
   return (
     row?.sourceScopePassed === true &&
@@ -491,7 +559,8 @@ export function repairableCandidate(row, checkReceipt) {
     !row.check.cleanupFailure &&
     row.passed === false &&
     (row.generationPassed === true ||
-      rejectedBudgetCheckpoint(row, checkReceipt)) &&
+      rejectedBudgetCheckpoint(row, checkReceipt) ||
+      hasVerifiedBudgetRejection(report, row, checkReceipt)) &&
     ((failure?.stage === "candidate" &&
       [
         "CANDIDATE_REGRESSION",
@@ -609,7 +678,7 @@ export function canContinueRejectedDraft(directory, report, nextRound) {
     JSON.parse(read(directory, `${row.sampleId}/result.json`)),
   );
   const receipt = rejectedCheckReceipt(directory, row);
-  return !!receipt && repairableCandidate(row, receipt);
+  return !!receipt && repairableCandidate(row, receipt, report);
 }
 
 export function testedDraft({
@@ -622,6 +691,7 @@ export function testedDraft({
   planDigest,
   packageSetDigest,
   group,
+  plannedPlatform,
   sample,
   task,
 }) {
@@ -649,6 +719,7 @@ export function testedDraft({
     assert.equal(record.planDigest, planDigest);
     assert.equal(record.packageSetDigest, packageSetDigest);
     assert.equal(record.group, group);
+    assert.equal(record.plannedPlatform, plannedPlatform);
     assert.deepEqual(record.selectedSampleIds, [sample.id]);
     assert.equal(record.samples.length, 1);
     assert.equal(record.samples[0].sampleId, sample.id);
@@ -667,12 +738,13 @@ export function testedDraft({
     JSON.parse(read(acceptanceDir, `${sample.id}/result.json`)),
   );
   const receipt = rejectedCheckReceipt(acceptanceDir, row);
-  const needsVscodeProof = delivery.entry === "vscode" && !row.generationPassed;
+  // Never substitute a planning attestation for the raw archive at generation.
+  const needsBudgetProof =
+    ["cli", "vscode"].includes(delivery.entry) && !row.generationPassed;
   const alreadyEligible =
-    receipt && !needsVscodeProof && repairableCandidate(row, receipt);
+    receipt && !needsBudgetProof && repairableCandidate(row, receipt);
   assert.ok(
-    alreadyEligible ||
-      (receipt && (delivery.entry === "cli" || needsVscodeProof)),
+    alreadyEligible || (receipt && needsBudgetProof),
     "no attributable candidate failure",
   );
   const before = JSON.parse(read(deliveryDir, `${sample.id}/tree-before.json`));
@@ -682,12 +754,14 @@ export function testedDraft({
     task,
     before,
   );
-  assert.deepEqual(
-    files.map((f) => [f.file, f.digest]),
-    row.candidateDelivery.files.map((f) => [f.file, f.candidateDigest]),
-  );
-  if (!alreadyEligible)
+  if (alreadyEligible) {
+    assert.deepEqual(
+      files.map((f) => [f.file, f.digest]),
+      row.candidateDelivery.files.map((f) => [f.file, f.candidateDigest]),
+    );
+  } else {
     verifyRejectedBudgetDraft(deliveryDir, delivery, row, receipt, files);
+  }
   const { failure } = receipt;
   // Only failures on the unchanged, public source carry test output. A hidden
   // control releases a verdict, never its name, source, or process output.
@@ -745,6 +819,10 @@ export function repairMatrix(cells, directory, prefix, source, nextRound = 1) {
 function eligibleForRepair(directory, report, cell, source, nextRound) {
   assert.equal(report.executionSourceCommit, source);
   assert.equal(report.group, cell.group);
+  assert.equal(
+    report.plannedPlatform,
+    cell.substitute_platform ? "darwin" : undefined,
+  );
   assert.deepEqual(report.selectedSampleIds, [cell.sample_ids]);
   assert.equal(report.samples.length, 1);
   const [row] = report.samples;
