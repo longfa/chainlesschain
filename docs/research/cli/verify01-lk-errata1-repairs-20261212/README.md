@@ -22,6 +22,8 @@
 
 使用旧题第一次修正的原文件，复现了全部 3 个候选用例失败。其中两个正例选取的回退边界不能保留预期前缀，另一例依赖了该模块未导出的归一化函数。工程候选使用可回退至用户消息的有效切点，从实际模块导入归一化函数，并让匹配与失配记录共享同一份权威历史。公开基线 13/13、工程候选 3/3 通过。移除来源校验后，两个断言均失败。该项复验只调整夹具。[独立验收](./history-first-fixture-replay.json) · [经验证的候选原始字节](./history-first-fixture-engineering.test.js.txt)
 
+旧题最后一次修正的 3,279 字节原稿也在同一检查器上重跑。它把三条历史压缩成一条，却将来源条数设为三，并试图保留唯一剩余项。第 67 行再次得到 `null`，原稿通过 1/2 个候选用例。工程修订例通过 3/3 个用例，其中两个断言能检出真实的来源校验变异。两次的公开基线均为 13/13。[最终原稿与工程修订例的复验](./history-final-fixture-replay.json)
+
 ## 原生运行环境
 
 第一次启动时，工作流的自测要求项目配置位于单行并包含旧版默认值。两项都在生成前停止，模型请求数为 0。提交 `8c6a0e1f84` 改为核对配置优先级及各个包清单对应的项目，完整工作流入口的 274 项本地测试通过。两项在修复后的入口重新启动。[Windows 启动记录](https://github.com/longfa/chainlesschain/actions/runs/48945757827) · [Linux 启动记录](https://github.com/longfa/chainlesschain/actions/runs/48945767299) · [Windows 修复后运行](https://github.com/longfa/chainlesschain/actions/runs/48946792192) · [Linux 修复后运行](https://github.com/longfa/chainlesschain/actions/runs/48946799724)

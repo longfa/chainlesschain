@@ -207,5 +207,5 @@ docs/research/cli/evidence/real-volcengine-live-20261108/agent-read-file/receipt
 docs/research/cli/verify01-project-revisions/*.json
 docs/research/cli/verify01-package-sets/*.json
 docs/research/cli/evidence/verify01-task-edition-*/**/*.json
-docs/research/cli/verify01-lk-errata1-repairs-20261212/*.json
+docs/research/cli/verify01-lk-errata1-repairs-20261212/**/*.json
 docs/research/cli/verify01-lk-candidate185-rejected-20261212/*.json
