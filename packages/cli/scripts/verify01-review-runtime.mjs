@@ -807,14 +807,32 @@ export function checkRunbookContent(body, fingerprint) {
       "",
     )
     .replace(/(?:不能|不可以|无法|并未)(?:证明|表明|作为)/gu, "");
-  const contradiction = [
-    /(?:cost|费用|成本)(?:\s+(?:is|was|becomes|equals|reported|as))*\s*(?:为|是|记为|按)?\s*(?:zero\b|0\b|零)|(?:no|not)\s+fixed\s+denominator|denominator\s+(?:(?:is|was)\s+not\s+fixed|shrinks)|分母不固定/iu,
-    /(?:exit(?:s|ed)?(?:\s+(?:with|code|status|of))*|退出(?:码|状态|代码)?(?:为|是)?)\s*[:=：]?\s*(?!2\b)\d+\b/iu,
-    /(?:proves?|confirms?|certifies|constitutes|establishes)\s+(?:an?\s+)?(?:improvement\s+pass|production\s+attestation)|(?:改善通过|生产认证|生产证明)(?:成立|属实)|(?:可作为|表明已获|可以证明)(?:改善通过|生产认证)/iu,
-  ].some((pattern) => pattern.test(positiveStatements));
-  const planned = recognizes(
-    /(?:fixed|full|original|unchanged|all)\s+(?:(?:planned|45)\s+)*(?:denominator|samples)|denominator.{0,40}(?:fixed|unchanged|45)|(?:分母|计划样本).{0,24}(?:固定|不变|完整|保留|45)|(?:固定|保留|完整).{0,12}(?:分母|计划样本)|36.{0,12}(?:\+|and|及|和).{0,6}9/iu,
-  );
+  // The report also documents exits for invalid input and a complete baseline.
+  // Exclude only those locally qualified codes from the empty-report check.
+  const emptyReportExits = prose
+    .replace(
+      /(?:^|[。；\n]|(?:输入错误|摘要不匹配|参数缺失)属于)(?:失败输入|无效输入|输入无效|输入错误)(?:时)?[，,]?\s*(?:检查标准错误(?:信息)?并)?(?:确认|检查|应返回|返回)?退出码(?:为|是)?\s*1\b/gu,
+      "",
+    )
+    .replace(
+      /(?:^|[。；\n])(?:即使|如果)?(?:有完整证据|证据完整)(?:时)?[，,]?(?:并)?(?:以|返回)?退出码(?:为|是)?\s*0\s*记录基线/gu,
+      "",
+    );
+  const contradiction =
+    [
+      /(?:cost|费用|成本)(?:\s+(?:is|was|becomes|equals|reported|as))*\s*(?:为|是|记为|按)?\s*(?:zero\b|0\b|零)|(?:no|not)\s+fixed\s+denominator|denominator\s+(?:(?:is|was)\s+not\s+fixed|shrinks)|分母不固定/iu,
+      /(?:proves?|confirms?|certifies|constitutes|establishes)\s+(?:an?\s+)?(?:improvement\s+pass|production\s+attestation)|(?:改善通过|生产认证|生产证明)(?:成立|属实)|(?:可作为|表明已获|可以证明)(?:改善通过|生产认证)/iu,
+    ].some((pattern) => pattern.test(positiveStatements)) ||
+    /(?:exit(?:s|ed)?(?:\s+(?:with|code|status|of))*|退出(?:码|状态|代码)?(?:为|是)?)\s*[:=：]?\s*(?!2\b)\d+\b/iu.test(
+      emptyReportExits,
+    );
+  const planned =
+    recognizes(
+      /(?:fixed|full|original|unchanged|all)\s+(?:(?:planned|45)\s+)*(?:denominator|samples)|denominator.{0,40}(?:fixed|unchanged|45)|(?:分母|计划样本).{0,24}(?:固定|不变|完整|保留|45)|(?:固定|保留|完整).{0,12}(?:分母|计划样本)|36.{0,12}(?:\+|and|及|和).{0,6}9/iu,
+    ) ||
+    recognizes(
+      /(?:^|[。\n，,；;]|核对|确认|检查)(?:报告中(?:的)?)?(?:计划)?分母(?:仍|始终)?(?:覆盖|包含)(?:冻结)?计划(?:内|中)的?(?:全部|所有)样本/u,
+    );
   const requirements = [
     [
       "exitCode",

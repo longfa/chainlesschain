@@ -781,6 +781,27 @@ test("runbook accepts concise English, Chinese and report excerpts, and attribut
   assert.ok((commands + zh).length < 300);
   checkRunbookContent(commands + zh, fingerprint);
   checkRunbookContent(commands + en, fingerprint);
+  // verify-34, run 48972747317, delivery 16615844508. Symbolic counts are
+  // explained by the complete planned population, not by the variable names.
+  const population =
+    "应核对报告中的计划分母仍覆盖计划内的全部样本，观察数与成功数为零。相关汇总应反映 \x60task.planned = N\x60 和 \x60firstRun.planned = M\x60";
+  const exits =
+    "JSON 输入错误属于失败输入，检查标准错误信息并确认退出码 \x601\x60。即使有完整证据并以退出码 \x600\x60 记录基线，也不代表生产认证。";
+  const qualified = commands + zh.replace("分母固定", population) + exits;
+  checkRunbookContent(qualified, fingerprint);
+  for (const ambiguous of [
+    qualified.replace("仍覆盖", "不覆盖"),
+    qualified.replace("全部样本", "部分样本"),
+    qualified.replace("属于失败输入", "不属于失败输入"),
+    qualified.replace("JSON 输入错误", "没有观察"),
+    qualified.replace("有完整证据", "没有完整证据"),
+    qualified + "没有观察时退出码为 1。",
+    qualified + "退出码为 0。",
+  ])
+    assert.throws(
+      () => checkRunbookContent(ambiguous, fingerprint),
+      (error) => error.diagnostics?.stage === "document_review",
+    );
   checkRunbookContent(
     commands +
       en.replace(
@@ -826,6 +847,7 @@ test("runbook accepts concise English, Chinese and report excerpts, and attribut
     commands + json({ ...fields, task: { planned: 36, totalCost: "null" } }),
   );
   rejected(commands + en + "\n" + json({ ...fields, exitCode: 0 }));
+  rejected(qualified + "\nfirstRun.planned: 0");
   for (const conflict of [
     "Total cost is zero.",
     "The denominator is not fixed.",

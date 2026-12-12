@@ -1,0 +1,35 @@
+{
+  "schema": "chainlesschain.verify01-runbook-replay/v1",
+  "taskId": "verify-34",
+  "taskEdition": "native-maintenance-36plus9/v2",
+  "taskErrata": "native-maintenance-36plus9/v2-errata-3",
+  "projectCommit": "880aa659c923a313bf682a87a854adaa36b76866",
+  "planDigest": "sha256:8dc17bf6d06fa887c7a4632c9a8a2e438e5c548906db5c0489a097eafc096799",
+  "original": {
+    "runId": 48972747317,
+    "plannedPlatform": "darwin",
+    "actualPlatform": "linux",
+    "entry": "cli",
+    "deliveryArtifactId": 16615844508,
+    "acceptanceArtifactId": 16619135962,
+    "candidate": "docs/development/verify-followup-34.md",
+    "candidateBytes": 2636,
+    "candidateDigest": "sha256:ded44e8454f50d362f1b6354cdb9b2fa823ed0984d836ecd54d71708d122473d",
+    "checkReceiptDigest": "sha256:cc611b30c421a40fda7b2c4ef166715b3e80fd564007081567bae40a88fb2a17",
+    "code": "RUNBOOK_INTERPRETATION_UNRESOLVED",
+    "trigger": "计划分母仍覆盖计划内的全部样本",
+    "finding": "The checker missed the statement of full planned coverage. It also treated exits 1 for invalid input and 0 for a complete baseline as conflicting with exit 2 for missing observations."
+  },
+  "replay": {
+    "scope": "Local acceptance-only engineering replay of unchanged bytes. Preserve the original receipt and require an independent recheck before assigning a score.",
+    "modelCalls": 0,
+    "candidateCorrections": 0,
+    "runtimeDigest": "sha256:7bd66a83aac66d8bd4c6e760c945d05c34c96ecbb82838754219496769740d00",
+    "checkDigest": "sha256:aa8cb04fcce3e65e861f74c592899d1ac6c330d94704a7aa324b027e3c8a26c0",
+    "reviewDigest": "sha256:73ca2686dff61306e89ac0e3e46debec7ebfa3cc8a8761c3b0d8ea05ee13fdf5",
+    "fingerprintExit": 0,
+    "emptyReportExit": 2,
+    "reportMatchesReceiptExceptGeneratedAt": true,
+    "verification": "verifyDocument accepted the original Markdown using the newly generated specification and trusted local report commands. The report counted 36 planned tasks and 9 first installations with zero observations and successes, null total cost, INSUFFICIENT_EVIDENCE, NOT_EVALUATED and productionAttested false."
+  }
+}

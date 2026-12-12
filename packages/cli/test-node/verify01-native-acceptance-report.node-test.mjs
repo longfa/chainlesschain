@@ -110,6 +110,30 @@ test("complete report binds samples, source, package identities and receipt byte
   );
 });
 
+test("an acceptance-only recheck binds the original delivery and updated checker commits", (t) => {
+  const fixtureResult = fixture(t, "verify-34");
+  const deliverySource = fixtureResult.options.source;
+  const checkerSource = "d".repeat(40);
+  fixtureResult.summary.executionSourceCommit = checkerSource;
+  fixtureResult.save();
+  const options = { ...fixtureResult.options, source: checkerSource };
+  assert.throws(
+    () => collectNativeAcceptance(options),
+    /another delivery source/,
+  );
+  const report = collectNativeAcceptance({ ...options, deliverySource });
+  assert.equal(report.source, checkerSource);
+  assert.equal(report.deliverySource, deliverySource);
+  assert.equal(report.scoring.passed, 1);
+  assert.throws(() =>
+    collectNativeAcceptance({
+      ...options,
+      source: deliverySource,
+      deliverySource,
+    }),
+  );
+});
+
 test("missing evidence remains planned and outside the scored denominator", (t) => {
   const f = fixture(t);
   fs.renameSync(

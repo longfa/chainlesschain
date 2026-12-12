@@ -81,6 +81,7 @@ function scoreRound(samples) {
 export function collectNativeAcceptance({
   inputDir,
   source,
+  deliverySource = source,
   packages,
   plan,
   sampleIds,
@@ -89,6 +90,7 @@ export function collectNativeAcceptance({
   repairRound = 1,
 }) {
   assert.match(source, /^[a-f0-9]{40}$/u);
+  assert.match(deliverySource, /^[a-f0-9]{40}$/u);
   const selected =
     sampleIds === undefined
       ? plan.samples
@@ -136,7 +138,11 @@ export function collectNativeAcceptance({
         repairRound,
         "unexpected correction round",
       );
-    assert.equal(summary.deliverySourceCommit, source);
+    assert.equal(
+      summary.deliverySourceCommit,
+      deliverySource,
+      "acceptance belongs to another delivery source",
+    );
     assert.equal(summary.projectCommit, plan.commitSha);
     assert.equal(summary.planDigest, outcomeDigest(plan));
     assert.deepEqual(summary.projectRevision ?? null, revisionBinding);
@@ -270,6 +276,7 @@ export function collectNativeAcceptance({
         }
       : {}),
     source,
+    ...(deliverySource === source ? {} : { deliverySource }),
     projectCommit: plan.commitSha,
     packageSetDigest: packages.packageSetDigest,
     evidenceScope:
@@ -382,6 +389,7 @@ if (
     options: {
       "input-dir": { type: "string" },
       source: { type: "string" },
+      "delivery-source": { type: "string" },
       "package-set-file": { type: "string" },
       "output-dir": { type: "string" },
       "sample-ids": { type: "string" },
@@ -407,6 +415,7 @@ if (
   const options = {
     inputDir: values["input-dir"],
     source: values.source,
+    deliverySource: values["delivery-source"],
     packages: loadNativePackageSet(values["package-set-file"]),
     plan,
     revisionBinding,
@@ -421,6 +430,7 @@ if (
         ? collectNativeAcceptance({
             ...options,
             inputDir: values[`${prefix}-dir`],
+            deliverySource: values.source,
             sampleIds,
             assisted: true,
             repairRound,
