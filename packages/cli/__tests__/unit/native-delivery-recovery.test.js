@@ -883,7 +883,10 @@ it.each(["candidate-failed", "passed"])(
   },
 );
 
-it("rechecks changed pricing assertions at completion after a passed preflight", async () => {
+it.each([
+  { code: "CANDIDATE_ASSERTION_FAILED" },
+  { code: "CANDIDATE_EXECUTION_FAILED", reason: "spy-target-missing" },
+])("rechecks the changed draft at completion ($code)", async (issue) => {
   vi.stubEnv(
     "CC_VERIFY01_RECOVERY_POLICY",
     NATIVE_DELIVERY_EARLY_PREFLIGHT_POLICY,
@@ -911,9 +914,10 @@ it("rechecks changed pricing assertions at completion after a passed preflight",
         index === 1
           ? {
               status: "candidate-failed",
-              code: "CANDIDATE_ASSERTION_FAILED",
+              ...issue,
               path: "test.js",
               line: 3,
+              stdout: "untrusted target from fixture",
             }
           : { status: "passed" };
       fs.writeFileSync(res, JSON.stringify({ id, ...verdict }));
@@ -938,6 +942,18 @@ it("rechecks changed pricing assertions at completion after a passed preflight",
     );
     expect(failures).toHaveLength(1);
     expect(failures[0].files[0].digest).toBe(hashes[1]);
+    expect(failures[0].issues).toEqual([
+      { ...issue, path: "test.js", line: 3 },
+    ]);
+    if (issue.reason) {
+      expect(JSON.stringify(requests[3].messages)).toContain(issue.reason);
+      expect(JSON.stringify(requests[3].messages)).toContain(
+        "tried to install a spy",
+      );
+    }
+    expect(JSON.stringify(requests)).not.toContain(
+      "untrusted target from fixture",
+    );
     expect(fs.readFileSync(path.join(workspace, "test.js"), "utf8")).toBe(
       drafts[2],
     );

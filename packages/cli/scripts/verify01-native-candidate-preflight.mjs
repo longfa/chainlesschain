@@ -32,27 +32,47 @@ const unreadable = { status: "unavailable" };
 // Test names, callable names, property names and raw stacks stay with the operator.
 function fixtureDiagnostic(message, files) {
   const [headline, ...frames] = message.trimEnd().split(/\r?\n/u);
-  const spy =
+  let reason;
+  let callSites;
+  if (
     /^TypeError: \[(?:AsyncFunction|Function|GeneratorFunction|AsyncGeneratorFunction)(?: [A-Za-z_$][\w$]*)?\] is not a spy or a call to a spy!$/u.test(
       headline,
     ) &&
     /^\s*at assertIsMock \(file:\/\/\/workspace\/node_modules\/@vitest\/expect\/dist\/index\.js:\d+:\d+\)$/u.test(
       frames[0],
-    );
-  const getter =
+    )
+  ) {
+    reason = "spy-required";
+    callSites = frames;
+  } else if (
+    /^Error: The property "[^"\r\n]{0,128}" is not defined on the (?:object|function)\.$/u.test(
+      headline,
+    ) &&
+    /^\s*at assert \(file:\/\/\/workspace\/node_modules\/@vitest\/spy\/dist\/index\.js:\d+:\d+\)$/u.test(
+      frames[0],
+    ) &&
+    /^\s*at (?:Object\.)?spyOn \(file:\/\/\/workspace\/node_modules\/@vitest\/spy\/dist\/index\.js:\d+:\d+\)$/u.test(
+      frames[1],
+    )
+  ) {
+    reason = "spy-target-missing";
+    callSites = frames.slice(2, 3); // The candidate must call spyOn directly.
+  } else if (
     /^TypeError: Cannot set property [A-Za-z_$][\w$]* of #<[A-Za-z_$][\w$]*> which has only a getter$/u.test(
       headline,
-    );
-  if (!spy && !getter) return null;
-  // For a getter the throw must originate at the candidate assignment itself.
-  for (const frame of getter ? frames.slice(0, 1) : frames) {
+    )
+  ) {
+    reason = "read-only-property";
+    callSites = frames.slice(0, 1); // The candidate assignment itself must throw.
+  } else return null;
+  for (const frame of callSites) {
     const site =
       /^\s*at (?:[^()\n]+ \()?(?:file:\/\/)?\/workspace\/([^()\n:]+):([1-9]\d*):\d+\)?$/u.exec(
         frame,
       );
     if (site && files.includes(site[1])) {
       return {
-        reason: spy ? "spy-required" : "read-only-property",
+        reason,
         path: site[1],
         line: Number(site[2]),
       };

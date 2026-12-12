@@ -245,6 +245,12 @@ test("public candidate fixture errors release only a fixed reason with a matchin
     "TypeError: [AsyncFunction candidateSecret] is not a spy or a call to a spy!";
   const getter =
     "TypeError: Cannot set property candidateSecret of #<Fixture> which has only a getter";
+  const missing =
+    'Error: The property "candidateSecret" is not defined on the object.';
+  const assertFrame =
+    "    at assert (file:///workspace/node_modules/@vitest/spy/dist/index.js:279:9)";
+  const spyOnFrame =
+    "    at Object.spyOn (file:///workspace/node_modules/@vitest/spy/dist/index.js:194:2)";
   const original = (messages, outcome = "non_assertion_failure") => ({
     stage: "candidate-preflight",
     failure: {
@@ -267,6 +273,16 @@ test("public candidate fixture errors release only a fixed reason with a matchin
       "spy-required",
     ],
     [[getter, candidateFrame], "read-only-property"],
+    [[missing, assertFrame, spyOnFrame, candidateFrame], "spy-target-missing"],
+    [
+      [
+        missing.replace("the object", "the function"),
+        assertFrame,
+        spyOnFrame,
+        candidateFrame,
+      ],
+      "spy-target-missing",
+    ],
   ]) {
     const receipt = original(message);
     const safe = {
@@ -307,6 +323,27 @@ test("public candidate fixture errors release only a fixed reason with a matchin
     [spy, matcherFrame, "not a frame: " + candidateFrame],
     [getter, candidateFrame.replace(file, "private.js"), candidateFrame],
     ["Error: " + getter, candidateFrame],
+    [missing, candidateFrame],
+    [
+      missing,
+      assertFrame,
+      spyOnFrame.replace("@vitest/spy", "other/spy"),
+      candidateFrame,
+    ],
+    [
+      missing,
+      assertFrame.replace("at assert ", "at spyOn "),
+      spyOnFrame,
+      candidateFrame,
+    ],
+    [
+      missing,
+      assertFrame,
+      spyOnFrame,
+      candidateFrame.replace(file, "other.js"),
+      candidateFrame,
+    ],
+    [missing + " suffix", assertFrame, spyOnFrame, candidateFrame],
   ])
     assert.equal(project(original(lines)).reason, undefined);
   assert.equal(

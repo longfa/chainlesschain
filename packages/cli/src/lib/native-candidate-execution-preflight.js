@@ -25,6 +25,8 @@ const executionHints = Object.freeze({
     "AgentRouter.dispatch requires an authenticated composition. For an admission-only case inspect the non-dispatching admission API. For dispatch behavior inspect its required inputs and use the project's isolated test fixtures.",
   "spy-required":
     "A spy assertion received an ordinary function. Check which callable the test observes and whether the fixture installed a spy on that call path.",
+  "spy-target-missing":
+    "The fixture tried to install a spy on a property that the supplied object or function does not have. Check the public API of the receiver at the indicated call site.",
   "read-only-property":
     "The fixture assigned to a getter-only property. Check the public setup or injection API for the object under test.",
 });
