@@ -48,6 +48,41 @@ function rereadFingerprint(span, restoring) {
   );
 }
 
+function boundedSection(offset, limit) {
+  return (
+    Number.isSafeInteger(offset) &&
+    offset > 0 &&
+    Number.isSafeInteger(limit) &&
+    limit > 0 &&
+    limit <= 80
+  );
+}
+
+function independentSection(entry, offset, limit) {
+  if (!boundedSection(offset, limit)) return false;
+  const endLine = offset + limit - 1;
+  if (!Number.isSafeInteger(endLine)) return false;
+  // A few overlapping context lines are useful. Require a majority of the
+  // requested lines to be outside all earlier focused reads combined.
+  const alreadyReviewed = new Set();
+  for (const range of entry.rereads.values()) {
+    if (!range) continue;
+    // A one-column shift, or stepping one line past an earlier review, is not
+    // an independently located section. Use the normal cursor for paging.
+    if (
+      limit === 1 &&
+      offset >= range.startLine - 1 &&
+      offset <= range.endLine + 1
+    )
+      return false;
+    const last = Math.min(endLine, range.endLine);
+    for (let line = Math.max(offset, range.startLine); line <= last; line++)
+      alreadyReviewed.add(line);
+    if (alreadyReviewed.size * 2 >= limit) return false;
+  }
+  return true;
+}
+
 function deliverySearchObservations(args, result) {
   if (!args || typeof result?.path !== "string") return [];
   let observations;
@@ -333,7 +368,7 @@ export class ReadFileLoopGuard {
         undeliveredReads: 0,
         confirmedCursor: null,
         confirmedCursorEnd: 0,
-        rereads: new Set(),
+        rereads: new Map(),
         summary: null,
         excerpts: [],
         contextRestoreOffered: false,
@@ -409,6 +444,28 @@ export class ReadFileLoopGuard {
     );
     let newContent = !covered;
     const hadOutline = !!entry.summary?.outline;
+    const canRestoreSection = (candidate, request) => {
+      const range = candidate.range;
+      const span = candidate.readSpan;
+      return (
+        entry.rereads.size >= 3 &&
+        this.visiblePages !== null &&
+        boundedSection(request.offset, request.limit) &&
+        !candidate.truncated &&
+        range &&
+        span.end > span.start &&
+        (span.start > 0 || span.end < span.total) &&
+        independentSection(
+          entry,
+          range.startLine,
+          range.endLine - range.startLine + 1,
+        ) &&
+        entry.confirmedSpans.some(
+          ([start, end]) => start <= span.start && end >= span.end,
+        ) &&
+        !this.isPageVisible(candidate)
+      );
+    };
     // A planner can evict a read without compacting the transcript. Give one
     // bounded landing page for that version, then require explicit ranges.
     // Dropping the same evidence repeatedly must not reopen full-file scans.
@@ -439,17 +496,19 @@ export class ReadFileLoopGuard {
       // Permit a bounded, explicit reread for editing or lost context. Broad
       // rescans and subsequent repeats recover automatically, including when
       // the model varies offset/limit inside an already covered region.
+      const independentRestore = explicitRange && canRestoreSection(page, args);
       const restoring =
-        this.visiblePages !== null &&
-        entry.lastReadRequest < this.visibleRequest &&
-        !this.isPageVisible(page);
+        independentRestore ||
+        (this.visiblePages !== null &&
+          entry.lastReadRequest < this.visibleRequest &&
+          !this.isPageVisible(page));
       const fingerprint = rereadFingerprint(span, restoring);
       if (
         targeted &&
         !entry.rereads.has(fingerprint) &&
-        entry.rereads.size < 3
+        (entry.rereads.size < 3 || independentRestore)
       ) {
-        entry.rereads.add(fingerprint);
+        entry.rereads.set(fingerprint, page.range);
         reread = fingerprint;
         page.readRecovery = {
           action: restoring ? "context-restore" : "targeted-review",
@@ -505,18 +564,21 @@ export class ReadFileLoopGuard {
                 start <= recoveryPage.readSpan.start &&
                 end >= recoveryPage.readSpan.end,
             );
+          const independentRecovery =
+            validRecoveryPage && canRestoreSection(recoveryPage, recoveryRead);
           const recoveryRestoring =
-            validRecoveryPage &&
-            this.visiblePages !== null &&
-            entry.lastReadRequest < this.visibleRequest &&
-            !this.isPageVisible(recoveryPage);
+            independentRecovery ||
+            (validRecoveryPage &&
+              this.visiblePages !== null &&
+              entry.lastReadRequest < this.visibleRequest &&
+              !this.isPageVisible(recoveryPage));
           // A recovery hint is a contract. Do not prescribe a read that this
           // same guard would immediately omit again. This checks a pure page
           // from the already-authorized file without minting a new allowance.
           const canRecover =
             validRecoveryPage &&
             (!recoveryCovered ||
-              (entry.rereads.size < 3 &&
+              ((entry.rereads.size < 3 || independentRecovery) &&
                 !entry.rereads.has(
                   rereadFingerprint(recoveryPage.readSpan, recoveryRestoring),
                 )));
@@ -776,7 +838,11 @@ export class ReadFileLoopGuard {
     return (
       this.hasEditRecoveryReads ||
       this.hasUnreadPages ||
-      [...this.progress.values()].some((entry) => entry.rereads.size < 3)
+      [...this.progress.values()].some(
+        (entry) =>
+          entry.rereads.size < 3 ||
+          (this.visiblePages !== null && entry.confirmedSpans.length > 0),
+      )
     );
   }
 
@@ -787,21 +853,19 @@ export class ReadFileLoopGuard {
     )
       return true;
     const entry = this.progress.get(keyFor(filePath, args));
-    const targeted =
-      Number.isSafeInteger(args.offset) &&
-      args.offset > 0 &&
-      Number.isSafeInteger(args.limit) &&
-      args.limit > 0 &&
-      args.limit <= 80;
+    const targeted = boundedSection(args.offset, args.limit);
     // Task recovery tells the model to replace broad discovery with a targeted
     // section read. That section may legitimately live in a file not observed
     // before recovery (for example, a referenced implementation note). Admit
     // the explicitly bounded request while continuing to reject whole-file
-    // reads. Once registered, the ordinary per-file reread limit applies.
+    // reads. Once registered, the authorized reader also checks visible bytes
+    // and confirmed coverage before restoring a historically delivered region.
     if (!entry) return targeted;
     return (
       entry?.summary?.reachedEnd === false ||
-      (entry.rereads.size < 3 && targeted)
+      (entry.rereads.size < 3 && targeted) ||
+      (this.visiblePages !== null &&
+        independentSection(entry, args.offset, args.limit))
     );
   }
 

@@ -200,6 +200,86 @@ describe("ReadFileLoopGuard recovery", () => {
     expect(again.recoveryRead).toBeUndefined();
   });
 
+  it("restores the independently located pricing section after earlier focused reads and context loss", () => {
+    const { guard, read } = fixture({ maxChars: 100000 });
+    const source = Array.from(
+      { length: 657 },
+      (_, i) => "source line " + (i + 1),
+    ).join("\n");
+    const file = "/work/report.md";
+    const visible = (page) => ({ role: "tool", content: JSON.stringify(page) });
+    const deliveredThenEvicted = (page) => {
+      guard.observeVisibleMessages([visible(page)]);
+      guard.observeVisibleMessages([]);
+    };
+    guard.observeVisibleMessages([]);
+    const whole = read({}, source);
+    deliveredThenEvicted(whole);
+    // The first restoration was the automatic 80-line landing page. The next
+    // two were explicit reads in different parts of a previously delivered file.
+    for (const args of [
+      {},
+      { offset: 430, limit: 130 },
+      { offset: 300, limit: 132 },
+    ]) {
+      const page = read(args, source);
+      expect(page.readRecovery.action).toBe("context-restore");
+      deliveredThenEvicted(page);
+    }
+    expect(read({ offset: 1, limit: 110 }, source).contentOmitted).toBe(true);
+    const target = { offset: 105, limit: 52 };
+    expect(guard.canContinue(file, target)).toBe(true);
+    guard.observeVisibleMessages([visible(whole)]);
+    expect(read(target, source).contentOmitted).toBe(true);
+    guard.observeVisibleMessages([]);
+    const restored = read(target, source);
+    expect(restored.readRecovery.action).toBe("context-restore");
+    expect(restored.content).toBe(
+      source.split("\n").slice(104, 156).join("\n"),
+    );
+    expect(read(target, source).contentOmitted).toBe(true);
+    deliveredThenEvicted(restored);
+    for (const again of [
+      target,
+      { offset: 106, limit: 52 },
+      { ...target, column: 2 },
+      { offset: 156, limit: 2 },
+      { offset: 157, limit: 1 },
+      {},
+    ]) {
+      expect(guard.canContinue(file, again)).toBe(false);
+      expect(read(again, source).contentOmitted).toBe(true);
+    }
+    expect(guard.canContinue(file, { offset: 601, limit: 81 })).toBe(false);
+    expect(read({ offset: 601, limit: 81 }, source).contentOmitted).toBe(true);
+    // A distinct target remains recoverable, including after a true delivery
+    // omission. A failed/aborted page never grants coverage or consumes it.
+    const independent = { offset: 220, limit: 7 };
+    expect(read(independent, source).content).toContain("source line 220");
+    guard.observeVisibleMessages([]);
+    const failure = { error: "read cancelled" };
+    expect(
+      guard.read(
+        independent,
+        { filePath: file, fileVersion: "v1" },
+        () => failure,
+        () => {
+          throw Error("unexpected continuation");
+        },
+      ),
+    ).toBe(failure);
+    expect(read(independent, source).content).toContain("source line 226");
+    // Retaining a couple of lines for context should not hide a different
+    // section, even when both requests are made in the same tool batch.
+    const overlap = { offset: 225, limit: 15 };
+    expect(guard.canContinue(file, overlap)).toBe(true);
+    expect(read(overlap, source).content).toContain("source line 239");
+    // This slice straddles the two preceding areas. Together they already
+    // cover it even though neither one alone contains the entire slice.
+    expect(guard.canContinue(file, { offset: 220, limit: 20 })).toBe(false);
+    expect(read({ offset: 220, limit: 20 }, source).contentOmitted).toBe(true);
+  });
+
   it("confirms delivered JavaScript trailing commas as visible source", () => {
     const { guard, read } = fixture();
     const source = "const values = [1, 2,];";
