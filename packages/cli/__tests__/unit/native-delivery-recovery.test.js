@@ -169,6 +169,84 @@ it.each(["repeated searches", "repeated reads mixed with new searches"])(
   },
 );
 
+it("gives the provider the exact source read it can use during file delivery recovery", async () => {
+  const source = path.join(workspace, "source.txt");
+  fs.writeFileSync(source, `${"a".repeat(20000)}needle${"b".repeat(20000)}\n`);
+  const call = (id, name, arguments_) => ({
+    id,
+    type: "function",
+    function: { name, arguments: JSON.stringify(arguments_) },
+  });
+  const batch = (...tool_calls) => ({
+    role: "assistant",
+    content: "",
+    tool_calls,
+  });
+  const search = (id) =>
+    batch(
+      call(id, "search_files", {
+        path: source,
+        pattern: "needle",
+        contextChars: 30000,
+      }),
+    );
+  const recoveryHeader = "[Retained search continuation cursors]\n";
+  let allowed;
+  replies = [
+    search("initial-search"),
+    search("repeated-search-1"),
+    search("repeated-search-2"),
+    (request) => {
+      expect(request.tools.map((tool) => tool.function.name)).toContain(
+        "read_file",
+      );
+      expect(request.tools.map((tool) => tool.function.name)).not.toContain(
+        "search_files",
+      );
+      expect(
+        request.messages.some(
+          (message) =>
+            message.role === "system" &&
+            message.content.includes("read_file only accepts an exact cursor"),
+        ),
+      ).toBe(true);
+      const recovery = request.messages
+        .filter((message) => message.role === "tool")
+        .flatMap(
+          (message) => JSON.parse(message.content).retainedReadContext || [],
+        )
+        .find((hint) => hint.startsWith(recoveryHeader));
+      [allowed] = JSON.parse(recovery.slice(recoveryHeader.length));
+      expect(allowed).toMatchObject({ path: source, raw: true });
+      return batch(
+        call("unbound-read", "read_file", {
+          ...allowed,
+          limit: allowed.limit + 1,
+        }),
+        call("bound-read", "read_file", allowed),
+      );
+    },
+    write(),
+  ];
+  const { events } = await drive(30);
+  const result = (id) =>
+    events.find(
+      (event) => event.type === "tool-result" && event.tool_use_id === id,
+    )?.result;
+  expect(result("unbound-read")).toMatchObject({
+    code: "CC_TOOL_RECOVERY_PAUSED",
+    nextReads: [allowed],
+  });
+  expect(result("bound-read")).toMatchObject({
+    path: source,
+    content: expect.any(String),
+  });
+  expect(events.at(-1)).toMatchObject({
+    type: "run-ended",
+    reason: "complete",
+  });
+});
+
 it.each([false, true])(
   "checks real file changes before an early checkpoint (already saved=%s)",
   async (saved) => {

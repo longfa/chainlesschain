@@ -17283,7 +17283,16 @@ export async function* agentLoop(messages, options) {
           ],
         }
       : effectiveToolOptions;
+    const searchReadRecoveryHint =
+      readToolRecoveryPaused &&
+      readFileLoopGuard.hasSearchRecoveryReads &&
+      getEffectiveToolDefinitions(iterationToolOptions).some(
+        (tool) => tool.function.name === "read_file",
+      )
+        ? readFileLoopGuard.searchRecoveryHint
+        : null;
     const readContext = [
+      searchReadRecoveryHint,
       independentReviewContext?.active
         ? null
         : options.getTaskWorklogContext?.(),
@@ -17455,9 +17464,15 @@ export async function* agentLoop(messages, options) {
         ...callMessages,
         {
           role: "system",
-          content: deliveryReadRecovery
-            ? "Repeated local inspection returned the same evidence. Use the retained findings to make the requested file change, verify the saved work, or report the precise missing fact. Searches and directory listings are paused for this turn."
-            : "File-read loop recovery: read_file is temporarily omitted for this model turn. Use the retained findings to choose a concrete next action or a focused search. Do not claim the user's task is complete merely because the file was read. Normal read_file availability resumes on the following turn.",
+          content:
+            (deliveryReadRecovery
+              ? "Repeated local inspection returned the same evidence. Use the retained findings to make the requested file change, verify the saved work, or report the precise missing fact. Searches and directory listings are paused for this turn."
+              : "Repeated file reads returned the same evidence. Use the retained findings to choose a concrete next action or a focused search. Do not claim the task is complete merely because the file was read.") +
+            (searchReadRecoveryHint
+              ? " For this turn, read_file only accepts an exact cursor from the retained search continuation cursors."
+              : readToolRecoveryPaused
+                ? " Normal file reads are paused for this turn."
+                : ""),
         },
       ];
       contextMemoryTrustedSystemIndexes.push(callMessages.length - 1);
@@ -18741,6 +18756,19 @@ export async function* agentLoop(messages, options) {
               success: false,
               code: TOOL_RECOVERY_PAUSED_CODE,
               error: `${toolName} is paused for loop recovery and was not executed. Use retained findings for an authorized action or report the specific blocker; do not repeat or disguise this call.`,
+              ...(searchReadRecoveryHint &&
+              toolName === "read_file" &&
+              typeof toolArgs?.path === "string"
+                ? {
+                    nextReads: readFileLoopGuard.searchRecoveryReads(
+                      path.resolve(
+                        toolContext.cwd || process.cwd(),
+                        toolArgs.path,
+                      ),
+                      toolArgs.offset,
+                    ),
+                  }
+                : {}),
             }
           : null) ||
         explicitPrCloseActionGuard.admission(toolName, toolArgs) ||

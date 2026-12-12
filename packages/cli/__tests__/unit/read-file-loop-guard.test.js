@@ -67,6 +67,11 @@ describe("ReadFileLoopGuard recovery", () => {
     };
     record();
     expect(guard.canFollowSearch(file, args)).toBe(true);
+    const offered = guard.searchRecoveryReads(file);
+    expect(offered).toEqual([{ path: file, ...args }]);
+    offered[0].offset = 32;
+    expect(guard.searchRecoveryReads(file)).toEqual([{ path: file, ...args }]);
+    expect(guard.searchRecoveryReads("/work/other")).toEqual([]);
     expect(guard.canFollowSearch(file, { ...args, limit: 1000 })).toBe(false);
     expect(guard.canFollowSearch("/work/other", args)).toBe(false);
     const page = read(args);
@@ -74,6 +79,9 @@ describe("ReadFileLoopGuard recovery", () => {
     expect(guard.canFollowSearch(file, page.nextRead)).toBe(true);
     record();
     expect(guard.canFollowSearch(file, args)).toBe(false);
+    expect(guard.searchRecoveryReads(file)).toEqual([
+      { path: file, column: 1, ...page.nextRead },
+    ]);
   });
   it("recognizes the same search hits across result caps and context widths", () => {
     const guard = new ReadFileLoopGuard();

@@ -135,7 +135,7 @@ export class ReadFileLoopGuard {
     this.batch = null;
     this.largeOutputs = new Set();
     this.deliverySearches = new Set();
-    this.searchReadCursors = new Set();
+    this.searchReadCursors = new Map();
     this.editRecoveryReads = new Map();
     this.visiblePages = null;
     this.visibleRequest = 0;
@@ -318,6 +318,39 @@ export class ReadFileLoopGuard {
     return this.searchReadCursors.has(cursorKey(filePath, args));
   }
 
+  recordSearchRead(filePath, args) {
+    const { offset, column = 1, limit, raw, hashed } = args;
+    this.searchReadCursors.set(cursorKey(filePath, args), {
+      path: filePath,
+      offset,
+      column,
+      limit,
+      ...(raw === true ? { raw: true } : {}),
+      ...(hashed === true ? { hashed: true } : {}),
+    });
+  }
+
+  searchRecoveryReads(filePath, offset) {
+    const reads = [...this.searchReadCursors.values()].reverse();
+    const matching = filePath
+      ? reads.filter((read) => keyFor(read.path, {}) === keyFor(filePath, {}))
+      : reads;
+    if (Number.isSafeInteger(offset) && offset > 0) {
+      matching.sort(
+        (a, b) => Math.abs(a.offset - offset) - Math.abs(b.offset - offset),
+      );
+    }
+    return matching.slice(0, 8).map((read) => ({ ...read }));
+  }
+
+  get searchRecoveryHint() {
+    if (!this.hasSearchRecoveryReads) return null;
+    return (
+      "[Retained search continuation cursors]\n" +
+      serializeRetainedContext(this.searchRecoveryReads(), 1600)
+    );
+  }
+
   completeSearchRead(filePath, args, page) {
     if (page.error || !this.searchReadCursors.delete(cursorKey(filePath, args)))
       return;
@@ -328,7 +361,7 @@ export class ReadFileLoopGuard {
         (next.offset === args.offset &&
           (next.column ?? 1) > (args.column ?? 1)))
     ) {
-      this.searchReadCursors.add(cursorKey(filePath, next));
+      this.recordSearchRead(filePath, next);
     }
   }
 
@@ -708,12 +741,12 @@ export class ReadFileLoopGuard {
             match.nextRead &&
             !this.deliverySearches.has(observations[index])
           ) {
-            this.searchReadCursors.add(cursorKey(result.path, match.nextRead));
+            this.recordSearchRead(result.path, match.nextRead);
           }
         }
         while (this.searchReadCursors.size > MAX_DELIVERY_SEARCH_OBSERVATIONS)
           this.searchReadCursors.delete(
-            this.searchReadCursors.values().next().value,
+            this.searchReadCursors.keys().next().value,
           );
         for (const key of unseen) this.deliverySearches.add(key);
         while (this.deliverySearches.size > MAX_DELIVERY_SEARCH_OBSERVATIONS)
