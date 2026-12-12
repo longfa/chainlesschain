@@ -1,0 +1,27 @@
+# VERIFY01 勘误版未通过项复验
+
+本次复验使用含 Ark 计价修复的项目 `880aa659`、同一提交构建的未发布 CLI 与 IDE 包，以及第二版勘误一。每项由原平台的 JetBrains 入口独立生成新草稿。题面、项目、模型和包标识与各次回执一起保存。旧题的原始成绩单独归档。[注册清单](../verify01-package-sets/2026-12-12-lk-candidate185-task-edition-2-errata-1.json) · [实际题面和计划摘要](../evidence/verify01-task-edition-2-errata-1-20261212/audit.json) · [旧题定向复测](../verify01-lk-candidate185-rejected-20261212/README.md)
+
+## 工程复验
+
+提交项目清单时，格式化改变了清单字节及派生计划指纹。线上实际使用的计划为 `03d46e56…`。重新生成验收包并逐字节比对后，第 03、06、09 题的 setup 和 check 脚本与下列工程实测脚本完全相同。第 34 题的脚本内嵌计划，已按正式清单重新运行正反例。[第 03、09 题两包对照](./check-equivalence.json) · [第 06 题两包对照](./linux-first-run-fixture-pack-binding.json) · [第 34 题复验](../evidence/verify01-task-edition-2-errata-1-20261212/runbook-replay.json)
+
+### Windows JetBrains 第 03 题
+
+在修复后的项目上，用勘误版检查器运行旧题第二稿的原始字节，复现了两条错误的内部价格表断言。工程修订保留了查价、费用估算及未计价汇总的公共行为断言，改用登记价格、受支持别名和虚构代际作对照。实际运行通过 38 个公开基线用例及 10 个工程候选用例。9 次独立行为变异均触发断言失败。工程候选和验收证据存于研究目录，原生模型的工作区排除了该目录。[独立验收](./ark-second-fixture-replay.json) · [经验证的候选原始字节](./ark-second-fixture-engineering.test.js.txt)
+
+### Linux JetBrains 首装第 06 题
+
+旧题第二稿在修复项目上仍有四个用例因给只读 `isConfigured` 赋值而失败。工程候选从构造参数注入通知与离线模型传输，沿真实的路由、准入和任务分解路径运行。合法正例实际触发分解及开始通知。三个 CLI-only 反例都在调用这两项依赖前遭拒。公开基线 31/31、工程候选 4/4 通过。改变准入顺序后，三个反例全部检出错误，合法正例仍通过。[包含原件、修订件和独立验收的回执](./linux-first-run-fixture-replay.json)
+
+### macOS JetBrains 第 09 题
+
+使用旧题第一次修正的原文件，复现了全部 3 个候选用例失败。其中两个正例选取的回退边界不能保留预期前缀，另一例依赖了该模块未导出的归一化函数。工程候选使用可回退至用户消息的有效切点，从实际模块导入归一化函数，并让匹配与失配记录共享同一份权威历史。公开基线 13/13、工程候选 3/3 通过。移除来源校验后，两个断言均失败。该项复验只调整夹具。[独立验收](./history-first-fixture-replay.json) · [经验证的候选原始字节](./history-first-fixture-engineering.test.js.txt)
+
+## 原生运行环境
+
+第一次启动时，工作流的自测要求项目配置位于单行并包含旧版默认值。两项都在生成前停止，模型请求数为 0。提交 `8c6a0e1f84` 改为核对配置优先级及各个包清单对应的项目，完整工作流入口的 274 项本地测试通过。两项在修复后的入口重新启动。[Windows 启动记录](https://github.com/longfa/chainlesschain/actions/runs/48945757827) · [Linux 启动记录](https://github.com/longfa/chainlesschain/actions/runs/48945767299) · [Windows 修复后运行](https://github.com/longfa/chainlesschain/actions/runs/48946792192) · [Linux 修复后运行](https://github.com/longfa/chainlesschain/actions/runs/48946799724)
+
+Linux 首稿用完模型轮次时，已经保存了 2,024 字节的候选。独立验收在公开基线 31/31 通过后运行了该文件并拒绝了两个用例，旧计划器未安排修正。提交 `4250d53053` 让恢复入口验证同一份候选和紧邻回执。首稿摘要 `0d1eaa56…`、验收摘要 `a53970ea…` 均已核实，后续沿 Linux JetBrains 入口进行第一次修正。[首稿独立验收](https://github.com/longfa/chainlesschain/actions/runs/48946799724/artifacts/16605972020) · [第一次修正运行](https://github.com/longfa/chainlesschain/actions/runs/48949115971)
+
+macOS 历史回退样本在旧题第二次修正终判后，使用同一份新题本、项目和安装包启动首次交付。[macOS 原生运行](https://github.com/longfa/chainlesschain/actions/runs/48949335591)
