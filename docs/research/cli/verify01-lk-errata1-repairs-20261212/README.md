@@ -2,6 +2,24 @@
 
 本次复验使用含 Ark 计价修复的项目 `880aa659`、同一提交构建的未发布 CLI 与 IDE 包，以及第二版勘误一。每项由原平台的 JetBrains 入口独立生成新草稿。题面、项目、模型和包标识与各次回执一起保存。旧题的原始成绩单独归档。[注册清单](../verify01-package-sets/2026-12-12-lk-candidate185-task-edition-2-errata-1.json) · [实际题面和计划摘要](../evidence/verify01-task-edition-2-errata-1-20261212/audit.json) · [旧题定向复测](../verify01-lk-candidate185-rejected-20261212/README.md)
 
+## 原生复测成绩
+
+勘误版的三个目标样本使用真实 JetBrains 宿主，最终通过 1/3（33.3%）。首次交付通过 1/3（33.3%），第一次修正新增 0 项（2 项实际受验），第二次修正新增 0 项（2 项实际受验）。完整历史 36+9 仍为 37/45，此处的三个样本另行统计。[按轮回执](./results.json) · [逐请求用量](./requests.jsonl)
+
+| 样本                                   | 首次交付                                                                                          | 第一次修正                                                                                        | 第二次修正                                                                                        |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Windows 定价 `verify-03`               | [未通过](https://github.com/longfa/chainlesschain/actions/runs/48946792192/artifacts/16605479930) | [未通过](https://github.com/longfa/chainlesschain/actions/runs/48946792192/artifacts/16606762057) | [未通过](https://github.com/longfa/chainlesschain/actions/runs/48946792192/artifacts/16608615197) |
+| Linux 首装 `first-run-linux-jetbrains` | [未通过](https://github.com/longfa/chainlesschain/actions/runs/48946799724/artifacts/16605972020) | [未通过](https://github.com/longfa/chainlesschain/actions/runs/48949115971/artifacts/16607316214) | [未通过](https://github.com/longfa/chainlesschain/actions/runs/48951335015/artifacts/16608161166) |
+| macOS 历史回退 `verify-09`             | [通过](https://github.com/longfa/chainlesschain/actions/runs/48949335591/artifacts/16607470033)   | —                                                                                                 | —                                                                                                 |
+
+本次有 277 次模型请求，277 次均返回 HTTP 200 并附带用量。输入 6,714,851 tokens，输出 62,996 tokens。两个最终拒绝均来自对原始候选的独立执行。Windows 候选读错模型目录中的费率字段，期望 `undefined`，查价接口对已登记型号实际返回 4/20。Linux 候选在模型轮次耗尽前保存了 1,983 字节，验收核对原件后发现两个用例均在给不存在的 `_createEvolutionComposition` 安装 spy 时失败。
+
+直接用两份最终原稿做工程复验。Windows 在保留金额精度和已知别名断言的前提下，改为读取实际的 `pricing.in` 与 `pricing.out`，再加入一个可能继承较短价格模式的未知小版本。最终 9/9 个候选用例通过，并检出 9/9 个行为变异。Linux 改用公开依赖注入和路由器导出的拒绝码，最终 2/2 个候选用例通过，并检出 1/1 个准入顺序变异。两项均在原来的独立检查器上运行，两份工程稿均未计入原生成绩。[Windows 最终原稿逐步复验](./windows-final-fixture-replay.json) · [Linux 最终原稿逐步复验](./linux-final-fixture-replay.json)
+
+## CLI 与插件验证
+
+修复后的 CLI、VS Code 扩展和 JetBrains 插件在同一提交 `776ab890e7` 上完成未发布构建。重新下载三份安装包，核对 SHA-256、SHA-512 及版本，验证 CLI 包内运行代码与 Git 内容一致。直接使用 VSIX 内的 JavaScript 和 JetBrains 安装包内的 Java 类重放四条诊断，两个面板的原因及行号均与源码验证一致。VS Code 扩展单元测试 366 项通过，聊天面板集成测试 56 项通过。JetBrains 本地离线构建成功，JUnit 1060 项通过、3 项跳过。上述三项原生复测沿用开跑时的 `880aa659` 安装包。[安装包验证记录](./unpublished-package-verification.json) · [未发布构建](https://github.com/longfa/chainlesschain/actions/runs/48952624578)
+
 ## 工程复验
 
 提交项目清单时，格式化改变了清单字节及派生计划指纹。线上实际使用的计划为 `03d46e56…`。重新生成验收包并逐字节比对后，第 03、06、09 题的 setup 和 check 脚本与下列工程实测脚本完全相同。第 34 题的脚本内嵌计划，已按正式清单重新运行正反例。[第 03、09 题两包对照](./check-equivalence.json) · [第 06 题两包对照](./linux-first-run-fixture-pack-binding.json) · [第 34 题复验](../evidence/verify01-task-edition-2-errata-1-20261212/runbook-replay.json)
@@ -11,6 +29,8 @@
 在修复后的项目上，用勘误版检查器运行旧题第二稿的原始字节，复现了两条错误的内部价格表断言。工程修订保留了查价、费用估算及未计价汇总的公共行为断言，改用登记价格、受支持别名和虚构代际作对照。实际运行通过 38 个公开基线用例及 10 个工程候选用例。9 次独立行为变异均触发断言失败。工程候选和验收证据存于研究目录，原生模型的工作区排除了该目录。[独立验收](./ark-second-fixture-replay.json) · [经验证的候选原始字节](./ark-second-fixture-engineering.test.js.txt)
 
 勘误版 Windows 首稿把 Seed 1.6 的输入和输出费率都写成了 0.15，冻结源码的值分别为 0.11 和 0.28。按原始工具参数回放，首次读完整文件时已返回这两个数值。三次聚焦重读后，第 85 个事件请求第 105–156 行，旧 CLI 省略了正文。修复后的共享读取逻辑在模拟上下文丢失时返回这个独立区段，在完整原文仍然可见时继续抑制重复读取。原始模型请求正文未留存，无法确定该次省略对候选断言的影响。Windows 相关测试 1002 项通过，Linux 容器 85 项通过，包含 Windows 跳过的 FIFO 用例。该修复在本轮冻结安装包构建之后完成。[工具序列及修复前后回放](./pricing-focused-read-replay.json)
+
+对勘误版第一次修正的原件分步复验。原件有 1/8 个候选用例因浮点尾差失败。改用适当精度比较金额后，8/8 通过，但只检出前三个行为对照。补入未登记小版本、再补入已登记型号的精确费率对照后，依次检出 6 个、9 个变异。最终候选 9/9 通过，所有阶段的公开基线均为 38/38。[四阶段候选原文、独立回执及九项行为对照](./windows-errata-fixture-replay.json)
 
 ### Linux JetBrains 首装第 06 题
 
