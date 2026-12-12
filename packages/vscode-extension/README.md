@@ -8,7 +8,17 @@ Version **0.37.221** recommends CLI **0.166.185**. Install it with `npm i -g cha
 
 ## Current release
 
-Open VSX **0.37.221** pairs with public CLI **0.166.185**. The base bridge supports `cc >= 0.162.190`. [Verified VSIX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.221) · [Publication evidence](https://github.com/longfa/chainlesschain/blob/main/docs/research/cli/evidence/release185-public/publication.json)
+<!-- release221-status -->
+
+Open VSX version **0.37.221** pairs with public CLI `0.166.185`. Tag `ide-vscode-v0.37.221` identifies the verified extension.
+
+| Component                 | Current public status                           |
+| ------------------------- | ----------------------------------------------- |
+| VS Code extension         | **0.37.221**, verified on Open VSX              |
+| Recommended CLI           | **`chainlesschain@0.166.185`**, verified on npm |
+| Base bridge compatibility | `cc >= 0.162.190`                               |
+
+Using `@0.166.185` in the installation command selects this pairing. [Download the verified VSIX](https://open-vsx.org/api/chainlesschain/chainlesschain-ide/0.37.221/file/chainlesschain.chainlesschain-ide-0.37.221.vsix) · [Publication evidence](https://github.com/longfa/chainlesschain/blob/main/docs/research/cli/evidence/release185-public/publication.json)
 
 ### Previous verified release (0.37.219)
 
