@@ -236,6 +236,85 @@ test("behavior preflight returns an actionable verdict without exposing the chan
   );
 });
 
+test("public candidate fixture errors release only a fixed reason with a matching stack", () => {
+  const file = "tests/example.test.js";
+  const candidateFrame = `    at myFixture (/workspace/${file}:35:21)`;
+  const matcherFrame =
+    "    at assertIsMock (file:///workspace/node_modules/@vitest/expect/dist/index.js:1431:10)";
+  const spy =
+    "TypeError: [AsyncFunction candidateSecret] is not a spy or a call to a spy!";
+  const getter =
+    "TypeError: Cannot set property candidateSecret of #<Fixture> which has only a getter";
+  const original = (messages, outcome = "non_assertion_failure") => ({
+    stage: "candidate-preflight",
+    failure: {
+      stage: "candidate",
+      code: "CANDIDATE_REGRESSION",
+      failedTests: [
+        {
+          outcome,
+          name: "untrusted test title",
+          messages: [messages.join("\n")],
+        },
+      ],
+    },
+  });
+  const project = (receipt) => candidateExecutionDiagnostic(receipt, [file]);
+  for (const [message, reason] of [
+    [[spy, matcherFrame, candidateFrame], "spy-required"],
+    [
+      [spy.replace("AsyncFunction", "Function"), matcherFrame, candidateFrame],
+      "spy-required",
+    ],
+    [[getter, candidateFrame], "read-only-property"],
+  ]) {
+    const receipt = original(message);
+    const safe = {
+      code: "CANDIDATE_EXECUTION_FAILED",
+      path: file,
+      line: 35,
+      reason,
+    };
+    assert.deepEqual(project(receipt), { status: "candidate-failed", ...safe });
+    const response = {
+      ...project(receipt),
+      stdout: "untrusted",
+      difference: "expected 3 to be 2",
+    };
+    assert.deepEqual(candidatePreflightIssue(response, [{ path: file }]), safe);
+    for (const code of [
+      "CANDIDATE_ASSERTION_FAILED",
+      "CANDIDATE_BEHAVIOR_NOT_DETECTED",
+      "TEST_LOAD_FAILED",
+    ]) {
+      assert.equal(
+        candidatePreflightIssue({ ...response, code }, [{ path: file }]).reason,
+        undefined,
+      );
+    }
+    for (const other of [
+      { ...receipt, failure: { ...receipt.failure, stage: "mutant" } },
+      { ...receipt, stage: "setup" },
+      { ...receipt, failedMutation: { name: "private" } },
+      { ...receipt, cleanupFailure: "private" },
+    ])
+      assert.deepEqual(project(other), { status: "unavailable" });
+  }
+  for (const lines of [
+    [spy, candidateFrame],
+    [spy, matcherFrame.replace("@vitest", "other"), candidateFrame],
+    [spy + " suffix", matcherFrame, candidateFrame],
+    [spy, matcherFrame, "not a frame: " + candidateFrame],
+    [getter, candidateFrame.replace(file, "private.js"), candidateFrame],
+    ["Error: " + getter, candidateFrame],
+  ])
+    assert.equal(project(original(lines)).reason, undefined);
+  assert.equal(
+    project(original([getter, candidateFrame], "assertion_failure")).reason,
+    undefined,
+  );
+});
+
 test("execution diagnostics are bounded to the original candidate and require operator evidence", () => {
   const lengthDiagnostic = candidateExecutionDiagnostic(
     {

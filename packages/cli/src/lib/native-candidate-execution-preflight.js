@@ -20,9 +20,19 @@ const diagnostics = Object.freeze({
     "The candidate passes on the original implementation but its assertions do not reject a changed behavior.",
 });
 
+const executionHints = Object.freeze({
+  "authenticated-dispatch-required":
+    "AgentRouter.dispatch requires an authenticated composition. For an admission-only case inspect the non-dispatching admission API. For dispatch behavior inspect its required inputs and use the project's isolated test fixtures.",
+  "spy-required":
+    "A spy assertion received an ordinary function. Check which callable the test observes and whether the fixture installed a spy on that call path.",
+  "read-only-property":
+    "The fixture assigned to a getter-only property. Check the public setup or injection API for the object under test.",
+});
+
 export function candidatePreflightIssue(response, files) {
   if (
     response?.status !== "candidate-failed" ||
+    typeof response.code !== "string" ||
     !Object.hasOwn(diagnostics, response.code) ||
     !files.some(({ path: file }) => file === response.path) ||
     (response.line !== undefined &&
@@ -37,7 +47,8 @@ export function candidatePreflightIssue(response, files) {
     path: response.path,
     ...(response.line === undefined ? {} : { line: response.line }),
     ...((response.code === "CANDIDATE_EXECUTION_FAILED" &&
-      response.reason === "authenticated-dispatch-required") ||
+      typeof response.reason === "string" &&
+      Object.hasOwn(executionHints, response.reason)) ||
     (["CANDIDATE_ASSERTION_FAILED", "CANDIDATE_EXECUTION_FAILED"].includes(
       response.code,
     ) &&
@@ -57,7 +68,8 @@ export function candidatePreflightIssue(response, files) {
           },
         }
       : {}),
-    ...(typeof response.difference === "string" &&
+    ...(response.code === "CANDIDATE_ASSERTION_FAILED" &&
+    typeof response.difference === "string" &&
     /^expected (?:true|false|null|undefined|-?\d+(?:\.\d+)?) to (?:be|equal) (?:true|false|null|undefined|-?\d+(?:\.\d+)?)$/u.test(
       response.difference,
     ) &&
@@ -135,8 +147,9 @@ export async function confirmCandidateCorrection(directory, files, signal) {
 
 export function candidatePreflightPrompt(issue) {
   const hint =
-    issue.reason === "authenticated-dispatch-required"
-      ? " AgentRouter.dispatch requires an authenticated composition. For an admission-only case inspect the non-dispatching admission API. For dispatch behavior inspect its required inputs and use the project's isolated test fixtures."
+    issue.code === "CANDIDATE_EXECUTION_FAILED" &&
+    Object.hasOwn(executionHints, issue.reason)
+      ? ` ${executionHints[issue.reason]}`
       : issue.code === "CANDIDATE_BEHAVIOR_NOT_DETECTED"
         ? " Build a working positive fixture and one distinct negative control from the public task. Compute expected results independently from the implementation under test and verify that the inputs produce observably different outcomes."
         : "";

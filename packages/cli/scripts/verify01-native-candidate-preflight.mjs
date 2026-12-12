@@ -28,6 +28,39 @@ const worker = fileURLToPath(import.meta.url);
 const maxFileBytes = 128 * 1024;
 const unreadable = { status: "unavailable" };
 
+// Only release fixed categories for a runner error with a candidate call site.
+// Test names, callable names, property names and raw stacks stay with the operator.
+function fixtureDiagnostic(message, files) {
+  const [headline, ...frames] = message.trimEnd().split(/\r?\n/u);
+  const spy =
+    /^TypeError: \[(?:AsyncFunction|Function|GeneratorFunction|AsyncGeneratorFunction)(?: [A-Za-z_$][\w$]*)?\] is not a spy or a call to a spy!$/u.test(
+      headline,
+    ) &&
+    /^\s*at assertIsMock \(file:\/\/\/workspace\/node_modules\/@vitest\/expect\/dist\/index\.js:\d+:\d+\)$/u.test(
+      frames[0],
+    );
+  const getter =
+    /^TypeError: Cannot set property [A-Za-z_$][\w$]* of #<[A-Za-z_$][\w$]*> which has only a getter$/u.test(
+      headline,
+    );
+  if (!spy && !getter) return null;
+  // For a getter the throw must originate at the candidate assignment itself.
+  for (const frame of getter ? frames.slice(0, 1) : frames) {
+    const site =
+      /^\s*at (?:[^()\n]+ \()?(?:file:\/\/)?\/workspace\/([^()\n:]+):([1-9]\d*):\d+\)?$/u.exec(
+        frame,
+      );
+    if (site && files.includes(site[1])) {
+      return {
+        reason: spy ? "spy-required" : "read-only-property",
+        path: site[1],
+        line: Number(site[2]),
+      };
+    }
+  }
+  return null;
+}
+
 export function candidateExecutionDiagnostic(receipt, files) {
   if (receipt.cleanupFailure) return unreadable;
   if (receipt.pass) return { status: "passed" };
@@ -45,7 +78,13 @@ export function candidateExecutionDiagnostic(receipt, files) {
     };
   }
   const failure = receipt.failure;
-  if (failure?.stage !== "candidate") return unreadable;
+  if (
+    receipt.failedMutation ||
+    (receipt.stage !== undefined &&
+      !["check", "candidate-preflight"].includes(receipt.stage)) ||
+    failure?.stage !== "candidate"
+  )
+    return unreadable;
   const { code, failedTests, fileFailures } = failure;
   const test = failedTests?.[0];
   const diagnosticCode =
@@ -82,6 +121,10 @@ export function candidateExecutionDiagnostic(receipt, files) {
     code: diagnosticCode,
     path: location?.[1] ?? files[0],
     ...(location ? { line: Number(location[2]) } : {}),
+    ...(code === "CANDIDATE_REGRESSION" &&
+    test?.outcome === "non_assertion_failure"
+      ? fixtureDiagnostic(test.messages?.[0] || "", files)
+      : {}),
     ...(literalDifference ? { difference: literalDifference } : {}),
     ...(length
       ? { lengths: { expected: Number(length[1]), actual: Number(length[2]) } }

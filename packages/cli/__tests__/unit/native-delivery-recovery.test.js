@@ -970,7 +970,16 @@ it.each(["settled revision", "terminal revision", "unmodified rejection"])(
             id,
             status: "candidate-failed",
             path: "test.js",
-            code: "CANDIDATE_ASSERTION_FAILED",
+            ...(dir === box
+              ? { code: "CANDIDATE_ASSERTION_FAILED" }
+              : {
+                  code: "CANDIDATE_EXECUTION_FAILED",
+                  reason:
+                    mode === "settled revision"
+                      ? "spy-required"
+                      : "read-only-property",
+                  stdout: "untrusted candidate error message",
+                }),
             line: dir === box ? 44 : 42,
           }),
         );
@@ -1009,6 +1018,15 @@ it.each(["settled revision", "terminal revision", "unmodified rejection"])(
       expect(reminders[0].issues[0].line).toBe(
         mode === "unmodified rejection" ? 44 : 42,
       );
+      if (mode !== "unmodified rejection") {
+        const reason =
+          mode === "settled revision" ? "spy-required" : "read-only-property";
+        expect(reminders[0].issues[0].reason).toBe(reason);
+        expect(JSON.stringify(requests.at(-1).messages)).toContain(reason);
+        expect(JSON.stringify(requests)).not.toContain(
+          "untrusted candidate error message",
+        );
+      }
       expect(fs.existsSync(path.join(revised, "request.json"))).toBe(
         mode !== "unmodified rejection",
       );
