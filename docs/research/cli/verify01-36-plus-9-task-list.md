@@ -23,6 +23,10 @@
 
 需要验证同一提交的 CLI、VS Code 与 JetBrains 改动时，可选用未发布安装包。工作流已核对三个归档的大小、SHA-256、SHA-512 及来源，三者均来自修复提交 `880aa659`。测试执行时需同时选择该包清单和第二版项目清单。[未发布包与题本配对](./verify01-package-sets/2026-12-12-lk-candidate185-task-edition-2.json) · [构建回执](https://github.com/longfa/chainlesschain/actions/runs/48941964747)
 
+另在 Linux 直接运行第二版生成的第 34 题验收脚本。正确说明通过，30 项公开基线通过。只把 `--plan-digest` 写成 `--plan-checksum` 的说明触发可修正的文档错误。两次实测的指纹命令均退出 0，缺观察记录的报告命令均退出 2。[文档原文、验收诊断及执行回执](./evidence/verify01-task-edition-2-20261212/runbook-replay.json)
+
+34 道沿用验收规格的代码题共有 41 项行为变异。42 份历史独立通过回执覆盖全部 41 项，逐项重建的变异文件摘要均与回执相符。这些题的实现、引用源码与公开基线在两个项目提交中逐字节相同。5 份历史候选可从本地原文件复算摘要，其余 37 份由交付与验收双方记录的摘要相互核对。旧归档保留了下载校验索引。第二版的 9 项新计价对照单独完成了离线验证。[逐题变异及回执对应表](./evidence/verify01-task-edition-2-20261212/control-coverage.json)
+
 ## CLI .141 配套发行状态（2026-11-04）
 
 CLI **0.166.141** 已通过 GitHub Actions OIDC 发布；Open VSX **0.37.177** 和 JetBrains **0.4.194** 均已公开，均推荐 CLI **0.166.141**。CLI 公开字节与签名来源、仅 registry 的 `--ignore-scripts` 安装及 Agent capability 启动探测已核验；两款插件公开 payload 与正式构建一致。
