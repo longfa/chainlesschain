@@ -8,6 +8,7 @@ import { outcomeDigest } from "../src/lib/eval/outcomes.js";
 import {
   NATIVE_TASK_ERRATA_1,
   NATIVE_TASK_ERRATA_2,
+  NATIVE_TASK_ERRATA_3,
 } from "./verify01-project-revision.mjs";
 import {
   NATIVE_TASK_EDITION_2,
@@ -443,14 +444,26 @@ const guidanceErrata2 = {
   },
 };
 
+const guidanceByErrata = new Map([
+  [NATIVE_TASK_ERRATA_1, guidanceErrata1],
+  [NATIVE_TASK_ERRATA_2, guidanceErrata2],
+  [
+    NATIVE_TASK_ERRATA_3,
+    {
+      ...guidanceErrata2,
+      "verify-33": {
+        deliveryFixture:
+          "Start with a passing single attachment through the exported envelope check. Reuse it after the rejected batch to confirm it remains usable.",
+        behaviorReplay:
+          "Call the host batch API directly. Verify the decoded byte totals at the limit and one byte above it, keeping every individual item within budget. Check the failing item's position and aggregate budget diagnostic.",
+      },
+    },
+  ],
+]);
+
 export function lkFollowupGuidance(manifest, provider, taskId, sampleKind) {
   if (!lkFollowupBudgets(manifest, provider)) return "";
-  const updated =
-    manifest.cohort?.taskErrata === NATIVE_TASK_ERRATA_2
-      ? guidanceErrata2[taskId]
-      : manifest.cohort?.taskErrata === NATIVE_TASK_ERRATA_1
-        ? guidanceErrata1[taskId]
-        : undefined;
+  const updated = guidanceByErrata.get(manifest.cohort?.taskErrata)?.[taskId];
   const original = `\nFollow-up execution policy ${manifest.lkFollowup.id} (a separate cohort; historical results are unchanged).
 The listed source files are starting points, not a read allowlist. You may inspect read-only transitive imports and related repository implementations needed to verify the public API, including the actual owner of a behavior. Never change those files.
 Write a concise working deliverable by the midpoint of the turn budget; use the remaining turns for bounded source/fixture checks and final readback. If the implementation is correct, still deliver independent tests. Do not end with an unchanged placeholder.
@@ -492,10 +505,9 @@ ${controls[taskId] || "Cover every stated behavior using source-verified positiv
     updated?.deliveryFixture ?? deliveryFixtureControls[taskId];
   const deliveryFixtureReadback =
     deliveryFixture && deliveryText ? `\n${deliveryText}` : "";
+  const replayText = updated?.behaviorReplay ?? behaviorReplayControls[taskId];
   const behaviorReplayReadback =
-    behaviorReplay && behaviorReplayControls[taskId]
-      ? `\n${behaviorReplayControls[taskId]}`
-      : "";
+    behaviorReplay && replayText ? `\n${replayText}` : "";
   const requirementReadback = publicAssertions
     ? "\nBefore writing, map each public acceptance requirement to the public operation and observable assertion that will exercise it. Before delivery, locate each call and assertion in the saved candidate. Add the missing case when the candidate covers only setup or a related operation. For a numeric boundary test, calculate and assert the total of the assembled fixture, then vary only the tested quantity across the limit."
     : "";
@@ -546,7 +558,7 @@ export function createLkProjectRevision(
   plan,
   catalog,
   taskEdition = NATIVE_TASK_EDITION_2,
-  taskErrata = taskEdition ? NATIVE_TASK_ERRATA_2 : null,
+  taskErrata = taskEdition ? NATIVE_TASK_ERRATA_3 : null,
 ) {
   assert.match(projectCommit, /^[a-f0-9]{40}$/u);
   assert.notEqual(projectCommit, plan.commitSha);
@@ -558,7 +570,7 @@ export function createLkProjectRevision(
   assert.ok(
     taskErrata === null ||
       (taskEdition === NATIVE_TASK_EDITION_2 &&
-        [NATIVE_TASK_ERRATA_1, NATIVE_TASK_ERRATA_2].includes(taskErrata)),
+        guidanceByErrata.has(taskErrata)),
     "unknown task errata",
   );
   const errataSuffix = taskErrata?.slice(NATIVE_TASK_EDITION_2.length) ?? "";
@@ -608,6 +620,7 @@ if (
       "legacy-task-edition": { type: "boolean", default: false },
       "original-edition-two": { type: "boolean", default: false },
       "edition-two-errata-one": { type: "boolean", default: false },
+      "edition-two-errata-two": { type: "boolean", default: false },
     },
   });
   const base = new URL(
@@ -620,6 +633,7 @@ if (
       values["legacy-task-edition"],
       values["original-edition-two"],
       values["edition-two-errata-one"],
+      values["edition-two-errata-two"],
     ].filter(Boolean).length <= 1,
     "select only one historical edition",
   );
@@ -632,7 +646,9 @@ if (
       ? null
       : values["edition-two-errata-one"]
         ? NATIVE_TASK_ERRATA_1
-        : undefined,
+        : values["edition-two-errata-two"]
+          ? NATIVE_TASK_ERRATA_2
+          : undefined,
   );
   fs.mkdirSync(path.dirname(values["output-file"]), { recursive: true });
   fs.writeFileSync(

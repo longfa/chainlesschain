@@ -4,6 +4,8 @@
 
 `native-maintenance-36plus9/v2` 将 35 项测试交付限定在各自的 Vitest 文件中。候选遇到产品缺陷时保留触发断言并报告实际现象，由独立验收者记录运行结果。第 34 题只交付运维 Markdown。历史原文和成绩仍可按下文日期查阅。第二版的计分需要单独的执行与验收回执。[第二版初稿注册](./verify01-project-revisions/2026-12-12-lk-pricing-fix-task-edition-2.json) · [勘误一注册](./verify01-project-revisions/2026-12-12-lk-pricing-fix-task-edition-2-errata-1.json) · [可执行题面和身份绑定](../../../packages/cli/scripts/verify01-project-revision.mjs) · [独立验收条件](../../../packages/cli/scripts/verify01-review-specs.mjs)
 
+勘误三修订第 33 题。附件在界面超限时会于握手前被拦截，因此题目改用公开的 `checkImageEnvelope` 批量校验接口。需检验累计恰好达到 20 MiB 时成功、超出 1 字节时返回准确的附件索引，以及超限后已接收附件仍可用。九个首装样本复用第 01–09 题。[勘误三注册](./verify01-project-revisions/2026-12-12-lk-pricing-fix-task-edition-2-errata-3.json) · [逐项审计](./evidence/verify01-task-edition-2-errata-3-20261212/audit.json)
+
 新运行的默认 `LK/latest` 组合使用第二版勘误二。生成候选的公开 CLI 0.166.185 与配套 IDE 发布自 `3faa8ef5`，候选读取的项目则固定在含 Ark 计价修复的 `880aa659`。第二版 verify-03 的九项独立计价对照覆盖已知精确费率、兼容别名、未知代际、Ark 跨家族误计价及未知费用状态。第二版 verify-34 按两条脚本命令、同一计划与已核对的指纹及报告解释验收，接受简洁中英文或结构化结果。文档内容明确不合格时可进入修正，脚本或环境故障另行记录，自然语言含义不确定时进入复核。其余 34 题沿用独立验收规格。题面列出的完整行为范围与实际跑过的断言、变异和文档检查，分别以目录与逐项回执为据。[默认公开包与勘误二项目配对](./verify01-package-sets/2026-12-12-lk-public185-task-edition-2-errata-2.json)
 
 勘误二修改第 03 题及其 Windows JetBrains 首装题。精确正例须选用公开目录对完整型号单独登记费率的条目。目录仅登记上下文窗口或路由时，还需核对其计价依据。别名正例可自选家族或日期标识，其完整名称应与计价键不同，从而能验证别名解析。OpenAI 的未知小版本对照对应冻结实现明确保护的 GPT-5 数字小版本。与勘误一逐项比对，其他 43 个样本的实际提示词与原有 9 项计价对照均保持原指纹。勘误二尚无新原生通过率。[勘误二注册](./verify01-project-revisions/2026-12-12-lk-pricing-fix-task-edition-2-errata-2.json) · [45 个原生样本逐一核对](./evidence/verify01-task-edition-2-errata-2-20261212/audit.json) · [别名和精确费率的边界复验](./evidence/verify01-task-edition-2-errata-2-20261212/pricing-scope.json)

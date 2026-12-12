@@ -11,6 +11,7 @@ import {
   assertNativeTaskEditionPair,
   NATIVE_TASK_EDITION_2,
   NATIVE_TASK_ERRATA_1,
+  NATIVE_TASK_ERRATA_2,
 } from "../scripts/verify01-project-revision.mjs";
 import {
   createLkProjectRevision,
@@ -385,6 +386,29 @@ test("each errata changes only its selected assignments and first runs and keeps
     ...options,
     revisionFile: rev + "-errata-2.json",
   });
+  const errataThree = loadNativeProjectRevision({
+    ...options,
+    revisionFile: rev + "-errata-3.json",
+  });
+  const auditThree = read(
+    root + "/evidence/verify01-task-edition-2-errata-3-20261212/audit.json",
+  );
+  assert.equal(auditThree.previousPlanDigest, errataTwo.planDigest);
+  assert.equal(auditThree.planDigest, errataThree.planDigest);
+  assert.equal(auditThree.catalogDigest, outcomeDigest(errataThree.catalog));
+  assert.equal(
+    auditThree.reviewDigest,
+    errataThree.revisionBinding.taskReviewDigest,
+  );
+  assert.equal(auditThree.registeredProject, errataThree.revisionBinding.path);
+  assert.deepEqual(
+    createLkProjectRevision(errataThree.projectCommit, plan, catalog),
+    read(auditThree.registeredProject),
+  );
+  validateVerify01Bundle({
+    ...errataThree,
+    expectedPlanDigest: auditThree.planDigest,
+  });
   assert.equal(
     latest.planDigest,
     "sha256:03d46e5689f652eadcd29552a93842a47801b6b37f132b321bdbdf52877efd6a",
@@ -394,7 +418,13 @@ test("each errata changes only its selected assignments and first runs and keeps
     latest.revisionBinding.taskReviewDigest,
   );
   assert.deepEqual(
-    createLkProjectRevision(errataTwo.projectCommit, plan, catalog),
+    createLkProjectRevision(
+      errataTwo.projectCommit,
+      plan,
+      catalog,
+      NATIVE_TASK_EDITION_2,
+      NATIVE_TASK_ERRATA_2,
+    ),
     read(errataTwo.revisionBinding.path),
   );
   validateVerify01Bundle({
@@ -455,6 +485,14 @@ test("each errata changes only its selected assignments and first runs and keeps
     const old = read(file + ".json"),
       current = read(file + "-errata-1.json");
     const next = read(file + "-errata-2.json");
+    const third = structuredClone(next);
+    third.cohort.taskErrata = auditThree.errata;
+    third.cohort.projectSelection = auditThree.registeredProject;
+    assertNativeTaskEditionPair(third, errataThree.revisionBinding);
+    assert.throws(
+      () => assertNativeTaskEditionPair(next, errataThree.revisionBinding),
+      /errata/,
+    );
     assertNativeTaskEditionPair(next, errataTwo.revisionBinding);
     assert.throws(
       () => assertNativeTaskEditionPair(current, errataTwo.revisionBinding),
@@ -517,6 +555,17 @@ test("each errata changes only its selected assignments and first runs and keeps
       };
       const prompt = rendered(latest, current);
       const nextPrompt = rendered(errataTwo, next);
+      const thirdPrompt = rendered(errataThree, third);
+      assert.equal(thirdPrompt !== nextPrompt, sample.id === "verify-33");
+      if (id === "verify-33") {
+        assert.match(nextPrompt, /host validation handshake/);
+        assert.match(thirdPrompt, /checkImageEnvelope/);
+        assert.match(thirdPrompt, /one byte above/);
+        assert.doesNotMatch(
+          thirdPrompt,
+          /host validation handshake|preview state|test dispatch/,
+        );
+      }
       if (nextPrompt !== prompt) {
         changedInTwo.push(sample.id);
         assert.match(nextPrompt, /完整模型 ID 单独声明输入、输出费率/);
@@ -577,6 +626,38 @@ test("each errata changes only its selected assignments and first runs and keeps
     () => loadNativeProjectRevision({ ...options, revisionFile: f.relative }),
     /revision fields/,
   );
+});
+
+test("verify-33 detects a lost aggregate byte count at the host envelope boundary", async (t) => {
+  const { root } = fixture(t);
+  const spec = reviewSpecsForTaskEdition(NATIVE_TASK_EDITION_2).find(
+    (x) => x.taskId === "verify-33",
+  );
+  const file = path.join(repository, spec.sourcePath);
+  const source = fs.readFileSync(file, "utf8");
+  for (const name of ["image-decode-budget.js", "image-file-snapshot.js"])
+    fs.copyFileSync(path.join(path.dirname(file), name), path.join(root, name));
+  fs.writeFileSync(path.join(root, "package.json"), '{"type":"commonjs"}');
+  const mutated = path.join(root, "changed.cjs");
+  fs.writeFileSync(mutated, applyReviewMutation(source, spec.mutants[0]));
+  const image = (size) => ({
+    data: "data:image/png;base64," + Buffer.alloc(size).toString("base64"),
+  });
+  const first = image(10 * 1024 * 1024);
+  const boundary = [first, image(10 * 1024 * 1024)];
+  const over = [first, image(10 * 1024 * 1024 + 1)];
+  const original = (await import(pathToFileURL(file))).default;
+  const changed = (await import(pathToFileURL(mutated))).default;
+  for (const api of [original, changed]) {
+    api.checkImageEnvelope([first]);
+    api.checkImageEnvelope(boundary);
+  }
+  assert.throws(
+    () => original.checkImageEnvelope(over),
+    /Image 2: total attachments exceed 20 MiB/,
+  );
+  original.checkImageEnvelope([first]);
+  assert.doesNotThrow(() => changed.checkImageEnvelope(over));
 });
 
 test("edition two pricing controls exercise distinct public results on disposable copies", async (t) => {
