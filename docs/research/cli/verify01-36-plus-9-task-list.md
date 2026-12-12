@@ -4,6 +4,8 @@
 
 `native-maintenance-36plus9/v2` 将 35 项测试交付限定在各自的 Vitest 文件中。候选遇到产品缺陷时保留触发断言并报告实际现象，由独立验收者记录运行结果。第 34 题只交付运维 Markdown。历史原文和成绩仍可按下文日期查阅。第二版的计分需要单独的执行与验收回执。[第二版初稿注册](./verify01-project-revisions/2026-12-12-lk-pricing-fix-task-edition-2.json) · [勘误一注册](./verify01-project-revisions/2026-12-12-lk-pricing-fix-task-edition-2-errata-1.json) · [可执行题面和身份绑定](../../../packages/cli/scripts/verify01-project-revision.mjs) · [独立验收条件](../../../packages/cli/scripts/verify01-review-specs.mjs)
 
+当前注册题面为第二版勘误四。第 05 题和 Linux VS Code 首装题（`first-run-linux-vscode`）均通过 `AgentRouter` 实例的 `assertDispatchAvailable()` 验证配置准入。只配置已安装但未经认证的外部 CLI 时，核对拒绝原因、操作建议和后端状态。加入受支持的 API 后端后，预检正常返回，CLI 仍受阻，API 可供文本调度。实际 `dispatch()` 另需认证，本题无需发起模型调用。其余 43 个样本的提示词与独立验收规格保持不变。勘误四尚无原生评分，历史成绩和当前运行中的候选包绑定保持原样。[勘误四注册](./verify01-project-revisions/2026-12-12-lk-pricing-fix-task-edition-2-errata-4.json) · [触发回执和 45 项提示词核对](./evidence/verify01-task-edition-2-errata-4-20261212/audit.json)
+
 勘误三修订第 33 题。附件在界面超限时会于握手前被拦截，因此题目改用公开的 `checkImageEnvelope` 批量校验接口。需检验累计恰好达到 20 MiB 时成功、超出 1 字节时返回准确的附件索引，以及超限后已接收附件仍可用。九个首装样本复用第 01–09 题。[勘误三注册](./verify01-project-revisions/2026-12-12-lk-pricing-fix-task-edition-2-errata-3.json) · [逐项审计](./evidence/verify01-task-edition-2-errata-3-20261212/audit.json)
 
 新运行的默认 `LK/latest` 组合使用第二版勘误二。生成候选的公开 CLI 0.166.185 与配套 IDE 发布自 `3faa8ef5`，候选读取的项目则固定在含 Ark 计价修复的 `880aa659`。第二版 verify-03 的九项独立计价对照覆盖已知精确费率、兼容别名、未知代际、Ark 跨家族误计价及未知费用状态。第二版 verify-34 按两条脚本命令、同一计划与已核对的指纹及报告解释验收，接受简洁中英文或结构化结果。文档内容明确不合格时可进入修正，脚本或环境故障另行记录，自然语言含义不确定时进入复核。其余 34 题沿用独立验收规格。题面列出的完整行为范围与实际跑过的断言、变异和文档检查，分别以目录与逐项回执为据。[默认公开包与勘误二项目配对](./verify01-package-sets/2026-12-12-lk-public185-task-edition-2-errata-2.json)

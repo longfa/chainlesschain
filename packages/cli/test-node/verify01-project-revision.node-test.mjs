@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
@@ -12,6 +13,7 @@ import {
   NATIVE_TASK_EDITION_2,
   NATIVE_TASK_ERRATA_1,
   NATIVE_TASK_ERRATA_2,
+  NATIVE_TASK_ERRATA_3,
 } from "../scripts/verify01-project-revision.mjs";
 import {
   createLkProjectRevision,
@@ -390,6 +392,34 @@ test("each errata changes only its selected assignments and first runs and keeps
     ...options,
     revisionFile: rev + "-errata-3.json",
   });
+  const errataFour = loadNativeProjectRevision({
+    ...options,
+    revisionFile: rev + "-errata-4.json",
+  });
+  const auditFour = read(
+    root + "/evidence/verify01-task-edition-2-errata-4-20261212/audit.json",
+  );
+  assert.equal(auditFour.previousPlanDigest, errataThree.planDigest);
+  assert.notEqual(errataFour.planDigest, errataThree.planDigest);
+  assert.equal(auditFour.planDigest, errataFour.planDigest);
+  assert.equal(auditFour.catalogDigest, outcomeDigest(errataFour.catalog));
+  assert.equal(
+    auditFour.reviewDigest,
+    errataThree.revisionBinding.taskReviewDigest,
+  );
+  assert.equal(
+    errataFour.revisionBinding.taskReviewDigest,
+    auditFour.reviewDigest,
+  );
+  assert.equal(auditFour.registeredProject, errataFour.revisionBinding.path);
+  assert.deepEqual(
+    createLkProjectRevision(errataThree.projectCommit, plan, catalog),
+    read(auditFour.registeredProject),
+  );
+  validateVerify01Bundle({
+    ...errataFour,
+    expectedPlanDigest: auditFour.planDigest,
+  });
   const auditThree = read(
     root + "/evidence/verify01-task-edition-2-errata-3-20261212/audit.json",
   );
@@ -402,7 +432,13 @@ test("each errata changes only its selected assignments and first runs and keeps
   );
   assert.equal(auditThree.registeredProject, errataThree.revisionBinding.path);
   assert.deepEqual(
-    createLkProjectRevision(errataThree.projectCommit, plan, catalog),
+    createLkProjectRevision(
+      errataThree.projectCommit,
+      plan,
+      catalog,
+      NATIVE_TASK_EDITION_2,
+      NATIVE_TASK_ERRATA_3,
+    ),
     read(auditThree.registeredProject),
   );
   validateVerify01Bundle({
@@ -480,6 +516,8 @@ test("each errata changes only its selected assignments and first runs and keeps
   );
   validateVerify01Bundle({ ...latest, expectedPlanDigest: latest.planDigest });
   const packagePrefix = root + "/verify01-package-sets/2026-12-12-lk-";
+  const digest = (text) =>
+    "sha256:" + createHash("sha256").update(text).digest("hex");
   for (const population of ["public185", "candidate185"]) {
     const file = packagePrefix + population + "-task-edition-2";
     const old = read(file + ".json"),
@@ -488,6 +526,14 @@ test("each errata changes only its selected assignments and first runs and keeps
     const third = structuredClone(next);
     third.cohort.taskErrata = auditThree.errata;
     third.cohort.projectSelection = auditThree.registeredProject;
+    const fourth = structuredClone(third);
+    fourth.cohort.taskErrata = auditFour.errata;
+    fourth.cohort.projectSelection = auditFour.registeredProject;
+    assertNativeTaskEditionPair(fourth, errataFour.revisionBinding);
+    assert.throws(
+      () => assertNativeTaskEditionPair(third, errataFour.revisionBinding),
+      /errata/,
+    );
     assertNativeTaskEditionPair(third, errataThree.revisionBinding);
     assert.throws(
       () => assertNativeTaskEditionPair(next, errataThree.revisionBinding),
@@ -536,7 +582,8 @@ test("each errata changes only its selected assignments and first runs and keeps
       allowedChanges.cohort[key] = current.cohort[key];
     assert.deepEqual(current, allowedChanges);
     const changed = [],
-      changedInTwo = [];
+      changedInTwo = [],
+      changedInFour = [];
     for (const sample of latest.plan.samples) {
       const selected = selectNativeSamples(
         latest.plan,
@@ -550,12 +597,46 @@ test("each errata changes only its selected assignments and first runs and keeps
         ).find((x) => x.taskId === id);
         return nativeTaskPrompt(task, spec, selected, {
           repairedSource: true,
+          modelTurns: 60,
+          verifiedRepairPolicy: true,
+          maxCandidateCorrections: 2,
           followupGuidance: lkFollowupGuidance(profile, "lk", id, sample.kind),
         });
       };
       const prompt = rendered(latest, current);
       const nextPrompt = rendered(errataTwo, next);
       const thirdPrompt = rendered(errataThree, third);
+      const fourthPrompt = rendered(errataFour, fourth);
+      const receipt = auditFour.samples.find(
+        (row) => row.sampleId === sample.id,
+      );
+      assert.equal(receipt.previousPrompt, digest(thirdPrompt));
+      assert.equal(
+        receipt.previousPrompt,
+        auditThree.samples.find((row) => row.sampleId === sample.id)
+          .currentPrompt,
+      );
+      assert.equal(receipt.currentPrompt, digest(fourthPrompt));
+      assert.equal(receipt.changed, fourthPrompt !== thirdPrompt);
+      if (fourthPrompt !== thirdPrompt) {
+        changedInFour.push(sample.id);
+        assert.equal(id, "verify-05");
+        assert.match(thirdPrompt, /whether the launch callback ran/);
+        assert.match(thirdPrompt, /Follow a real admitted object/);
+        assert.match(fourthPrompt, /调用 assertDispatchAvailable\(\)/);
+        assert.match(
+          fourthPrompt,
+          /use your own test callback after preflight/,
+        );
+        assert.match(
+          fourthPrompt,
+          /No evolution ingress or model call is needed/,
+        );
+        assert.doesNotMatch(
+          fourthPrompt,
+          /target-dispatch path|Follow a real admitted object/,
+        );
+      }
       assert.equal(thirdPrompt !== nextPrompt, sample.id === "verify-33");
       if (id === "verify-33") {
         assert.match(nextPrompt, /host validation handshake/);
@@ -595,6 +676,10 @@ test("each errata changes only its selected assignments and first runs and keeps
         assert.match(prompt, /保持权威来源/);
       }
     }
+    assert.deepEqual(changedInFour.sort(), [
+      "first-run-linux-vscode",
+      "verify-05",
+    ]);
     assert.deepEqual(
       changed.sort(),
       [

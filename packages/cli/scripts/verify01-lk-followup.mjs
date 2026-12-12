@@ -9,6 +9,7 @@ import {
   NATIVE_TASK_ERRATA_1,
   NATIVE_TASK_ERRATA_2,
   NATIVE_TASK_ERRATA_3,
+  NATIVE_TASK_ERRATA_4,
 } from "./verify01-project-revision.mjs";
 import {
   NATIVE_TASK_EDITION_2,
@@ -444,18 +445,29 @@ const guidanceErrata2 = {
   },
 };
 
+const guidanceErrata3 = {
+  ...guidanceErrata2,
+  "verify-33": {
+    deliveryFixture:
+      "Start with a passing single attachment through the exported envelope check. Reuse it after the rejected batch to confirm it remains usable.",
+    behaviorReplay:
+      "Call the host batch API directly. Verify the decoded byte totals at the limit and one byte above it, keeping every individual item within budget. Check the failing item's position and aggregate budget diagnostic.",
+  },
+};
+
 const guidanceByErrata = new Map([
   [NATIVE_TASK_ERRATA_1, guidanceErrata1],
   [NATIVE_TASK_ERRATA_2, guidanceErrata2],
+  [NATIVE_TASK_ERRATA_3, guidanceErrata3],
   [
-    NATIVE_TASK_ERRATA_3,
+    NATIVE_TASK_ERRATA_4,
     {
-      ...guidanceErrata2,
-      "verify-33": {
+      ...guidanceErrata3,
+      "verify-05": {
         deliveryFixture:
-          "Start with a passing single attachment through the exported envelope check. Reuse it after the rejected batch to confirm it remains usable.",
-        behaviorReplay:
-          "Call the host batch API directly. Verify the decoded byte totals at the limit and one byte above it, keeping every individual item within budget. Check the failing item's position and aggregate budget diagnostic.",
+          "Call assertDispatchAvailable() on an AgentRouter instance built with an installed external CLI alone, then with the same CLI and a supported API backend. Check the actionable rejection and the successful preflight. Verify eligibility with summary(). A normal return indicates success. If you observe a later step, use your own test callback after preflight.",
+        verifiedRepair:
+          "Use the public AgentRouter constructor to record installation. Check the actual preflight error and backend states. Configuration preflight is independent of authenticated dispatch(). No evolution ingress or model call is needed.",
       },
     },
   ],
@@ -558,7 +570,7 @@ export function createLkProjectRevision(
   plan,
   catalog,
   taskEdition = NATIVE_TASK_EDITION_2,
-  taskErrata = taskEdition ? NATIVE_TASK_ERRATA_3 : null,
+  taskErrata = taskEdition ? NATIVE_TASK_ERRATA_4 : null,
 ) {
   assert.match(projectCommit, /^[a-f0-9]{40}$/u);
   assert.notEqual(projectCommit, plan.commitSha);
@@ -621,6 +633,7 @@ if (
       "original-edition-two": { type: "boolean", default: false },
       "edition-two-errata-one": { type: "boolean", default: false },
       "edition-two-errata-two": { type: "boolean", default: false },
+      "edition-two-errata-three": { type: "boolean", default: false },
     },
   });
   const base = new URL(
@@ -634,6 +647,7 @@ if (
       values["original-edition-two"],
       values["edition-two-errata-one"],
       values["edition-two-errata-two"],
+      values["edition-two-errata-three"],
     ].filter(Boolean).length <= 1,
     "select only one historical edition",
   );
@@ -648,7 +662,9 @@ if (
         ? NATIVE_TASK_ERRATA_1
         : values["edition-two-errata-two"]
           ? NATIVE_TASK_ERRATA_2
-          : undefined,
+          : values["edition-two-errata-three"]
+            ? NATIVE_TASK_ERRATA_3
+            : undefined,
   );
   fs.mkdirSync(path.dirname(values["output-file"]), { recursive: true });
   fs.writeFileSync(

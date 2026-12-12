@@ -14,6 +14,7 @@ export { NATIVE_TASK_EDITION_2 };
 export const NATIVE_TASK_ERRATA_1 = "native-maintenance-36plus9/v2-errata-1";
 export const NATIVE_TASK_ERRATA_2 = "native-maintenance-36plus9/v2-errata-2";
 export const NATIVE_TASK_ERRATA_3 = "native-maintenance-36plus9/v2-errata-3";
+export const NATIVE_TASK_ERRATA_4 = "native-maintenance-36plus9/v2-errata-4";
 
 export function isEditionTwoRunbook(task) {
   return task?.id === "verify-34" && task.taskEdition === NATIVE_TASK_EDITION_2;
@@ -129,15 +130,22 @@ const taskErrata2 = {
     "分别用公开的 lookupRate 和 estimateCost 验证查价与费用状态。精确计价正例选择公开目录为该完整模型 ID 单独声明输入、输出费率的一项，按目录费率核对；只有窗口、能力或路由登记的型号不足以证明它有独立费率。另选一个冻结快照公开支持的家族或日期别名，其完整标识与适用的计价键不同，并独立核对该别名的费率和估算。两个正例均可自行选择供应商和型号。对 Anthropic 的 Opus、Sonnet、Haiku 和火山引擎的 Seed，选择可能误用旧价格的虚构数字代际；对 OpenAI，选择快照保护的 GPT-5 数字小版本，其标识会命中已登记的较短费率模式。另选未登记的 Ark 第三方模型，其名称含有 Doubao 的档位词。逐一核对这些反例没有适用的登记费率或受支持别名，并断言实际查价无价格、估算未匹配。模型名包含的内部价格子串可以重叠，子串的数量与顺序均不是公开合同，无需构造预期子串数组。按冻结快照离线验证。",
 };
 
+const taskErrata3 = {
+  ...taskErrata2,
+  "verify-33":
+    "通过 image-attachments.js 导出的 checkImageEnvelope 验证逐项追加图片时的累计字节预算。使用单项大小均合法、按实际字节正确编码的图片数据。先验证首项可用，保持首项不变，分别验证追加后总量恰好为 20 MiB 时通过、仅多 1 字节时拒绝。核对错误指出超额项在批次中的准确位置及总量超限原因，并在拒绝后重新校验原先成功的附件。这里检查主机批量校验接口，超额输入在界面中可提前被拦截，无需模拟界面或发送消息。",
+};
+
 const taskRequirements = new Map([
   [NATIVE_TASK_ERRATA_1, taskErrata1],
   [NATIVE_TASK_ERRATA_2, taskErrata2],
+  [NATIVE_TASK_ERRATA_3, taskErrata3],
   [
-    NATIVE_TASK_ERRATA_3,
+    NATIVE_TASK_ERRATA_4,
     {
-      ...taskErrata2,
-      "verify-33":
-        "通过 image-attachments.js 导出的 checkImageEnvelope 验证逐项追加图片时的累计字节预算。使用单项大小均合法、按实际字节正确编码的图片数据。先验证首项可用，保持首项不变，分别验证追加后总量恰好为 20 MiB 时通过、仅多 1 字节时拒绝。核对错误指出超额项在批次中的准确位置及总量超限原因，并在拒绝后重新校验原先成功的附件。这里检查主机批量校验接口，超额输入在界面中可提前被拦截，无需模拟界面或发送消息。",
+      ...taskErrata3,
+      "verify-05":
+        "通过 AgentRouter 的公开构造参数配置一个已安装但未经认证的外部 CLI 后端。仅配置该后端时，调用 assertDispatchAvailable() 应抛出可指导用户下一步操作的准入错误，核对错误码、操作建议和后端状态。保留同一 CLI 配置并加入一个受支持的原生 API 后端后，预检应正常返回。通过 summary() 确认 CLI 仍被阻止，API 可供文本调度。这里验证配置预检，实际 dispatch() 另需运行认证，无需调用、构造认证凭据或访问模型。",
     },
   ],
 ]);
