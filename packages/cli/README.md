@@ -1,5 +1,9 @@
 # chainlesschain CLI
 
+## Release candidate 0.166.186
+
+CLI **0.166.186** pairs with VS Code extension **0.37.222** and JetBrains plugin **0.4.236**. This candidate adds paginated source search, focused source recovery, corrected Ark pricing for unsupported third-party models, and specific preflight diagnostics in both IDEs. Opted-in VERIFY01 runs support up to two candidate corrections after independent rejection.
+
 ## CLI 0.166.185 and IDE pairing
 
 This package is **0.166.185**. Install it with `npm i -g chainlesschain@0.166.185 --registry https://registry.npmjs.org`, restart the host, and run `cc doctor`. The matching extensions Open VSX **0.37.221** and JetBrains **0.4.235** are public and their downloads have been verified. [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.221) · [JetBrains](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1235884)

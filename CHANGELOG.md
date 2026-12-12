@@ -11,6 +11,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed - cc CLI 0.166.186 and IDE pairing (candidate, 2026-12-12)
+
+- Paginate wide source searches and restore focused ranges that have left the model context.
+- Keep unsupported Ark third-party generations unpriced when their names share a Doubao tier term.
+- Show specific candidate preflight causes and source locations in both IDE chat panels.
+- Allow up to two independently checked corrections of rejected VERIFY01 candidates.
+- Pair CLI 0.166.186 with VS Code extension 0.37.222 and JetBrains plugin 0.4.236.
+
 ### Fixed - cc CLI 0.166.185 and IDE pairing (candidate, 2026-12-12)
 
 - Report failed background commands with exit information and retain their paginated output.

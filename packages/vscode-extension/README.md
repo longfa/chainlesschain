@@ -4,7 +4,7 @@ ChainlessChain agent workspace for VS Code-compatible editors with streaming cha
 
 ## Release pairing
 
-Version **0.37.221** recommends CLI **0.166.185**. Install it with `npm i -g chainlesschain@0.166.185 --registry https://registry.npmjs.org`, restart the editor, and run `cc doctor`. Chat shows command failures and focused test output, including failed background commands. [Open VSX versions](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/versions)
+Version **0.37.222** recommends CLI **0.166.186**. The source candidate shows specific preflight failures with a source location in chat. [Open VSX versions](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/versions)
 
 ## Current release
 
@@ -18,7 +18,7 @@ Open VSX version **0.37.221** pairs with public CLI `0.166.185`. Tag `ide-vscode
 | Recommended CLI           | **`chainlesschain@0.166.185`**, verified on npm |
 | Base bridge compatibility | `cc >= 0.162.190`                               |
 
-Using `@0.166.185` in the installation command selects this pairing. [Download the verified VSIX](https://open-vsx.org/api/chainlesschain/chainlesschain-ide/0.37.221/file/chainlesschain.chainlesschain-ide-0.37.221.vsix) · [Publication evidence](https://github.com/longfa/chainlesschain/blob/main/docs/research/cli/evidence/release185-public/publication.json)
+Install with `npm i -g chainlesschain@0.166.185 --registry https://registry.npmjs.org`, restart the editor, and run `cc doctor`. Using `@0.166.185` selects this pairing. [Download the verified VSIX](https://open-vsx.org/api/chainlesschain/chainlesschain-ide/0.37.221/file/chainlesschain.chainlesschain-ide-0.37.221.vsix) · [Publication evidence](https://github.com/longfa/chainlesschain/blob/main/docs/research/cli/evidence/release185-public/publication.json)
 
 ### Previous verified release (0.37.219)
 

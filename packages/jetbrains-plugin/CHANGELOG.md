@@ -1,5 +1,10 @@
 # Changelog — ChainlessChain IDE Bridge (JetBrains)
 
+## [0.4.236] - Candidate
+
+- Show test fixture and Promise failure reasons with the candidate source location in chat.
+- Recommend CLI 0.166.186.
+
 ## [0.4.235] - Candidate
 
 - Show failed shell commands with exit information and focused test output in chat.

@@ -1,5 +1,10 @@
 # Changelog — ChainlessChain IDE Bridge (VS Code)
 
+## [0.37.222] - Candidate
+
+- Show test fixture and Promise failure reasons with the candidate source location in chat.
+- Recommend CLI 0.166.186.
+
 ## [0.37.221] - Candidate
 
 - Show failed shell commands with exit information and focused test output in chat.
