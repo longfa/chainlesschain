@@ -2,7 +2,9 @@
 
 ## 概述
 
-CLI **0.166.185** 已在 npm 公开。公开包下载与发布工作流的正式制品字节一致。Open VSX **0.37.221** 和 JetBrains **0.4.235** 均推荐 CLI `0.166.185`，商店发布流程已启动。 [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.185) · [OIDC 发布](https://github.com/longfa/chainlesschain/actions/runs/48873483765) · [Open VSX 发布](https://github.com/longfa/chainlesschain/actions/runs/48895167715) · [JetBrains 发布](https://github.com/longfa/chainlesschain/actions/runs/48895170069)
+CLI **0.166.185** 已在 npm 公开。独立回读确认公开安装包与正式制品字节一致，签名溯源与发布提交匹配。Open VSX **0.37.221** 已上架，公开下载与正式 VSIX 字节一致。 [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.185) · [npm 独立回读](https://github.com/longfa/chainlesschain/actions/runs/48895043949/artifacts/16579349458) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.221)
+
+Open VSX **0.37.221** 和 JetBrains **0.4.235** 均推荐 CLI `0.166.185`。JetBrains **0.4.235** 已上传 Marketplace，等待商店公开列出和提供下载。上一公开版本为 **0.4.234**。 [JetBrains 发布](https://github.com/longfa/chainlesschain/actions/runs/48895170069) · [上一版公开下载](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1235465)
 
 ## 使用示例
 
@@ -29,6 +31,8 @@ CLI 通过 `check_shell` 返回后台进程的状态、退出码和分页输出�
 ## 测试覆盖
 
 CLI 发布提交 `3faa8ef57a9d953c1b8bf12d98aaf4bfca1fdb70` 的 CLI CI 和 Strict Sandbox 均通过 Linux、Windows 检查。macOS 作业因托管运行器容量延后，具体作业已记录在 npm 发布门禁回执。 [CLI CI](https://github.com/longfa/chainlesschain/actions/runs/48878019675) · [Strict Sandbox](https://github.com/longfa/chainlesschain/actions/runs/48878019638) · [门禁回执](https://github.com/longfa/chainlesschain/actions/runs/48873483765/artifacts/16577926199)
+
+JetBrains 的 macOS 首轮验收测得等待输入状态显示 P95 为 2,437 毫秒（2024.2）和 2,120 毫秒（2025.2），均超出 2,000 毫秒门限。使用原提交和同一门限复跑，结果分别为 1,568 和 1,512 毫秒，恢复与停止验证也均通过。 [2024.2 复跑回执](https://github.com/longfa/chainlesschain/actions/runs/48895170069/artifacts/16584423361) · [2025.2 复跑回执](https://github.com/longfa/chainlesschain/actions/runs/48895170069/artifacts/16583194538)
 
 ## 性能指标
 
