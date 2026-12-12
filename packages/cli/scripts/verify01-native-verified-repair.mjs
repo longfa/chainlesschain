@@ -8,7 +8,7 @@ import { stripVTControlCharacters } from "node:util";
 import {
   artifactFile,
   validateNativeCandidate,
-} from "./verify01-native-task-checker.mjs";
+} from "./verify01-native-candidate-artifact.mjs";
 
 const digest = (bytes) =>
   `sha256:${createHash("sha256").update(bytes).digest("hex")}`;

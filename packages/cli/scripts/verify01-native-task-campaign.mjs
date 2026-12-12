@@ -815,6 +815,7 @@ export async function runNativeCampaign(options) {
     fetchDiagnostics = false,
     reviewChanges = false,
     repairInput,
+    repairSourceSha,
     provider = DIAGNOSTIC.provider,
   } = options;
   let providerProfile = nativeProviderProfile(provider);
@@ -841,6 +842,10 @@ export async function runNativeCampaign(options) {
       verifiedRepairPolicy && sampleIds?.length === 1,
       "one v12 sample required for a verified correction",
     );
+  if (repairSourceSha !== undefined) {
+    assert.ok(repairInput, "repair source requires a tested draft");
+    assert.match(repairSourceSha, /^[a-f0-9]{40}$/u);
+  }
   const recoveryEnabled = usesNativeDeliveryRecovery(packageManifest, entry);
   providerProfile = nativeProviderProfile(provider, { budgets });
   const runtimeProvider =
@@ -916,6 +921,7 @@ export async function runNativeCampaign(options) {
   if (verifiedRepairPolicy)
     bindingFiles.push(
       "packages/cli/scripts/verify01-native-verified-repair.mjs",
+      "packages/cli/scripts/verify01-native-candidate-artifact.mjs",
     );
   if (projectRevisionFile) bindingFiles.push(projectRevisionFile);
   const fetchPreloadSource =
@@ -1314,7 +1320,7 @@ export async function runNativeCampaign(options) {
         const draft = testedDraft({
           deliveryDir: path.join(repairInput, "delivery"),
           acceptanceDir: path.join(repairInput, "acceptance"),
-          source: sourceSha,
+          source: repairSourceSha ?? sourceSha,
           projectCommit,
           planDigest,
           packageSetDigest,
@@ -1325,6 +1331,7 @@ export async function runNativeCampaign(options) {
         for (const { file, bytes } of draft.files)
           fs.writeFileSync(path.join(workspace, file), bytes);
         row.verifiedRepair = draft.evidence;
+        if (repairSourceSha) row.verifiedRepair.sourceCommit = repairSourceSha;
       }
       if (!cliPath) {
         const start = stamp();
@@ -1889,6 +1896,7 @@ if (
       "source-sha": { type: "string" },
       "confirm-live": { type: "boolean" },
       "repair-input": { type: "string" },
+      "repair-source-sha": { type: "string" },
       samples: { type: "string" },
       "substitute-macos": { type: "boolean", default: false },
       "versions-file": { type: "string" },
@@ -1904,6 +1912,7 @@ if (
     sourceSha: values["source-sha"],
     confirmLive: values["confirm-live"],
     repairInput: values["repair-input"],
+    repairSourceSha: values["repair-source-sha"],
     sampleIds: parseNativeSampleIds(values.samples),
     substituteMacos: values["substitute-macos"],
     versionsFile: values["versions-file"],

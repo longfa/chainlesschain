@@ -89,6 +89,18 @@ on:
         type: boolean
         required: false
         default: false
+      repair_existing_run:
+        description: "Resume native correction from an earlier run's independently tested drafts"
+        type: string
+        default: ""
+      repair_existing_commit:
+        description: "Exact source commit for both the original delivery and its independent checker"
+        type: string
+        default: ""
+      repair_existing_full_delivery:
+        description: "Read the original delivery and checker from a full campaign"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -180,6 +192,9 @@ jobs:
           DELIVERY_RUN: ${{ inputs.accept_existing_run }}
           DELIVERY_COMMIT: ${{ inputs.accept_existing_commit }}
           EXISTING_FULL_DELIVERY: ${{ inputs.accept_existing_full_delivery && 'true' || 'false' }}
+          REPAIR_RUN: ${{ inputs.repair_existing_run }}
+          REPAIR_COMMIT: ${{ inputs.repair_existing_commit }}
+          REPAIR_FULL_DELIVERY: ${{ inputs.repair_existing_full_delivery && 'true' || 'false' }}
           SAMPLE_SELECTION: ${{ inputs.sample_ids }}
           PACKAGE_SET_SELECTION: ${{ inputs.package_set || 'latest' }}
           FETCH_DIAGNOSTICS: ${{ inputs.fetch_diagnostics && 'true' || 'false' }}
@@ -204,6 +219,9 @@ jobs:
             const provider = nativeProviderProfile(process.env.NATIVE_PROVIDER || "volcengine").provider;
             const run = process.env.DELIVERY_RUN, commit = process.env.DELIVERY_COMMIT;
             if (!!run !== !!commit || (run && (!/^[1-9][0-9]+$/.test(run) || !/^[a-f0-9]{40}$/.test(commit)))) throw new Error("paired exact delivery run and commit required");
+            const repairRun = process.env.REPAIR_RUN, repairCommit = process.env.REPAIR_COMMIT;
+            if (!!repairRun !== !!repairCommit || (repairRun && (!/^[1-9][0-9]+$/.test(repairRun) || !/^[a-f0-9]{40}$/.test(repairCommit)))) throw new Error("paired original run and exact repair source commit required");
+            if (process.env.REPAIR_FULL_DELIVERY === "true" && !repairRun) throw new Error("full repair draft selection requires an original run");
             const packageSet = process.env.PACKAGE_SET_SELECTION || "latest";
             if (!["latest", "frozen", "prerelease"].includes(packageSet)) throw new Error("unknown package set");
             if (!run && !["latest", "prerelease"].includes(packageSet)) throw new Error("Further model execution requires explicitly selected public or prerelease packages");
@@ -313,7 +331,8 @@ jobs:
             const taskPlan = JSON.parse(fs.readFileSync("docs/research/cli/verify01-plan-2026-10-13-volcengine/plan.json", "utf8"));
             const {LK_VERIFIED_REPAIR_POLICY} = await import("./packages/cli/scripts/verify01-lk-followup.mjs");
             const verifiedRepair = !run && provider === "lk" && JSON.parse(packageBinding.bytes.toString("utf8")).lkFollowup?.promptPolicy === LK_VERIFIED_REPAIR_POLICY;
-            fs.appendFileSync(process.env.GITHUB_OUTPUT, `verified_repair=${verifiedRepair}\n`);
+            if (repairRun && (!verifiedRepair || !ids || rows.length !== 1 || substituteMacos || run)) throw new Error("resuming correction requires explicit samples, their native host and entry, and the LK verified repair profile");
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, `verified_repair=${verifiedRepair && !repairRun}\n`);
             const lkFollowup = provider === "lk" && Boolean(JSON.parse(packageBinding.bytes.toString("utf8")).lkFollowup);
             if (lkFollowup) {
               const {nativeExecutionBudgets} = await import("./packages/cli/scripts/verify01-native-execution-budgets.mjs");
@@ -344,6 +363,7 @@ jobs:
       matrix: ${{ fromJSON(needs.validate.outputs.matrix) }}
     env:
       GRADLE_USER_HOME: ${{ github.workspace }}/.gradle-native-tasks
+      VERIFIED_REPAIR: ${{ inputs.repair_existing_run != '' && 'true' || 'false' }}
     steps: &native_generation_steps
       - name: Preserve source bytes and enable long paths on Windows
         if: runner.os == 'Windows'
@@ -471,14 +491,18 @@ jobs:
         if: env.VERIFIED_REPAIR == 'true'
         uses: actions/download-artifact@v7
         with:
-          name: verify01-native-${{ inputs.sample_ids != '' && 'subset-delivery' || 'delivery' }}-${{ matrix.cell_id }}-${{ github.sha }}
+          name: verify01-native-${{ inputs.sample_ids != '' && !inputs.repair_existing_full_delivery && 'subset-delivery' || 'delivery' }}-${{ matrix.cell_id }}-${{ inputs.repair_existing_commit || github.sha }}
           path: ${{ runner.temp }}/tested-draft/delivery
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.repair_existing_run || github.run_id }}
       - name: Retrieve this sample's original checker receipt
         if: env.VERIFIED_REPAIR == 'true'
         uses: actions/download-artifact@v7
         with:
-          name: verify01-native-${{ inputs.sample_ids != '' && 'subset-acceptance' || 'acceptance' }}-${{ matrix.cell_id }}-${{ github.sha }}
+          name: verify01-native-${{ inputs.sample_ids != '' && !inputs.repair_existing_full_delivery && 'subset-acceptance' || 'acceptance' }}-${{ matrix.cell_id }}-${{ inputs.repair_existing_commit || github.sha }}
           path: ${{ runner.temp }}/tested-draft/acceptance
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.repair_existing_run || github.run_id }}
       - name: Run original project tasks through installed native entry
         timeout-minutes: 115
         shell: bash
@@ -488,6 +512,7 @@ jobs:
           CC_API_KEY: ${{ inputs.provider == 'lk' && secrets.LK_VERIFY01_API_KEY || '' }}
           NATIVE_ENTRY: ${{ matrix.entry }}
           EXECUTION_SOURCE_SHA: ${{ github.sha }}
+          REPAIR_SOURCE_SHA: ${{ inputs.repair_existing_commit }}
           NATIVE_SAMPLES: ${{ matrix.sample_ids || inputs.sample_ids }}
           SUBSTITUTE_MACOS: ${{ inputs.substitute_macos && 'true' || 'false' }}
           FETCH_DIAGNOSTICS: ${{ inputs.fetch_diagnostics && 'true' || 'false' }}
@@ -496,6 +521,9 @@ jobs:
           display=()
           if [[ "${VERIFIED_REPAIR:-}" == "true" ]]; then
             repair=(--repair-input "$RUNNER_TEMP/tested-draft")
+            if [[ -n "$REPAIR_SOURCE_SHA" ]]; then
+              repair+=(--repair-source-sha "$REPAIR_SOURCE_SHA")
+            fi
           else
             repair=()
           fi
@@ -637,6 +665,8 @@ jobs:
     name: Linux acceptance of ${{ matrix.cell_id || matrix.group }} deliveries
     runs-on: ubuntu-24.04
     timeout-minutes: 115
+    env:
+      VERIFIED_REPAIR: ${{ inputs.repair_existing_run != '' && 'true' || 'false' }}
     strategy:
       fail-fast: false
       max-parallel: 9

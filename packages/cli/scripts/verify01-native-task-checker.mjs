@@ -49,6 +49,12 @@ import {
 } from "../src/lib/native-delivery-recovery.js";
 import { CANDIDATE_PREFLIGHT_CONTINUATION } from "../src/lib/native-candidate-execution-preflight.js";
 import { deriveLegacyWindowsTarTree } from "./verify01-legacy-windows-tar.mjs";
+import {
+  artifactFile,
+  validateNativeCandidate,
+} from "./verify01-native-candidate-artifact.mjs";
+
+export { artifactFile, validateNativeCandidate };
 
 const repository = fileURLToPath(new URL("../../../", import.meta.url));
 const planDir = path.join(
@@ -141,62 +147,6 @@ export function assessNativeGeneration(
         ? "one-shot"
         : "persistent-IDE-with-validated-session-end",
   };
-}
-
-export function artifactFile(root, relative) {
-  assert.ok(
-    typeof relative === "string" &&
-      relative.length > 0 &&
-      !/[\\:\0]/u.test(relative) &&
-      relative.split("/").every((p) => p && p !== "." && p !== ".."),
-    "unsafe artifact path",
-  );
-  let file = root;
-  for (const part of relative.split("/")) {
-    file = path.join(file, part);
-    assert.ok(!fs.lstatSync(file).isSymbolicLink(), "linked artifact path");
-  }
-  const stat = fs.statSync(file);
-  assert.ok(
-    stat.isFile() && stat.nlink === 1 && stat.size <= 32 * 1024 * 1024,
-    "artifact must be a bounded regular file",
-  );
-  return file;
-}
-
-export function validateNativeCandidate(
-  root,
-  row,
-  task,
-  initialTree,
-  { deferUnchanged = false } = {},
-) {
-  assert.deepEqual(row.expectedFiles, task.expectedFiles);
-  assert.equal(
-    row.candidates.length,
-    task.expectedFiles.length,
-    "missing or duplicate delivery",
-  );
-  return task.expectedFiles.map((file) => {
-    const matches = row.candidates.filter((c) => c.file === file);
-    assert.equal(matches.length, 1);
-    const candidate = matches[0];
-    assert.equal(candidate.path, `${row.sampleId}/candidate/${file}`);
-    const bytes = fs.readFileSync(artifactFile(root, candidate.path));
-    assert.equal(hash(bytes), candidate.digest, "candidate digest mismatch");
-    assert.equal(bytes.length, candidate.bytes);
-    if (!deferUnchanged)
-      assert.notEqual(
-        initialTree?.[file]?.digest,
-        candidate.digest,
-        `candidate unchanged from initial workspace: ${file}`,
-      );
-    assert.ok(
-      bytes.length > 0 && bytes.length <= 1024 * 1024,
-      "invalid candidate size",
-    );
-    return { file, bytes, digest: candidate.digest };
-  });
 }
 
 export function assessCandidateChanges(candidates, initialTree) {
