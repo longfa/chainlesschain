@@ -15,6 +15,34 @@ import org.junit.jupiter.api.Test;
 /** Real JUnit 5 coverage for the pure {@link ChatEvents} layer. */
 class ChatEventsTest {
     @Test
+    void preflightExplainsOnlyPublicReasonsForTheMatchingFailureType() {
+        String[][] cases = {
+                {"CANDIDATE_ASSERTION_FAILED", "unexpected-resolution", "The promise resolved when rejection was expected."},
+                {"CANDIDATE_EXECUTION_FAILED", "unexpected-rejection", "The promise rejected when resolution was expected."},
+                {"CANDIDATE_EXECUTION_FAILED", "spy-required", "The spy assertion received an ordinary function."},
+                {"CANDIDATE_EXECUTION_FAILED", "spy-target-missing", "The object has no property matching the spy target."},
+                {"CANDIDATE_EXECUTION_FAILED", "read-only-property", "The fixture assigned to a getter-only property."},
+                {"CANDIDATE_EXECUTION_FAILED", "authenticated-dispatch-required", "The dispatch requires an authenticated composition."},
+                {"CANDIDATE_ASSERTION_FAILED", "spy-required", ""},
+                {"TEST_LOAD_FAILED", "unexpected-resolution", ""},
+                {"CANDIDATE_EXECUTION_FAILED", "private runner text", ""}
+        };
+        for (String[] sample : cases) {
+            var issue = Map.of("code", sample[0], "reason", sample[1], "path", "tests/admission.js", "line", 45,
+                    "stdout", "private output");
+            var notice = ChatEvents.mapAgentEvent(Map.of("type", "native_delivery_recovery", "kind",
+                    "candidate-correction-failed", "issues", List.of(issue)), new ChatEvents.TurnState());
+            String label = switch (sample[0]) {
+                case "CANDIDATE_EXECUTION_FAILED" -> "Test execution failed";
+                case "CANDIDATE_ASSERTION_FAILED" -> "Assertion failed";
+                default -> "Test load failed";
+            };
+            assertEquals("Candidate preflight: " + label + " at tests/admission.js:45. "
+                    + (sample[2].isEmpty() ? "" : sample[2] + " ") + "Independent acceptance is pending.", notice.get("text"));
+        }
+    }
+
+    @Test
     void preflightReportsTheCandidateLocationWithoutForwardingRunnerOutput() {
         var issue = Map.of("path", "tests/example.js", "line", 44, "code", "CANDIDATE_ASSERTION_FAILED", "stdout", "private",
                 "lengths", Map.of("expected", 2, "actual", 1));

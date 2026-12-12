@@ -26,6 +26,14 @@ import java.util.Set;
  * approval / approval_done / plan / error. Pure JDK, headless-testable.
  */
 public final class ChatEvents {
+    private static final Map<String, String> PREFLIGHT_PROMISE_REASONS = Map.of(
+            "unexpected-resolution", "The promise resolved when rejection was expected.",
+            "unexpected-rejection", "The promise rejected when resolution was expected.");
+    private static final Map<String, String> PREFLIGHT_FIXTURE_REASONS = Map.of(
+            "spy-required", "The spy assertion received an ordinary function.",
+            "spy-target-missing", "The object has no property matching the spy target.",
+            "read-only-property", "The fixture assigned to a getter-only property.",
+            "authenticated-dispatch-required", "The dispatch requires an authenticated composition.");
     private static final Set<String> PERSISTENCE_CODES = Set.of(
             "CC_SESSION_PERSISTENCE_FAILED", "CC_SESSION_TOOL_ROUND_PERSISTENCE_FAILED",
             "SESSION_REVISION_STALE", "CC_COMPACTION_REVISION_STALE", "CC_COMPACTION_SETTLEMENT_FAILED");
@@ -192,10 +200,17 @@ public final class ChatEvents {
         String line = issue.get("line") instanceof Number n && n.doubleValue() == n.intValue()
                 && n.intValue() > 0 && n.intValue() <= 131072 ? ":" + n.intValue() : "";
         String detail = "";
+        if (issue.get("reason") instanceof String category
+                && ("CANDIDATE_EXECUTION_FAILED".equals(code) || "CANDIDATE_ASSERTION_FAILED".equals(code))) {
+            String explanation = PREFLIGHT_PROMISE_REASONS.get(category);
+            if (explanation == null && "CANDIDATE_EXECUTION_FAILED".equals(code))
+                explanation = PREFLIGHT_FIXTURE_REASONS.get(category);
+            if (explanation != null) detail = " " + explanation;
+        }
         if ("CANDIDATE_ASSERTION_FAILED".equals(code) && issue.get("lengths") instanceof Map<?, ?> lengths
                 && lengths.get("expected") instanceof Number expected && lengths.get("actual") instanceof Number actual
                 && isCount(expected) && isCount(actual)) {
-            detail = " Expected length " + expected.longValue() + ", got " + actual.longValue() + ".";
+            detail += " Expected length " + expected.longValue() + ", got " + actual.longValue() + ".";
         }
         return Map.of("kind", "info", "text", "Candidate preflight: " + reason + " at " + path + line
                 + "." + detail + " Independent acceptance is pending.");

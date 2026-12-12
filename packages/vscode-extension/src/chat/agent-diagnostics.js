@@ -15,6 +15,26 @@ const PERSISTENCE_PHASES = new Set([
   "unspecified",
 ]);
 const PROVIDER_STREAM_CODE = "CC_CHAT_COMPLETIONS_STREAM_FAILED";
+const PREFLIGHT_PROMISE_REASONS = new Map([
+  [
+    "unexpected-resolution",
+    "The promise resolved when rejection was expected.",
+  ],
+  [
+    "unexpected-rejection",
+    "The promise rejected when resolution was expected.",
+  ],
+]);
+const PREFLIGHT_EXECUTION_REASONS = new Map([
+  ...PREFLIGHT_PROMISE_REASONS,
+  ["spy-required", "The spy assertion received an ordinary function."],
+  ["spy-target-missing", "The object has no property matching the spy target."],
+  ["read-only-property", "The fixture assigned to a getter-only property."],
+  [
+    "authenticated-dispatch-required",
+    "The dispatch requires an authenticated composition.",
+  ],
+]);
 const PROVIDER_STREAM_REASONS = {
   quota_exhausted: "The model provider reported that its quota is exhausted.",
   rate_limited: "The model provider reported a rate limit.",
@@ -131,6 +151,11 @@ function candidateCheckNotice(event) {
       ? `:${issue.line}`
       : "";
   const lengths = issue.lengths;
+  let explanation;
+  if (issue.code === "CANDIDATE_EXECUTION_FAILED")
+    explanation = PREFLIGHT_EXECUTION_REASONS.get(issue.reason);
+  if (issue.code === "CANDIDATE_ASSERTION_FAILED")
+    explanation = PREFLIGHT_PROMISE_REASONS.get(issue.reason);
   const detail =
     issue.code === "CANDIDATE_ASSERTION_FAILED" &&
     [lengths?.expected, lengths?.actual].every(
@@ -140,7 +165,7 @@ function candidateCheckNotice(event) {
       : "";
   return {
     kind: "info",
-    text: `Candidate preflight: ${reasons[issue.code]} at ${issue.path}${line}.${detail} Independent acceptance is pending.`,
+    text: `Candidate preflight: ${reasons[issue.code]} at ${issue.path}${line}.${explanation ? " " + explanation : ""}${detail} Independent acceptance is pending.`,
   };
 }
 

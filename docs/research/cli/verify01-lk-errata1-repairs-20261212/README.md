@@ -20,6 +20,10 @@
 
 Linux 的第一次原生修正随后在第 18 行给对象上并不存在的 `_decomposeTask` 安装监视器，两项用例均在初始化时抛错。回放已送达的候选与独立回执后，预检现在能明确指出监视器目标不存在，并给出候选直接调用该方法的位置。78 项 Node 和 85 项 Vitest 测试通过。[第一次修正的真实回执及诊断回放](./missing-spy-target-replay.json)
 
+对 Linux 第一次原生修正做分步工程复验。原稿两例均未运行到断言。改为观察公开事件后，正例未调用注入的模型方法，负例的 Promise 意外成功。改用已注册的 CLI 后端类型后，负例通过。为正例接入项目的认证测试上下文、有效的任务分解和离线传输后，两例全部通过，且负例能够检出任务准入顺序被改变。四次均实跑相同的 31 项公开基线。[四步回放、候选原文及回执](./linux-errata-fixture-replay.json)
+
+VS Code 和 JetBrains 的聊天面板另有一处展示问题。原生第 208、340 个事件已包含 Promise 实际成功的原因，两个面板都只显示泛化的断言失败。现在面板按受支持的错误类别显示原因和候选行号。使用同一批事件在 Node 和 Java 映射入口回放，两个面板的输出逐字相同。额外核验的两件历史候选分别对应普通方法被当成 spy 和 spy 目标不存在。[两种插件修复前后的真实事件回放](./ide-notice-replay.json)
+
 ### macOS JetBrains 第 09 题
 
 使用旧题第一次修正的原文件，复现了全部 3 个候选用例失败。其中两个正例选取的回退边界不能保留预期前缀，另一例依赖了该模块未导出的归一化函数。工程候选使用可回退至用户消息的有效切点，从实际模块导入归一化函数，并让匹配与失配记录共享同一份权威历史。公开基线 13/13、工程候选 3/3 通过。移除来源校验后，两个断言均失败。该项复验只调整夹具。[独立验收](./history-first-fixture-replay.json) · [经验证的候选原始字节](./history-first-fixture-engineering.test.js.txt)
@@ -31,5 +35,9 @@ Linux 的第一次原生修正随后在第 18 行给对象上并不存在的 `_d
 第一次启动时，工作流的自测要求项目配置位于单行并包含旧版默认值。两项都在生成前停止，模型请求数为 0。提交 `8c6a0e1f84` 改为核对配置优先级及各个包清单对应的项目，完整工作流入口的 274 项本地测试通过。两项在修复后的入口重新启动。[Windows 启动记录](https://github.com/longfa/chainlesschain/actions/runs/48945757827) · [Linux 启动记录](https://github.com/longfa/chainlesschain/actions/runs/48945767299) · [Windows 修复后运行](https://github.com/longfa/chainlesschain/actions/runs/48946792192) · [Linux 修复后运行](https://github.com/longfa/chainlesschain/actions/runs/48946799724)
 
 Linux 首稿用完模型轮次时，已经保存了 2,024 字节的候选。独立验收在公开基线 31/31 通过后运行了该文件并拒绝了两个用例，旧计划器未安排修正。提交 `4250d53053` 让恢复入口验证同一份候选和紧邻回执。首稿摘要 `0d1eaa56…`、验收摘要 `a53970ea…` 均已核实，后续沿 Linux JetBrains 入口进行第一次修正。[首稿独立验收](https://github.com/longfa/chainlesschain/actions/runs/48946799724/artifacts/16605972020) · [第一次修正运行](https://github.com/longfa/chainlesschain/actions/runs/48949115971)
+
+Linux 第一次修正的独立回执为 `8e50d308…`，两个用例均因对不存在的方法调用 `vi.spyOn` 而失败。第二次修正以上一轮的交付和回执恢复，沿同一项目、题面、安装包、提供方和原生宿主执行。[第一次修正独立验收](https://github.com/longfa/chainlesschain/actions/runs/48949115971/artifacts/16607316214) · [第二次修正运行](https://github.com/longfa/chainlesschain/actions/runs/48951335015)
+
+Windows 第一次修正已采用登记费率，38 个公开基线全部通过。候选对费用小数使用精确相等，输出费用期望 `0.00028`，实际为 `0.00028000000000000003`，总额也出现同量级的浮点尾差。8 个候选用例中 7 个通过。该回执及候选字节已交给原生入口进行第二次修正。[第一次修正独立验收](https://github.com/longfa/chainlesschain/actions/runs/48946792192/artifacts/16606762057)
 
 macOS 历史回退样本在旧题第二次修正终判后，使用同一份新题本、项目和安装包启动首次交付。[macOS 原生运行](https://github.com/longfa/chainlesschain/actions/runs/48949335591)
