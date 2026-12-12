@@ -39,6 +39,8 @@ The primary purpose of the VERIFY01 36+9 campaign is to find reproducible proble
 
 For new VERIFY01 36+9 campaigns, use the provider's context limit. Omit the separate diagnostic context-token ceiling, and retain per-request token usage and provider errors in the evidence. Keep historical profiles reproducible.
 
+For new VERIFY01 36+9 campaigns, allow up to two candidate corrections per sample. Each correction requires an attributable failure from independent acceptance of the immediately preceding delivery. Give the same native entry that verified draft and its bound checker feedback, then independently check the corrected delivery. Stop correcting a sample when it passes. Preserve the first-pass score and report each correction round separately. Record and retry infrastructure or provider interruptions independently of the candidate correction.
+
 ## npm Release Validation
 
 - Use GitHub Actions OIDC Trusted Publishing for npm releases. This is the established release method; do not switch to npm tokens or local publishing when troubleshooting or retrying a failed release.
