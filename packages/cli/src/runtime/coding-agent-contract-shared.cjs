@@ -57,7 +57,7 @@ const CODING_AGENT_TOOL_CONTRACTS = Object.freeze([
         raw: {
           type: "boolean",
           description:
-            "For .ipynb: return the raw notebook JSON instead of the rendered cell listing",
+            "Read underlying text, including notebook JSON. Use raw:true with offset and limit to stream a section of a file that exceeds the whole-file read budget.",
         },
       },
       required: ["path"],
@@ -430,9 +430,8 @@ const CODING_AGENT_TOOL_CONTRACTS = Object.freeze([
         contextChars: {
           type: "integer",
           minimum: 0,
-          maximum: 1000,
           description:
-            "Single-file search: characters around each match (default 150).",
+            "Single-file search: requested characters on each side of a match (default 150). If the excerpt exceeds a result page, follow nextRead with read_file from the start of the requested context.",
         },
         directory: {
           type: "string",
@@ -793,9 +792,8 @@ const CODING_AGENT_TOOL_CONTRACTS = Object.freeze([
         contextChars: {
           type: "integer",
           minimum: 0,
-          maximum: 1000,
           description:
-            "Saved-page keyword search: context around each hit (default 150).",
+            "Saved-page keyword search: requested characters around each hit (default 150). Follow nextRead to page through larger excerpts.",
         },
         caseSensitive: {
           type: "boolean",

@@ -46,6 +46,35 @@ function fixture({ maxChars = 2600 } = {}) {
 }
 
 describe("ReadFileLoopGuard recovery", () => {
+  it("admits the returned search cursor once while the authorized reader still verifies the file", () => {
+    const { guard, read } = fixture();
+    const args = { offset: 15, column: 1, limit: 5 };
+    const file = "/work/report.md";
+    const record = () => {
+      guard.startBatch();
+      guard.record(
+        "search_files",
+        {
+          path: file,
+          matches: [
+            { offset: 935, line: 15, column: 1, text: "line", nextRead: args },
+          ],
+        },
+        false,
+        { pattern: "line" },
+      );
+      guard.finishBatch();
+    };
+    record();
+    expect(guard.canFollowSearch(file, args)).toBe(true);
+    expect(guard.canFollowSearch(file, { ...args, limit: 1000 })).toBe(false);
+    expect(guard.canFollowSearch("/work/other", args)).toBe(false);
+    const page = read(args);
+    guard.completeSearchRead(file, args, page);
+    expect(guard.canFollowSearch(file, page.nextRead)).toBe(true);
+    record();
+    expect(guard.canFollowSearch(file, args)).toBe(false);
+  });
   it("recognizes the same search hits across result caps and context widths", () => {
     const guard = new ReadFileLoopGuard();
     const first = { offset: 9401, line: 275, column: 1, text: "drawPreview" };

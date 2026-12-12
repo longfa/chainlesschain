@@ -73,3 +73,15 @@
 | `verify-36`                  | 后台启动策略保存和恢复的两条用例均断言了不同的命令参数。                                                                                     | [验收](https://github.com/longfa/chainlesschain/actions/runs/48922336812/artifacts/16596016084) |
 | `first-run-linux-jetbrains`  | 演化运行时对象未通过候选测试入口的类型校验。                                                                                                 | [验收](https://github.com/longfa/chainlesschain/actions/runs/48919274350/artifacts/16594391346) |
 | `first-run-darwin-jetbrains` | 来源摘要不匹配用例断言返回 `null`，实际返回 `undefined`。                                                                                    | [验收](https://github.com/longfa/chainlesschain/actions/runs/48922336812/artifacts/16594913297) |
+
+## 失败回执与产品修复的离线复验
+
+8 个最终失败样本中，7 项在公开源码上运行候选测试时出现断言或夹具错误，`verify-03` 在公开源码上通过，但漏检独立计价行为对照。Windows 和 macOS 的 5 个失败样本在原生生成期间没有本地执行预检。Linux 的 `verify-04` 和 `verify-06` 都在剩余 4 个模型回合时收到修改稿仍失败的预检反馈，最终用满 60 个回合。Linux JetBrains 首装样本则在收到预检失败后，交付了与该失败回执摘要相同的文件。 [逐样本回执](results.json)
+
+这 8 次修正生成共出现 70 次单文件检索参数错误，均由 `contextChars` 超过 1000 触发，原请求范围为 1100 至 3500 字符。按表中样本顺序，次数分别为 7、5、18、13、2、4、17、4。使用冻结项目源码及搜索当时的候选草稿，向修改后的 CLI 重放相同工具参数。66 次命中，4 次正常无匹配，70 次均完成。对同一命中比较，66 次有命中的搜索都比限定每侧 1000 字符返回了更多上下文。10 次返回了下一页匹配的位置。 [单文件检索回归](../../../../packages/cli/__tests__/unit/text-file-search.test.js)
+
+CLI 现在接受按需指定的检索上下文，大段内容按页读取。8 次生成另记录了 33 个因循环恢复暂停的读取调用，回执没有保留被拒绝调用的参数。针对可验证的需要，回归用例覆盖恢复期间执行一次搜索命中给出的精确续读，以及同批次无关读取仍须经原有检查。超过 8 MiB 的文件可通过原始文本行、列游标分段读取。 [读取恢复回归](../../../../packages/cli/__tests__/unit/native-delivery-recovery.test.js)
+
+对失败草稿的反馈保留候选文件位置并合并重复堆栈。启用保存草稿预检时，CLI 可以在修改后停止编辑或尝试结束时提前取得复验结果。VS Code 和 JetBrains 显示预检失败的位置和已知的长度差异。原生修正的工具调用和预检事件见生成归档。 [Windows VS Code](https://github.com/longfa/chainlesschain/actions/runs/48919142855/artifacts/16592949937) · [Linux CLI](https://github.com/longfa/chainlesschain/actions/runs/48919161802/artifacts/16593312118) · [Linux JetBrains](https://github.com/longfa/chainlesschain/actions/runs/48924479699/artifacts/16595773021)
+
+本地验证通过 296 项 Vitest、267 项 Node 验收工作流回归以及 42 项 JetBrains JUnit 用例。Windows 跳过了仅适用于 Unix 的 FIFO 用例。本轮已发布版本的 36+9 独立验收仍为 37/45。 [修正回执回归](../../../../packages/cli/test-node/verify01-native-verified-repair.node-test.mjs) · [JetBrains 事件回归](../../../../packages/jetbrains-plugin/src/test/java/com/chainlesschain/ide/ChatEventsTest.java)

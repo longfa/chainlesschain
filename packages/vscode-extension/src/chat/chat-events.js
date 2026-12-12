@@ -21,6 +21,7 @@ const {
 } = require("../vendor/agent-sdk/generated/app-protocol.js");
 const {
   budgetRecovery,
+  candidateCheckNotice,
   errorDiagnostic,
   unverifiedDelivery,
 } = require("./agent-diagnostics");
@@ -131,6 +132,8 @@ function requestedApprovalPermissions(evt) {
  * @returns {object|null} a UI message, or null when the event is UI-silent
  */
 function mapAgentEvent(evt, state) {
+  if (evt?.type === "native_delivery_recovery")
+    return candidateCheckNotice(evt);
   if (evt && Object.hasOwn(GOAL_STATUS, evt.type)) {
     const status = GOAL_STATUS[evt.type];
     const reason =

@@ -37,6 +37,33 @@ export function repairableCandidate(row) {
   );
 }
 
+/** Keep public assertion sites visible even below a long Vitest/Chai stack. */
+export function candidateFailureMessages(failure, paths) {
+  if (failure.stage !== "candidate") return [];
+  const messages = new Set();
+  for (const message of [
+    ...(failure.failedTests ?? []).flatMap((test) => test.messages ?? []),
+    ...(failure.fileFailures ?? []).map((file) => file.message),
+  ]) {
+    if (typeof message !== "string") continue;
+    const clean = stripVTControlCharacters(message);
+    const location = [
+      ...clean.matchAll(/\/workspace\/([^\n():]+):(\d+):(\d+)/gu),
+    ].find((match) => paths.includes(match[1]));
+    const detail = clean
+      .split(/^\s*at\s+/mu, 1)[0]
+      .trim()
+      .slice(0, 360);
+    if (!detail) continue;
+    const site = location
+      ? `${location[1]}:${location[2]}:${location[3]} — `
+      : "";
+    messages.add((site + detail).slice(0, 480));
+    if (messages.size === 4) break;
+  }
+  return [...messages];
+}
+
 export function testedDraft({
   deliveryDir,
   acceptanceDir,
@@ -109,22 +136,10 @@ export function testedDraft({
   const { failure } = receipt;
   // Only failures on the unchanged, public source carry test output. A hidden
   // control releases a verdict, never its name, source, or process output.
-  const messages =
-    failure.stage === "candidate"
-      ? [
-          ...(failure.failedTests ?? []).flatMap((t) => t.messages ?? []),
-          ...(failure.fileFailures ?? []).map((f) => f.message),
-        ]
-          .filter((m) => typeof m === "string")
-          .slice(0, 4)
-          .map((m) =>
-            stripVTControlCharacters(m)
-              .split(/\r?\n/u)
-              .slice(0, 7)
-              .join("\n")
-              .slice(0, 480),
-          )
-      : [];
+  const messages = candidateFailureMessages(
+    failure,
+    files.map(({ file }) => file),
+  );
   return {
     files,
     evidence: {

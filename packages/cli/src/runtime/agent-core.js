@@ -85,6 +85,7 @@ import {
   MAX_READ_FILE_BYTES,
   READ_FILE_TIMEOUT_MS,
   readRegularFileForPages,
+  readLargeTextPage,
   withFileReadDeadline,
   buildReadFileOutline,
 } from "../lib/read-file-page.js";
@@ -5957,9 +5958,27 @@ async function executeToolInner(
             };
           }
           if (fileStat.size > MAX_READ_FILE_BYTES) {
+            if (
+              args.raw === true &&
+              args.hashed !== true &&
+              Number.isSafeInteger(args.offset) &&
+              args.offset > 0 &&
+              Number.isSafeInteger(args.limit) &&
+              args.limit > 0 &&
+              (args.column === undefined ||
+                (Number.isSafeInteger(args.column) && args.column > 0))
+            ) {
+              return readLargeTextPage(
+                canonicalPath,
+                fileStat,
+                readSignal,
+                args,
+                MAX_TOOL_RESULT_CHARS,
+              );
+            }
             return {
               code: "CC_READ_FILE_SIZE_LIMIT",
-              error: `File exceeds the ${MAX_READ_FILE_BYTES}-byte read limit. Search for the needed section or use a smaller source file.`,
+              error: `File exceeds the ${MAX_READ_FILE_BYTES}-byte whole-file read limit. Search for the section or request a raw page with offset and limit.`,
             };
           }
           const fileVersion = `${fileStat.size}:${fileStat.mtimeMs}:${fileStat.ctimeMs}`;
@@ -6066,6 +6085,7 @@ async function executeToolInner(
         if (error?.code !== "CC_READ_FILE_TIMEOUT") throw error;
         return attachDescriptor({ code: error.code, error: error.message });
       }
+      readFileLoopGuard?.completeSearchRead?.(filePath, args, page);
       return attachDescriptor(
         await _withSubtreeInstructions(
           page,
@@ -17238,7 +17258,9 @@ export async function* agentLoop(messages, options) {
       ...(checkpoint?.kind === "candidate-repair-focus"
         ? ["search_files", "list_dir"]
         : []),
-      ...(readToolRecoveryPaused ? ["read_file"] : []),
+      ...(readToolRecoveryPaused && !readFileLoopGuard.hasSearchRecoveryReads
+        ? ["read_file"]
+        : []),
       ...(deliveryReadRecovery ? ["search_files", "list_dir"] : []),
       ...(taskRecoveryTurn ? taskRecoveryTools : []),
       ...remoteRecoveryTools,
@@ -18415,6 +18437,7 @@ export async function* agentLoop(messages, options) {
     // falls through to the strictly sequential loop below.
     const parallelReads =
       !remoteReadLoopGuard.recoveryHint &&
+      !readToolRecoveryPaused &&
       options.parallelReadOnlyTools !== false &&
       !taskRecoveryTurn &&
       toolCalls.length > 1 &&
@@ -18528,7 +18551,10 @@ export async function* agentLoop(messages, options) {
           call.function.name,
           toolResult,
           taskAdvanced,
-          fileDeliveryInProgress ? toolArgs : null,
+          fileDeliveryInProgress &&
+            !effectiveToolOptions.externalToolExecutors?.[call.function.name]
+            ? toolArgs
+            : null,
         );
         const failed = emitToolHookLifecycle({
           tool: call.function.name,
@@ -18690,7 +18716,14 @@ export async function* agentLoop(messages, options) {
         ((pausedTools.has(toolName) && !editRecoveryRead) ||
         (readToolRecoveryPaused &&
           toolName === "read_file" &&
-          !editRecoveryRead) ||
+          !editRecoveryRead &&
+          !(
+            typeof toolArgs?.path === "string" &&
+            readFileLoopGuard.canFollowSearch(
+              path.resolve(toolContext.cwd || process.cwd(), toolArgs.path),
+              toolArgs,
+            )
+          )) ||
         remoteReadLoopGuard.shouldPause(toolName, toolArgs) ||
         (taskRecoveryTurn &&
           toolName === "read_file" &&
@@ -19105,7 +19138,10 @@ export async function* agentLoop(messages, options) {
           toolName,
           toolResult,
           taskAdvanced,
-          fileDeliveryInProgress ? toolArgs : null,
+          fileDeliveryInProgress &&
+            !effectiveToolOptions.externalToolExecutors?.[toolName]
+            ? toolArgs
+            : null,
         );
         const toolContent = warningMsg
           ? `${resultStr}\n\n${warningMsg}`

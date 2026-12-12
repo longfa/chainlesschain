@@ -105,6 +105,45 @@ function unverifiedDelivery(event) {
   };
 }
 
+function candidateCheckNotice(event) {
+  const issue = event.issues?.[0];
+  if (
+    ![
+      "candidate-execution-preflight-continuation",
+      "candidate-correction-failed",
+      "candidate-unresolved-at-completion",
+    ].includes(event.kind) ||
+    !isWorkspaceFile(issue?.path)
+  )
+    return null;
+  const reasons = {
+    CANDIDATE_ASSERTION_FAILED: "Assertion failed",
+    CANDIDATE_EXECUTION_FAILED: "Test execution failed",
+    CANDIDATE_BEHAVIOR_NOT_DETECTED: "Tests missed a behavior change",
+    TEST_LOAD_FAILED: "Test load failed",
+    TEST_CASES_MISSING: "No tests ran",
+    TEST_CASES_SKIPPED: "Some tests did not run",
+  };
+  if (typeof issue.code !== "string" || !Object.hasOwn(reasons, issue.code))
+    return null;
+  const line =
+    Number.isSafeInteger(issue.line) && issue.line > 0 && issue.line <= 131072
+      ? `:${issue.line}`
+      : "";
+  const lengths = issue.lengths;
+  const detail =
+    issue.code === "CANDIDATE_ASSERTION_FAILED" &&
+    [lengths?.expected, lengths?.actual].every(
+      (n) => Number.isSafeInteger(n) && n >= 0,
+    )
+      ? ` Expected length ${lengths.expected}, got ${lengths.actual}.`
+      : "";
+  return {
+    kind: "info",
+    text: `Candidate preflight: ${reasons[issue.code]} at ${issue.path}${line}.${detail} Independent acceptance is pending.`,
+  };
+}
+
 function errorDiagnostic(event) {
   const code = boundedErrorCode(event.code);
   const identifier = code ? { code } : {};
@@ -198,6 +237,7 @@ function budgetRecovery(event) {
 }
 
 module.exports = {
+  candidateCheckNotice,
   boundedErrorCode,
   isPersistenceResult,
   isCompactionUsageUnknownResult,

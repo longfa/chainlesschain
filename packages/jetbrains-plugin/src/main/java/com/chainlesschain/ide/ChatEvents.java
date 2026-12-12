@@ -171,6 +171,41 @@ public final class ChatEvents {
                     part -> part.isEmpty() || ".".equals(part) || "..".equals(part));
     }
 
+    private static Map<String, Object> candidateCheckNotice(Map<String, Object> event) {
+        String kind = str(event, "kind", "");
+        if (!Set.of("candidate-execution-preflight-continuation", "candidate-correction-failed",
+                "candidate-unresolved-at-completion").contains(kind)
+                || !(event.get("issues") instanceof List<?> issues) || issues.isEmpty()
+                || !(issues.get(0) instanceof Map<?, ?> issue)
+                || !(issue.get("path") instanceof String path) || !isWorkspaceFile(path)
+                || !(issue.get("code") instanceof String code)) return null;
+        String reason = switch (code) {
+            case "CANDIDATE_ASSERTION_FAILED" -> "Assertion failed";
+            case "CANDIDATE_EXECUTION_FAILED" -> "Test execution failed";
+            case "CANDIDATE_BEHAVIOR_NOT_DETECTED" -> "Tests missed a behavior change";
+            case "TEST_LOAD_FAILED" -> "Test load failed";
+            case "TEST_CASES_MISSING" -> "No tests ran";
+            case "TEST_CASES_SKIPPED" -> "Some tests did not run";
+            default -> null;
+        };
+        if (reason == null) return null;
+        String line = issue.get("line") instanceof Number n && n.doubleValue() == n.intValue()
+                && n.intValue() > 0 && n.intValue() <= 131072 ? ":" + n.intValue() : "";
+        String detail = "";
+        if ("CANDIDATE_ASSERTION_FAILED".equals(code) && issue.get("lengths") instanceof Map<?, ?> lengths
+                && lengths.get("expected") instanceof Number expected && lengths.get("actual") instanceof Number actual
+                && isCount(expected) && isCount(actual)) {
+            detail = " Expected length " + expected.longValue() + ", got " + actual.longValue() + ".";
+        }
+        return Map.of("kind", "info", "text", "Candidate preflight: " + reason + " at " + path + line
+                + "." + detail + " Independent acceptance is pending.");
+    }
+
+    private static boolean isCount(Number value) {
+        return value.doubleValue() == value.longValue() && value.longValue() >= 0
+                && value.longValue() <= 9_007_199_254_740_991L;
+    }
+
     private static String providerStreamDiagnostic(Map<String, Object> event, String code) {
         if (!"CC_CHAT_COMPLETIONS_STREAM_FAILED".equals(code)
                 || !(event.get("error_details") instanceof Map<?, ?> details)
@@ -263,6 +298,7 @@ public final class ChatEvents {
             Map<String, Object> evt, TurnState state) {
         if (evt == null) return null;
         String wireType = str(evt, "type", "");
+        if ("native_delivery_recovery".equals(wireType)) return candidateCheckNotice(evt);
         if ("goal_started".equals(wireType) || "goal_evaluated".equals(wireType)
                 || "goal_completed".equals(wireType) || "goal_exhausted".equals(wireType)) {
             boolean completed = "goal_completed".equals(wireType);

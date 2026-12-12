@@ -36,9 +36,26 @@ export function candidatePreflightIssue(response, files) {
     code: response.code,
     path: response.path,
     ...(response.line === undefined ? {} : { line: response.line }),
-    ...(response.code === "CANDIDATE_EXECUTION_FAILED" &&
-    response.reason === "authenticated-dispatch-required"
+    ...((response.code === "CANDIDATE_EXECUTION_FAILED" &&
+      response.reason === "authenticated-dispatch-required") ||
+    (["CANDIDATE_ASSERTION_FAILED", "CANDIDATE_EXECUTION_FAILED"].includes(
+      response.code,
+    ) &&
+      ["unexpected-resolution", "unexpected-rejection"].includes(
+        response.reason,
+      ))
       ? { reason: response.reason }
+      : {}),
+    ...(response.code === "CANDIDATE_ASSERTION_FAILED" &&
+    [response.lengths?.expected, response.lengths?.actual].every(
+      (n) => Number.isSafeInteger(n) && n >= 0,
+    )
+      ? {
+          lengths: {
+            expected: response.lengths.expected,
+            actual: response.lengths.actual,
+          },
+        }
       : {}),
     ...(typeof response.difference === "string" &&
     /^expected (?:true|false|null|undefined|-?\d+(?:\.\d+)?) to (?:be|equal) (?:true|false|null|undefined|-?\d+(?:\.\d+)?)$/u.test(
@@ -115,7 +132,7 @@ export function candidatePreflightPrompt(issue) {
     issue.reason === "authenticated-dispatch-required"
       ? " AgentRouter.dispatch requires an authenticated composition. For an admission-only case inspect the non-dispatching admission API. For dispatch behavior inspect its required inputs and use the project's isolated test fixtures."
       : issue.code === "CANDIDATE_BEHAVIOR_NOT_DETECTED"
-        ? " Build a working positive fixture and one distinct negative control from the public task. Assert the returned outcome and the effect at the responsible API boundary."
+        ? " Build a working positive fixture and one distinct negative control from the public task. Compute expected results independently from the implementation under test and verify that the inputs produce observably different outcomes."
         : "";
   return `${diagnostics[issue.code]}${hint} Diagnostic: ${JSON.stringify(issue)}. Check the indicated file and fix confirmed test issues once within the same write scope and remaining budget. Independent acceptance has not run.`;
 }

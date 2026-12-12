@@ -213,6 +213,26 @@ test("behavior preflight returns an actionable verdict without exposing the chan
 });
 
 test("execution diagnostics are bounded to the original candidate and require operator evidence", () => {
+  const lengthDiagnostic = candidateExecutionDiagnostic(
+    {
+      pass: false,
+      failure: {
+        stage: "candidate",
+        code: "CANDIDATE_REGRESSION",
+        failedTests: [
+          {
+            outcome: "assertion_failure",
+            messages: [
+              "AssertionError: expected [ { private: 2 } ] to have a length of 2 but got 1",
+            ],
+          },
+        ],
+      },
+    },
+    ["tests/pricing.js"],
+  );
+  assert.deepEqual(lengthDiagnostic.lengths, { expected: 2, actual: 1 });
+  assert.doesNotMatch(JSON.stringify(lengthDiagnostic), /private/);
   const file = "packages/cli/__tests__/example.test.js";
   const issue = candidateExecutionDiagnostic(
     {

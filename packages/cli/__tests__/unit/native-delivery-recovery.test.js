@@ -151,7 +151,9 @@ it.each(["repeated searches", "repeated reads mixed with new searches"])(
       requests[index].tools.map((tool) => tool.function.name);
     expect(toolsAt(2)).toContain("search_files");
     expect(toolsAt(3)).not.toContain("search_files");
-    expect(toolsAt(3)).not.toContain("read_file");
+    if (scenario === "repeated searches")
+      expect(toolsAt(3)).toContain("read_file");
+    else expect(toolsAt(3)).not.toContain("read_file");
     expect(toolsAt(3)).toContain("write_file");
     expect(events).toContainEqual(
       expect.objectContaining({
@@ -201,6 +203,45 @@ it.each([false, true])(
     }
   },
 );
+
+it("allows the search result's exact read cursor during recovery and still denies an unrelated broad read", async () => {
+  const batch = (prefix, calls) => ({
+    role: "assistant",
+    tool_calls: calls.map(([name, args], index) => ({
+      id: `${prefix}-${index}`,
+      type: "function",
+      function: { name, arguments: JSON.stringify(args) },
+    })),
+  });
+  const searches = Array.from({ length: 8 }, () => [
+    "search_files",
+    { path: "test.js", pattern: "placeholder" },
+  ]);
+  replies = [
+    ...[0, 1, 2].map((i) => batch("search" + i, searches)),
+    batch("follow", [
+      [
+        "read_file",
+        { path: "test.js", offset: 1, column: 1, limit: 5, raw: true },
+      ],
+      ["read_file", { path: "test.js" }],
+    ]),
+    write(),
+  ];
+  const { events } = await drive(40);
+  expect(events).toContainEqual(
+    expect.objectContaining({
+      type: "tool-executing",
+      tool_use_id: "follow-0",
+    }),
+  );
+  expect(events).toContainEqual(
+    expect.objectContaining({
+      type: "tool-pre-execution-denied",
+      tool_use_id: "follow-1",
+    }),
+  );
+});
 
 it.each([false, true])(
   "checks again at the final reminder window (saved after the early checkpoint=%s)",
@@ -835,6 +876,78 @@ it.each(["candidate-failed", "passed"])(
       });
       expect(fs.readFileSync(path.join(workspace, file), "utf8")).toBe(
         repaired,
+      );
+    } finally {
+      clearInterval(timer);
+    }
+  },
+);
+
+it.each(["settled revision", "terminal revision", "unmodified rejection"])(
+  "gives saved-draft feedback with budget remaining for %s",
+  async (mode) => {
+    vi.stubEnv(
+      "CC_VERIFY01_RECOVERY_POLICY",
+      NATIVE_DELIVERY_EARLY_PREFLIGHT_POLICY,
+    );
+    vi.stubEnv("CC_VERIFY01_CHECK_SAVED_DRAFT", "1");
+    const box = fs.mkdtempSync(path.join(workspace, "operator-"));
+    const revised = path.join(box, "correction");
+    fs.mkdirSync(revised);
+    vi.stubEnv("CC_VERIFY01_CANDIDATE_PREFLIGHT_DIR", box);
+    const timer = setInterval(() => {
+      for (const dir of [box, revised]) {
+        const req = path.join(dir, "request.json"),
+          res = path.join(dir, "response.json");
+        if (fs.existsSync(res) || !fs.existsSync(req)) continue;
+        const { id } = JSON.parse(fs.readFileSync(req, "utf8"));
+        fs.writeFileSync(
+          res,
+          JSON.stringify({
+            id,
+            status: "candidate-failed",
+            path: "test.js",
+            code: "CANDIDATE_ASSERTION_FAILED",
+            line: dir === box ? 44 : 42,
+          }),
+        );
+      }
+    }, 10);
+    const read = {
+      role: "assistant",
+      tool_calls: [
+        {
+          id: "read",
+          type: "function",
+          function: { name: "read_file", arguments: '{"path":"test.js"}' },
+        },
+      ],
+    };
+    const final = { role: "assistant", content: "Candidate saved." };
+    replies = [
+      write(),
+      ...(mode === "unmodified rejection"
+        ? []
+        : [write("test.js", "// revised\n")]),
+      ...(mode === "settled revision" ? [read, read] : []),
+      final,
+      final,
+    ];
+    try {
+      const { events } = await drive(20);
+      const reminders = events.filter((e) =>
+        [
+          "candidate-correction-failed",
+          "candidate-unresolved-at-completion",
+        ].includes(e.kind),
+      );
+      expect(reminders).toHaveLength(1);
+      expect(reminders[0].remainingModelTurns).toBeGreaterThan(4);
+      expect(reminders[0].issues[0].line).toBe(
+        mode === "unmodified rejection" ? 44 : 42,
+      );
+      expect(fs.existsSync(path.join(revised, "request.json"))).toBe(
+        mode !== "unmodified rejection",
       );
     } finally {
       clearInterval(timer);

@@ -6,6 +6,7 @@ import path from "node:path";
 import { createHash } from "node:crypto";
 import {
   testedDraft,
+  candidateFailureMessages,
   repairableCandidate,
   repairMatrix,
 } from "../scripts/verify01-native-verified-repair.mjs";
@@ -17,6 +18,25 @@ import {
 
 const hash = (value) =>
   `sha256:${createHash("sha256").update(value).digest("hex")}`;
+test("public correction feedback keeps separate candidate sites below repeated runner frames", () => {
+  const file = "tests/candidate.js";
+  const message = (line) =>
+    "TypeError: missing fixture\n" +
+    "    at runner (/workspace/node_modules/runner.js:1:1)\n".repeat(12) +
+    `    at /workspace/${file}:${line}:8`;
+  const failure = {
+    stage: "candidate",
+    failedTests: [{ messages: [...Array(6).fill(message(21)), message(42)] }],
+  };
+  assert.deepEqual(candidateFailureMessages(failure, [file]), [
+    "tests/candidate.js:21:8 — TypeError: missing fixture",
+    "tests/candidate.js:42:8 — TypeError: missing fixture",
+  ]);
+  assert.deepEqual(
+    candidateFailureMessages({ ...failure, stage: "mutation" }, [file]),
+    [],
+  );
+});
 function fixture(t, stage) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "cc-verified-repair-"));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));

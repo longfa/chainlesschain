@@ -20,6 +20,15 @@ function keyFor(filePath, args) {
   ]);
 }
 
+function cursorKey(filePath, args) {
+  return JSON.stringify([
+    keyFor(filePath, args),
+    args.offset,
+    args.column ?? 1,
+    args.limit,
+  ]);
+}
+
 function mergeSpan(spans, span) {
   const sorted = [...spans, [span.start, span.end]].sort((a, b) => a[0] - b[0]);
   const merged = [];
@@ -91,6 +100,7 @@ export class ReadFileLoopGuard {
     this.batch = null;
     this.largeOutputs = new Set();
     this.deliverySearches = new Set();
+    this.searchReadCursors = new Set();
     this.editRecoveryReads = new Map();
     this.visiblePages = null;
     this.visibleRequest = 0;
@@ -263,6 +273,28 @@ export class ReadFileLoopGuard {
 
   get hasEditRecoveryReads() {
     return [...this.editRecoveryReads.values()].some((entry) => !entry.used);
+  }
+
+  get hasSearchRecoveryReads() {
+    return this.searchReadCursors.size > 0;
+  }
+
+  canFollowSearch(filePath, args) {
+    return this.searchReadCursors.has(cursorKey(filePath, args));
+  }
+
+  completeSearchRead(filePath, args, page) {
+    if (page.error || !this.searchReadCursors.delete(cursorKey(filePath, args)))
+      return;
+    const next = page.nextRead;
+    if (
+      next &&
+      (next.offset > args.offset ||
+        (next.offset === args.offset &&
+          (next.column ?? 1) > (args.column ?? 1)))
+    ) {
+      this.searchReadCursors.add(cursorKey(filePath, next));
+    }
   }
 
   canRecoverEdit(filePath, args = {}) {
@@ -609,6 +641,18 @@ export class ReadFileLoopGuard {
         this.batch.repeatedSearch = true;
       } else {
         this.batch.freshSearch = true;
+        for (const [index, match] of (result.matches ?? []).entries()) {
+          if (
+            match.nextRead &&
+            !this.deliverySearches.has(observations[index])
+          ) {
+            this.searchReadCursors.add(cursorKey(result.path, match.nextRead));
+          }
+        }
+        while (this.searchReadCursors.size > MAX_DELIVERY_SEARCH_OBSERVATIONS)
+          this.searchReadCursors.delete(
+            this.searchReadCursors.values().next().value,
+          );
         for (const key of unseen) this.deliverySearches.add(key);
         while (this.deliverySearches.size > MAX_DELIVERY_SEARCH_OBSERVATIONS)
           this.deliverySearches.delete(
@@ -737,7 +781,11 @@ export class ReadFileLoopGuard {
   }
 
   canContinue(filePath, args = {}) {
-    if (this.canRecoverEdit(filePath, args)) return true;
+    if (
+      this.canRecoverEdit(filePath, args) ||
+      this.canFollowSearch(filePath, args)
+    )
+      return true;
     const entry = this.progress.get(keyFor(filePath, args));
     const targeted =
       Number.isSafeInteger(args.offset) &&

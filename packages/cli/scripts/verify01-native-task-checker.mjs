@@ -121,6 +121,11 @@ export function assessNativeGeneration(
               // Earlier CLI releases omit the advisory reason.
               (event.issues[0]?.reason === undefined ||
                 event.issues[0]?.reason === native.candidatePreflight.reason) &&
+              (event.issues[0]?.lengths === undefined ||
+                (event.issues[0].lengths?.expected ===
+                  native.candidatePreflight.lengths?.expected &&
+                  event.issues[0].lengths?.actual ===
+                    native.candidatePreflight.lengths?.actual)) &&
               event.issues[0]?.difference ===
                 native.candidatePreflight.difference)),
       ));

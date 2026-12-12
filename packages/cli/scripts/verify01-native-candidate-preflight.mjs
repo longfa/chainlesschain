@@ -65,6 +65,11 @@ export function candidateExecutionDiagnostic(receipt, files) {
   )
     return unreadable;
   const message = test?.messages?.[0] || fileFailures?.[0]?.message || "";
+  const headline = message.split("\n", 1)[0].trimEnd();
+  const length =
+    /^AssertionError: expected .* to have a length of (\d+) but got (\d+)$/u.exec(
+      headline,
+    );
   const location = [
     ...message.matchAll(/\/workspace\/([^\n():]+):(\d+)(?::\d+)?/gu),
   ].find((match) => files.includes(match[1]));
@@ -78,6 +83,14 @@ export function candidateExecutionDiagnostic(receipt, files) {
     path: location?.[1] ?? files[0],
     ...(location ? { line: Number(location[2]) } : {}),
     ...(literalDifference ? { difference: literalDifference } : {}),
+    ...(length
+      ? { lengths: { expected: Number(length[1]), actual: Number(length[2]) } }
+      : {}),
+    ...(/^Error: promise rejected .* instead of resolving$/u.test(headline)
+      ? { reason: "unexpected-rejection" }
+      : /^Error: promise resolved .* instead of rejecting$/u.test(headline)
+        ? { reason: "unexpected-resolution" }
+        : {}),
     ...(diagnosticCode === "CANDIDATE_EXECUTION_FAILED" &&
     message.split("\n", 1)[0].trimEnd() ===
       "Error: AgentRouter model dispatch requires an authenticated evolution composition" &&

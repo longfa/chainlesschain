@@ -15,6 +15,18 @@ import org.junit.jupiter.api.Test;
 /** Real JUnit 5 coverage for the pure {@link ChatEvents} layer. */
 class ChatEventsTest {
     @Test
+    void preflightReportsTheCandidateLocationWithoutForwardingRunnerOutput() {
+        var issue = Map.of("path", "tests/example.js", "line", 44, "code", "CANDIDATE_ASSERTION_FAILED", "stdout", "private",
+                "lengths", Map.of("expected", 2, "actual", 1));
+        assertEquals(Map.of("kind", "info", "text",
+                "Candidate preflight: Assertion failed at tests/example.js:44. Expected length 2, got 1. Independent acceptance is pending."),
+                ChatEvents.mapAgentEvent(Map.of("type", "native_delivery_recovery", "kind", "candidate-correction-failed",
+                        "issues", List.of(issue)), new ChatEvents.TurnState()));
+        assertNull(ChatEvents.mapAgentEvent(Map.of("type", "native_delivery_recovery", "kind", "candidate-correction-failed",
+                "issues", List.of(Map.of("path", "../outside", "code", "TEST_LOAD_FAILED"))), new ChatEvents.TurnState()));
+    }
+
+    @Test
     void failedBackgroundTestsAndToolDenialsCarryTheirDiagnostics() {
         var failed = ChatEvents.mapAgentEvent(Map.of("type", "tool_result", "tool", "check_shell", "is_error", false,
                 "result", Map.of("status", "failed", "exitCode", 3, "stdout", "x".repeat(800) + " failed assertion", "stderr", "test error")), new ChatEvents.TurnState());

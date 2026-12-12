@@ -19,14 +19,8 @@ export function searchTextFile(file, options = {}) {
       hint: "Supply the text you want to find as pattern. To inspect a known file without a search term, use read_file with path, offset, and limit.",
     });
   }
-  if (
-    !Number.isSafeInteger(contextChars) ||
-    contextChars < 0 ||
-    contextChars > 1000
-  ) {
-    const corrected = Number.isSafeInteger(contextChars)
-      ? Math.min(1000, Math.max(0, contextChars))
-      : 150;
+  if (!Number.isSafeInteger(contextChars) || contextChars < 0) {
+    const corrected = Number.isSafeInteger(contextChars) ? 0 : 150;
     const received = Number.isFinite(contextChars)
       ? ` (received ${contextChars})`
       : "";
@@ -34,7 +28,7 @@ export function searchTextFile(file, options = {}) {
       error: "Invalid text search options",
       code: "ERR_TEXT_SEARCH_OPTIONS",
       invalidOption: "contextChars",
-      hint: `contextChars requires an integer from 0 to 1000${received}. Retry the same search with contextChars set to ${corrected}, or omit it for the default of 150.`,
+      hint: `contextChars requires a nonnegative safe integer${received}. Retry with contextChars set to ${corrected}, or omit it for the default of 150.`,
       suggestedArguments: { contextChars: corrected },
     });
   }
@@ -53,7 +47,7 @@ export function searchTextFile(file, options = {}) {
     return Promise.resolve({
       error: "Invalid text search options",
       code: "ERR_TEXT_SEARCH_OPTIONS",
-      hint: "Use a nonempty pattern (at most 2048 characters), offset as a nonnegative integer character position (default 0), maxMatches 1..100 (default 20), contextChars 0..1000 (default 150), timeout 1..30000 milliseconds (default 5000), and encoding utf8 or utf16le. Omit optional values to use defaults; do not pass null or numeric strings. For a directory use directory plus content_search:true instead of path.",
+      hint: "Use a nonempty pattern (at most 2048 characters), offset as a nonnegative integer character position (default 0), maxMatches 1..100 (default 20), nonnegative integer contextChars (default 150), timeout 1..30000 milliseconds (default 5000), and encoding utf8 or utf16le. Omit optional values to use defaults; do not pass null or numeric strings. For a directory use directory plus content_search:true instead of path.",
     });
   }
   let toolLease = null;
