@@ -410,10 +410,41 @@ test("the real acceptance workflow binds explicit repaired source and rejects su
   const step = workflow
     .split("- name: Bind fresh provider delivery identity before acceptance")[1]
     .split("- name: Pin independent Linux checker image")[0];
-  assert.match(
-    workflow.split("\njobs:")[0],
-    /NATIVE_PROJECT_REVISION_FILE: \$\{\{ inputs\.project_revision_file \|\| .*inputs\.provider == 'lk'.*2026-12-11-lk-public184\.json.*\|\| '' \}\}/u,
+  const revisionExpression = workflow
+    .split("\njobs:")[0]
+    .split("  NATIVE_PROJECT_REVISION_FILE:")[1]
+    .replace(/^\s*>-\s*/u, "")
+    .trim()
+    .replace(/\s+/gu, " ");
+  assert.ok(
+    revisionExpression.startsWith("${{ inputs.project_revision_file ||"),
   );
+  assert.ok(revisionExpression.endsWith("|| '' }}"));
+  assert.ok(
+    revisionExpression.includes(
+      "inputs.provider == 'lk' && inputs.package_set == 'latest' && inputs.accept_existing_run == ''",
+    ),
+  );
+  for (const packageName of [
+    "2026-12-12-lk-public184-verified-repair.json",
+    "2026-12-12-lk-public185-task-edition-2.json",
+    "2026-12-12-lk-public185-task-edition-2-errata-1.json",
+  ]) {
+    const packagePath = `docs/research/cli/verify01-package-sets/${packageName}`;
+    const manifest = JSON.parse(
+      fs.readFileSync(path.join(repository, packagePath), "utf8"),
+    );
+    const selection = revisionExpression.split(
+      `inputs.package_set_file == '${packagePath}'`,
+    )[1];
+    assert.ok(selection, `workflow recognizes ${packageName}`);
+    assert.equal(
+      selection.match(
+        /&& '(docs\/research\/cli\/verify01-project-revisions\/[^']+)'/u,
+      )?.[1],
+      manifest.cohort.projectSelection,
+    );
+  }
   const script = step.match(/<<'NODE'\r?\n([\s\S]+?)\r?\n\s+NODE/u)?.[1];
   assert.ok(script, "execute the exact workflow identity step");
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "cc-provider-identity-"));
