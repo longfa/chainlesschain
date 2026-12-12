@@ -12,6 +12,47 @@ const failures = JSON.parse(
   ),
 );
 
+test("public Vitest differences bind to the failing file and case and stay out of behavior controls", () => {
+  const file = "/workspace/candidate.test.js",
+    suite = "launch profile",
+    title = "restores argv";
+  const failed = {
+    title,
+    ancestorTitles: [suite],
+    fullName: suite + " " + title,
+    status: "failed",
+    failureMessages: ["AssertionError: mismatch"],
+  };
+  const diff = '- "--provider"\n+ "--permission-mode"';
+  const stderr = (name, value) =>
+    "VERIFY01_PUBLIC_DIFF " +
+    JSON.stringify([name, suite + " > " + title, value]);
+  const result = {
+    status: 1,
+    stdout: JSON.stringify({
+      numTotalTests: 1,
+      numPendingTests: 0,
+      numFailedTests: 1,
+      numPassedTests: 0,
+      success: false,
+      testResults: [{ name: file, assertionResults: [failed] }],
+    }),
+    stderr: [
+      stderr(file, diff),
+      stderr("/workspace/other.test.js", "wrong file"),
+    ].join("\n"),
+  };
+  assert.throws(
+    () => parseReviewTests(result),
+    (e) => e.diagnostics.failedTests[0].difference === diff,
+  );
+  assert.throws(
+    () => parseReviewTests(result, { baseline: true }),
+    (e) => e.diagnostics.failedTests[0].difference === undefined,
+  );
+  assert.doesNotThrow(() => parseReviewTests(result, { mutant: true }));
+});
+
 test("all 19 recorded runner failures remain failures and identify their actual stage", () => {
   assert.equal(failures.length, 19);
   for (const fixture of failures) {

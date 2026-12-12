@@ -1,4 +1,4 @@
-/** One same-run correction, bound to the exact independently tested draft. */
+/** Bind each correction to its immediately preceding independently tested draft. */
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -41,9 +41,14 @@ export function repairableCandidate(row) {
 export function candidateFailureMessages(failure, paths) {
   if (failure.stage !== "candidate") return [];
   const messages = new Set();
-  for (const message of [
-    ...(failure.failedTests ?? []).flatMap((test) => test.messages ?? []),
-    ...(failure.fileFailures ?? []).map((file) => file.message),
+  for (const { message, difference } of [
+    ...(failure.failedTests ?? []).flatMap((test) =>
+      (test.messages ?? []).map((message) => ({
+        message,
+        difference: test.difference,
+      })),
+    ),
+    ...(failure.fileFailures ?? []),
   ]) {
     if (typeof message !== "string") continue;
     const clean = stripVTControlCharacters(message);
@@ -58,7 +63,12 @@ export function candidateFailureMessages(failure, paths) {
     const site = location
       ? `${location[1]}:${location[2]}:${location[3]} — `
       : "";
-    messages.add((site + detail).slice(0, 480));
+    const assertion = (site + detail).slice(0, 480);
+    messages.add(
+      typeof difference === "string" && difference
+        ? assertion + "\n" + difference.slice(0, 1000)
+        : assertion,
+    );
     if (messages.size === 4) break;
   }
   return [...messages];
@@ -69,6 +79,7 @@ export function testedDraft({
   acceptanceDir,
   source,
   checkerSource = source,
+  repairRound = 1,
   projectCommit,
   planDigest,
   packageSetDigest,
@@ -90,6 +101,7 @@ export function testedDraft({
   assert.equal(acceptance.acceptanceHost, "linux-docker");
   assert.equal(acceptance.sourceSummaryDigest, digest(sourceBytes));
   assert.equal(acceptance.deliverySourceCommit, source);
+  assert.ok([1, 2].includes(repairRound), "invalid correction round");
   for (const record of [acceptance, delivery]) {
     assert.equal(
       record.executionSourceCommit,
@@ -103,12 +115,30 @@ export function testedDraft({
     assert.equal(record.samples.length, 1);
     assert.equal(record.samples[0].sampleId, sample.id);
     assert.equal(record.samples[0].taskId, task.id);
-    assert.ok(
-      !record.verifiedRepair && !record.samples[0].verifiedRepair,
-      "only first-pass drafts are eligible",
-    );
+    if (repairRound === 1) {
+      assert.ok(
+        !record.verifiedRepair && !record.samples[0].verifiedRepair,
+        "only first-pass drafts are eligible",
+      );
+    } else {
+      assert.equal(record.verifiedRepair, true);
+      assert.equal(
+        record.repairRound ?? 1,
+        1,
+        "second correction requires a first correction",
+      );
+      assert.match(
+        record.samples[0].verifiedRepair?.checkReceiptDigest ?? "",
+        /^sha256:[a-f0-9]{64}$/u,
+      );
+      assert.match(
+        record.samples[0].verifiedRepair?.sourceSummaryDigest ?? "",
+        /^sha256:[a-f0-9]{64}$/u,
+      );
+    }
   }
   const [row] = acceptance.samples;
+  assert.deepEqual(row.verifiedRepair, delivery.samples[0].verifiedRepair);
   assert.deepEqual(
     row,
     JSON.parse(read(acceptanceDir, `${sample.id}/result.json`)),
@@ -143,6 +173,12 @@ export function testedDraft({
   return {
     files,
     evidence: {
+      ...(repairRound === 2
+        ? {
+            repairRound,
+            firstPassCheckReceiptDigest: row.verifiedRepair.checkReceiptDigest,
+          }
+        : {}),
       sourceSummaryDigest: acceptance.sourceSummaryDigest,
       checkReceiptDigest: row.check.receiptDigest,
       failureCode: failure.code,

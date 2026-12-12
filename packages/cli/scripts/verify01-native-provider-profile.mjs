@@ -168,6 +168,11 @@ export function assertNativeProviderIdentity(
     assert.equal(summary.verifiedRepair, true);
     assert.equal(manifest?.lkFollowup?.promptPolicy, LK_VERIFIED_REPAIR_POLICY);
   }
+  if (summary.repairRound !== undefined) {
+    assert.equal(summary.repairRound, 2);
+    assert.equal(summary.verifiedRepair, true);
+    assert.equal(manifest?.lkFollowup?.maxCandidateCorrections, 2);
+  }
   const budgets = nativeExecutionBudgets(manifest, provider);
   const profile = nativeProviderProfile(provider, { budgets });
   if (
@@ -244,6 +249,7 @@ export function assertNativeProviderIdentity(
         sourceSha,
         taskPlanDigest: summary.planDigest,
         ...(summary.verifiedRepair === true ? { verifiedRepair: true } : {}),
+        ...(summary.repairRound === 2 ? { repairRound: 2 } : {}),
         versions: summary.versions,
         packageSetDigest: summary.packageSetDigest || null,
         modelTransport: summary.modelTransport,

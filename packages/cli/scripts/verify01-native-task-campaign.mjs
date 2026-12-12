@@ -322,6 +322,7 @@ export function nativeTaskPrompt(
     followupGuidance = "",
     repairEvidence,
     verifiedRepairPolicy = false,
+    maxCandidateCorrections = 1,
     substitutePlatform,
   } = {},
 ) {
@@ -347,7 +348,7 @@ For each independent validation condition, construct an admissible positive cont
 Before finishing, audit your selected independent conditions against the actual source. Explain which positive/negative controls cover each condition and explicitly identify any uncovered condition; do not infer coverage from a rejection that another guard can cause.
 If an intended behavioral assertion exposes a defect in the frozen implementation, keep that assertion and explain the implementation defect in your final response; distinguish it from a test assumption or fixture error.
 Source and existing tests are read-only. Describe implementation defects in your final response instead of modifying source. Only six file tools are available; no shell, code execution, MCP or network tools. Do not inspect node_modules or paths outside the project.
-An independent checker runs baseline, candidate and behavioral coverage tests later in network-disabled Linux Docker. Native generation does not imply native test execution. Do not claim tests passed.${verifiedRepairPolicy ? " The operator runs the saved tests for every host on the unchanged source and behavioral controls. A failed draft is eligible for one same-entry correction using its execution results." : ""}
+An independent checker runs baseline, candidate and behavioral coverage tests later in network-disabled Linux Docker. Native generation does not imply native test execution. Do not claim tests passed.${verifiedRepairPolicy ? (maxCandidateCorrections === 2 ? " The operator checks each saved delivery independently. This sample allows up to two same-entry corrections, each after a failed check of the immediately preceding delivery." : " The operator runs the saved tests for every host on the unchanged source and behavioral controls. A failed draft is eligible for one same-entry correction using its execution results.") : ""}
 You have ${modelTurns} model turns. Write early enough to read back the completed deliverable, then finish with a concise account and limitations.${followupGuidance}`;
 }
 
@@ -816,6 +817,7 @@ export async function runNativeCampaign(options) {
     reviewChanges = false,
     repairInput,
     repairSourceSha,
+    repairRound = 1,
     provider = DIAGNOSTIC.provider,
   } = options;
   let providerProfile = nativeProviderProfile(provider);
@@ -837,6 +839,13 @@ export async function runNativeCampaign(options) {
   const budgets = nativeExecutionBudgets(packageManifest, provider);
   const verifiedRepairPolicy =
     packageManifest?.lkFollowup?.promptPolicy === LK_VERIFIED_REPAIR_POLICY;
+  const maxCandidateCorrections =
+    packageManifest?.lkFollowup?.maxCandidateCorrections ?? 1;
+  assert.ok(
+    repairRound === 1 ||
+      (repairRound === 2 && repairInput && maxCandidateCorrections === 2),
+    "correction round outside the selected profile",
+  );
   if (repairInput)
     assert.ok(
       verifiedRepairPolicy && sampleIds?.length === 1,
@@ -1127,7 +1136,7 @@ export async function runNativeCampaign(options) {
       `${providerProfile.defaultThinkingPreserved ? "Default model thinking preserved" : "Broker thinking disabled"}, six file tools only, ${budgets.modelTurns} model turns, ${budgets.physicalRequests} requests, 180 second request timeout, ${budgets.outputTokens === 393216 ? "model maximum 393216 output tokens (8192 test cap removed)" : `${budgets.outputTokens} output tokens`}, 16 MiB response transport limit`,
       "IDE context bridges and optional task worklog disabled; real UI and restart retained",
       repairInput
-        ? "Same-run correction using the verified first-pass draft and isolated checker feedback"
+        ? "Correction using the immediately preceding verified draft and isolated checker feedback"
         : "No prior candidates or repair seeds supplied",
     ],
   };
@@ -1141,11 +1150,13 @@ export async function runNativeCampaign(options) {
             ? "new-openai-provider-diagnostic"
             : "volcengine-native-diagnostic")),
     ...(repairInput ? { verifiedRepair: true } : {}),
+    ...(repairRound === 2 ? { repairRound } : {}),
     executionIdentityDigest: hash(
       JSON.stringify({
         sourceSha,
         taskPlanDigest: planDigest,
         ...(repairInput ? { verifiedRepair: true } : {}),
+        ...(repairRound === 2 ? { repairRound } : {}),
         versions,
         packageSetDigest: packageSetDigest || null,
         modelTransport: summary.modelTransport,
@@ -1321,6 +1332,7 @@ export async function runNativeCampaign(options) {
         const draft = testedDraft({
           deliveryDir: path.join(repairInput, "delivery"),
           acceptanceDir: path.join(repairInput, "acceptance"),
+          repairRound,
           source: repairSourceSha ?? sourceSha,
           projectCommit,
           planDigest,
@@ -1658,6 +1670,7 @@ export async function runNativeCampaign(options) {
         {
           repairedSource: revisionBinding !== null,
           verifiedRepairPolicy,
+          maxCandidateCorrections,
           repairEvidence: row.verifiedRepair,
           modelTurns: budgets.modelTurns,
           substitutePlatform: substituteMacos ? process.platform : undefined,
@@ -1898,6 +1911,7 @@ if (
       "confirm-live": { type: "boolean" },
       "repair-input": { type: "string" },
       "repair-source-sha": { type: "string" },
+      "repair-round": { type: "string" },
       samples: { type: "string" },
       "substitute-macos": { type: "boolean", default: false },
       "versions-file": { type: "string" },
@@ -1914,6 +1928,7 @@ if (
     confirmLive: values["confirm-live"],
     repairInput: values["repair-input"],
     repairSourceSha: values["repair-source-sha"],
+    repairRound: Number(values["repair-round"] ?? 1),
     sampleIds: parseNativeSampleIds(values.samples),
     substituteMacos: values["substitute-macos"],
     versionsFile: values["versions-file"],

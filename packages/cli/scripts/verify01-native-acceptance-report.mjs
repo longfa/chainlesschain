@@ -23,6 +23,7 @@ export function collectNativeAcceptance({
   sampleIds,
   revisionBinding = null,
   assisted = false,
+  repairRound = 1,
 }) {
   assert.match(source, /^[a-f0-9]{40}$/u);
   const selected =
@@ -66,6 +67,12 @@ export function collectNativeAcceptance({
       "acceptance attempt mismatch",
     );
     assert.equal(summary.executionSourceCommit, source);
+    if (assisted)
+      assert.equal(
+        summary.repairRound ?? 1,
+        repairRound,
+        "unexpected correction round",
+      );
     assert.equal(summary.deliverySourceCommit, source);
     assert.equal(summary.projectCommit, plan.commitSha);
     assert.equal(summary.planDigest, outcomeDigest(plan));
@@ -153,7 +160,15 @@ export function collectNativeAcceptance({
         ...(assisted
           ? {
               firstPassCheckReceiptDigest:
-                row.verifiedRepair?.checkReceiptDigest,
+                repairRound === 2
+                  ? row.verifiedRepair?.firstPassCheckReceiptDigest
+                  : row.verifiedRepair?.checkReceiptDigest,
+              ...(repairRound === 2
+                ? {
+                    precedingCheckReceiptDigest:
+                      row.verifiedRepair?.checkReceiptDigest,
+                  }
+                : {}),
             }
           : {}),
         finishedAt: row.finishedAt ?? null,
@@ -192,7 +207,11 @@ export function collectNativeAcceptance({
   };
 }
 
-export function verifiedRepairOutcome(firstPass, corrections) {
+export function verifiedRepairOutcome(
+  firstPass,
+  corrections,
+  secondCorrections,
+) {
   const original = new Map(firstPass.samples.map((row) => [row.sampleId, row]));
   const corrected = [];
   for (const row of corrections.samples) {
@@ -217,7 +236,7 @@ export function verifiedRepairOutcome(firstPass, corrections) {
     );
     if (row.passed) corrected.push(row.sampleId);
   }
-  return {
+  const result = {
     total: firstPass.total,
     firstPassPassed: firstPass.passed,
     corrected,
@@ -225,6 +244,42 @@ export function verifiedRepairOutcome(firstPass, corrections) {
     repairsComplete: corrections.complete,
     repairs: corrections.samples,
   };
+  if (secondCorrections) {
+    const previous = new Map(
+      corrections.samples.map((row) => [row.sampleId, row]),
+    );
+    const secondPassed = [];
+    for (const row of secondCorrections.samples) {
+      if (row.missing) continue;
+      const prior = previous.get(row.sampleId);
+      assert.ok(
+        prior?.checkReceiptDigest && !prior.passed,
+        "unexpected second correction",
+      );
+      if (
+        !row.precedingCheckReceiptDigest &&
+        row.generationPassed === false &&
+        !row.passed
+      )
+        continue;
+      assert.equal(
+        row.precedingCheckReceiptDigest,
+        prior.checkReceiptDigest,
+        "second correction belongs to another draft",
+      );
+      assert.equal(
+        row.firstPassCheckReceiptDigest,
+        original.get(row.sampleId).checkReceiptDigest,
+      );
+      if (row.passed) secondPassed.push(row.sampleId);
+    }
+    result.passedAfterFirstCorrection = result.passedAfterRepair;
+    result.secondCorrected = secondPassed;
+    result.secondRepairs = secondCorrections.samples;
+    result.passedAfterRepair += secondPassed.length;
+    result.repairsComplete &&= secondCorrections.complete;
+  }
+  return result;
 }
 
 if (
@@ -240,6 +295,8 @@ if (
       "sample-ids": { type: "string" },
       "repair-dir": { type: "string" },
       "repair-ids": { type: "string" },
+      "second-repair-dir": { type: "string" },
+      "second-repair-ids": { type: "string" },
       "project-revision-file": { type: "string" },
     },
   });
@@ -265,16 +322,26 @@ if (
   };
   const report = collectNativeAcceptance(options);
   if (values["repair-dir"]) {
-    const sampleIds = values["repair-ids"]?.split(",").filter(Boolean) ?? [];
-    const corrections = sampleIds.length
-      ? collectNativeAcceptance({
-          ...options,
-          inputDir: values["repair-dir"],
-          sampleIds,
-          assisted: true,
-        })
-      : { samples: [], complete: true };
-    report.verifiedRepair = verifiedRepairOutcome(report, corrections);
+    function collectRound(prefix, repairRound) {
+      const sampleIds =
+        values[`${prefix}-ids`]?.split(",").filter(Boolean) ?? [];
+      return sampleIds.length
+        ? collectNativeAcceptance({
+            ...options,
+            inputDir: values[`${prefix}-dir`],
+            sampleIds,
+            assisted: true,
+            repairRound,
+          })
+        : { samples: [], complete: true };
+    }
+    report.verifiedRepair = verifiedRepairOutcome(
+      report,
+      collectRound("repair", 1),
+      values["second-repair-dir"]
+        ? collectRound("second-repair", 2)
+        : undefined,
+    );
   }
   fs.mkdirSync(values["output-dir"], { recursive: true });
   fs.writeFileSync(
@@ -283,7 +350,11 @@ if (
   );
   const message = `${report.status}: ${report.passed}/${report.total} end-to-end; generation ${report.generationPassed}, candidate acceptance ${report.candidateAcceptancePassed}; missing ${report.missing.length}. Historical scores unchanged.\n`;
   const repairMessage = report.verifiedRepair
-    ? `After one correction: ${report.verifiedRepair.passedAfterRepair}/${report.total}; repaired ${report.verifiedRepair.corrected.length}; correction evidence complete: ${report.verifiedRepair.repairsComplete}.\n`
+    ? `After first correction: ${report.verifiedRepair.passedAfterFirstCorrection ?? report.verifiedRepair.passedAfterRepair}/${report.total}.\n` +
+      (report.verifiedRepair.secondRepairs
+        ? `After second correction: ${report.verifiedRepair.passedAfterRepair}/${report.total}.\n`
+        : "") +
+      `Correction evidence complete: ${report.verifiedRepair.repairsComplete}.\n`
     : "";
   console.log((message + repairMessage).trim());
   if (process.env.GITHUB_STEP_SUMMARY)

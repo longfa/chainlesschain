@@ -6,6 +6,7 @@ import path from "node:path";
 import os from "node:os";
 import { spawnSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
+import { stripVTControlCharacters } from "node:util";
 
 // Frozen permission tests invoke real git; the slim image omits it.
 export const REVIEW_IMAGE = "node:22.12.0-bookworm";
@@ -13,6 +14,35 @@ const MAX_OUTPUT = 8 * 1024 * 1024;
 const MAX_STAGE_MS = 10 * 60 * 1000;
 const CLEANUP_RESERVE_MS = 40000;
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
+
+// Vitest's JSON reporter omits the structured assertion diff. This companion
+// reporter runs only on the public source and never supplies a test verdict.
+export class PublicAssertionReporter {
+  reported = 0;
+  onTestCaseResult(test) {
+    if (this.reported >= 12) return;
+    const failure = test.result();
+    if (failure.state !== "failed") return;
+    const diff = failure.errors?.find(
+      (error) => typeof error.diff === "string",
+    )?.diff;
+    if (!diff) return;
+    const changed = stripVTControlCharacters(diff)
+      .split("\n")
+      .filter((line) => /^[-+]\s/u.test(line))
+      .slice(0, 16)
+      .map((line) => line.slice(0, 160))
+      .join("\n")
+      .slice(0, 1000);
+    if (!changed) return;
+    this.reported++;
+    process.stderr.write(
+      "VERIFY01_PUBLIC_DIFF " +
+        JSON.stringify([test.module.moduleId, test.fullName, changed]) +
+        "\n",
+    );
+  }
+}
 export function reviewTestSupport(read) {
   return [
     [
@@ -281,6 +311,28 @@ export function parseReviewTests(result, options = {}) {
     return parseReviewTestsRaw(result, options);
   } catch (error) {
     const files = Array.isArray(report?.testResults) ? report.testResults : [];
+    const publicDifferences = new Map();
+    if (!options.baseline && !options.mutant) {
+      for (const match of String(result.stderr ?? "").matchAll(
+        /^VERIFY01_PUBLIC_DIFF (.{1,8192})$/gmu,
+      )) {
+        try {
+          const record = JSON.parse(match[1]);
+          if (
+            Array.isArray(record) &&
+            record.length === 3 &&
+            record.every((field) => typeof field === "string")
+          ) {
+            publicDifferences.set(
+              JSON.stringify(record.slice(0, 2)),
+              record[2].slice(0, 1000),
+            );
+          }
+        } catch {
+          /* Diagnostic output cannot change the verdict. */
+        }
+      }
+    }
     const fileFailures = files
       .filter((file) => file.message)
       .slice(0, 10)
@@ -289,17 +341,36 @@ export function parseReviewTests(result, options = {}) {
         message: String(file.message).slice(-4000),
       }));
     const failedTests = files
-      .flatMap((file) => file.assertionResults || [])
-      .filter((test) => test.status === "failed")
+      .flatMap((file) =>
+        (file.assertionResults || [])
+          .filter((test) => test.status === "failed")
+          .map((test) => ({
+            test,
+            difference: publicDifferences.get(
+              JSON.stringify([
+                file.name,
+                [
+                  ...(Array.isArray(test.ancestorTitles)
+                    ? test.ancestorTitles
+                    : []),
+                  test.title,
+                ]
+                  .filter(Boolean)
+                  .join(" > "),
+              ]),
+            ),
+          })),
+      )
       .slice(0, 20)
-      .map((test) => ({
+      .map(({ test, difference }) => ({
         name: test.fullName || test.title,
+        ...(difference ? { difference } : {}),
         outcome: (test.failureMessages || []).some(isReviewAssertion)
           ? "assertion_failure"
           : "non_assertion_failure",
         messages: (test.failureMessages || [])
           .slice(0, 2)
-          .map((m) => String(m).slice(-4000)),
+          .map((m) => String(m).slice(0, 4000)),
       }));
     const timedOut =
       result.error || result.signal || [124, 137, 143].includes(result.status);
@@ -538,6 +609,15 @@ function controller(workspace, spec, execute = spawnSync, externalDeadline) {
         },
       })};\n`,
     );
+    const reporters = ["--reporter=json"];
+    if (!mutant && !baseline) {
+      const reporter = "public-assertion-reporter.mjs";
+      fs.writeFileSync(
+        path.join(control, reporter),
+        `import { stripVTControlCharacters } from "node:util";\nexport default ${PublicAssertionReporter.toString()}\n`,
+      );
+      reporters.push(`--reporter=/review/${reporter}`);
+    }
     return parseReviewTests(
       run([
         "node",
@@ -547,7 +627,7 @@ function controller(workspace, spec, execute = spawnSync, externalDeadline) {
         "/review/vitest.config.mjs",
         "--configLoader",
         "native",
-        "--reporter=json",
+        ...reporters,
       ]),
       { mutant, baseline },
     );

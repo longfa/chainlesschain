@@ -196,6 +196,94 @@ test("a corrected result must be bound to its failed first-pass receipt", () => 
     }),
   );
 });
+test("a second correction loads only the independently rejected first correction and stops at two", (t) => {
+  const { options, row } = fixture(t, "candidate");
+  assert.throws(() => testedDraft({ ...options, repairRound: 2 }));
+  const firstPass = testedDraft(options).evidence;
+  const read = (dir) =>
+    JSON.parse(fs.readFileSync(path.join(dir, "summary.json")));
+  const write = (dir, name, value) =>
+    fs.writeFileSync(path.join(dir, name), JSON.stringify(value));
+  const delivery = read(options.deliveryDir),
+    acceptance = read(options.acceptanceDir);
+  delivery.verifiedRepair = acceptance.verifiedRepair = true;
+  firstPass.checkReceiptDigest = hash("earlier rejection");
+  delivery.samples[0].verifiedRepair = firstPass;
+  row.verifiedRepair = firstPass;
+  acceptance.samples = [row];
+  write(options.acceptanceDir, `${row.sampleId}/result.json`, row);
+  function bind() {
+    write(options.deliveryDir, "summary.json", delivery);
+    acceptance.sourceSummaryDigest = hash(JSON.stringify(delivery));
+    write(options.acceptanceDir, "summary.json", acceptance);
+  }
+  bind();
+  assert.throws(() => testedDraft(options), /first-pass/);
+  const { evidence } = testedDraft({ ...options, repairRound: 2 });
+  assert.equal(
+    evidence.firstPassCheckReceiptDigest,
+    firstPass.checkReceiptDigest,
+  );
+  assert.equal(evidence.checkReceiptDigest, row.check.receiptDigest);
+  assert.throws(() => testedDraft({ ...options, repairRound: 3 }));
+  delivery.repairRound = 2;
+  bind();
+  assert.throws(
+    () => testedDraft({ ...options, repairRound: 2 }),
+    /requires a first correction/,
+  );
+});
+test("two-round results preserve first pass, bind consecutive checks and reject corrections after a pass", () => {
+  const sampleId = "verify-04",
+    initial = hash("first"),
+    previous = hash("next");
+  const original = {
+    total: 8,
+    passed: 7,
+    samples: [{ sampleId, passed: false, checkReceiptDigest: initial }],
+  };
+  const first = {
+    complete: true,
+    samples: [
+      {
+        sampleId,
+        passed: false,
+        firstPassCheckReceiptDigest: initial,
+        checkReceiptDigest: previous,
+      },
+    ],
+  };
+  const second = {
+    complete: true,
+    samples: [
+      {
+        sampleId,
+        passed: true,
+        firstPassCheckReceiptDigest: initial,
+        precedingCheckReceiptDigest: previous,
+      },
+    ],
+  };
+  const outcome = verifiedRepairOutcome(original, first, second);
+  assert.deepEqual(
+    [
+      outcome.firstPassPassed,
+      outcome.passedAfterFirstCorrection,
+      outcome.passedAfterRepair,
+    ],
+    [7, 7, 8],
+  );
+  second.samples[0].precedingCheckReceiptDigest = initial;
+  assert.throws(
+    () => verifiedRepairOutcome(original, first, second),
+    /another draft/,
+  );
+  first.samples[0].passed = true;
+  assert.throws(
+    () => verifiedRepairOutcome(original, first, second),
+    /unexpected second correction/,
+  );
+});
 test("fresh native and first-run guidance checks digest binding and caller cancellation without changing the v11 profile", () => {
   const manifest = (name) =>
     JSON.parse(

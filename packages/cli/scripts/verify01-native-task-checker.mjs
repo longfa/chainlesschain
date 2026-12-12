@@ -553,6 +553,7 @@ export async function checkNativeCampaign({
     executionSourceCommit: checkerSourceSha,
     deliverySourceCommit: sourceSha,
     ...(source.verifiedRepair ? { verifiedRepair: true } : {}),
+    ...(source.repairRound === 2 ? { repairRound: 2 } : {}),
     projectCommit: source.projectCommit,
     planDigest: source.planDigest,
     ...(revisionBinding ? { projectRevision: revisionBinding } : {}),

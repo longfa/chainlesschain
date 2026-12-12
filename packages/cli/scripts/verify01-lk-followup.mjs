@@ -212,6 +212,13 @@ export function lkFollowupBudgets(manifest, provider) {
     "unknown LK follow-up prompt policy",
   );
   assert.deepEqual(profile.budgets, budgets);
+  if (profile.maxCandidateCorrections !== undefined) {
+    assert.equal(profile.promptPolicy, LK_VERIFIED_REPAIR_POLICY);
+    assert.ok(
+      [1, 2].includes(profile.maxCandidateCorrections),
+      "invalid candidate correction limit",
+    );
+  }
   assert.equal(manifest.cohort?.provider, "lk");
   assert.equal(manifest.cohort?.id, profile.id);
   assert.equal(manifest.cohort?.model, sol61 ? LK_SOL61_MODEL : "gpt-6.2-sol");
