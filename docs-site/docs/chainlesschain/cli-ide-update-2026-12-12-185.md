@@ -36,7 +36,7 @@ JetBrains 的 macOS 首轮验收测得等待输入状态显示 P95 为 2,437 毫
 
 ## 性能指标
 
-独立验收可把失败反馈交给原宿主修正一次，并独立验证修订版。最近完成的全量实测为 28/45，包含 25/36 个维护任务和 3/9 个首次安装任务。新版全量结果待测，自动晋升状态为 **NOT_PAID_READY / NOT_ADMITTED / HOLD**。 [逐项复验](https://github.com/longfa/chainlesschain/blob/138a698812/docs/research/cli/verify01-lk-public184-20261211/repair-20261212.md)
+VERIFY01 独立验收可把失败反馈交给原宿主修正一次，并复验修订版。最近一次全量实测使用 CLI **0.166.184**，严格通过 **28/45**，其中维护任务 **25/36**，独立首次安装 **3/9**。CLI **0.166.185** 全量结果待测，自动晋升状态为 **NOT_PAID_READY / NOT_ADMITTED / HOLD**。 [逐项复验](https://github.com/longfa/chainlesschain/blob/138a698812/docs/research/cli/verify01-lk-public184-20261211/repair-20261212.md)
 
 ## 安全考虑
 
