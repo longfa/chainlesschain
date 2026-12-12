@@ -794,11 +794,14 @@ jobs:
               if [[ "$ALLOW_TESTED_DRAFT" != 'true' ]]; then exit 1; fi
               node --input-type=module -e '
                 import fs from "node:fs";
-                import {repairableCandidate} from "./packages/cli/scripts/verify01-native-verified-repair.mjs";
-                const report = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
-                if (!report.finishedAt || report.samples.length !== 1 || !repairableCandidate(report.samples[0])) process.exit(1);
+                import path from "node:path";
+                import {canContinueRejectedDraft} from "./packages/cli/scripts/verify01-native-verified-repair.mjs";
+                const directory = process.argv[1];
+                const report = JSON.parse(fs.readFileSync(path.join(directory, "summary.json"), "utf8"));
+                const nextRound = process.env.VERIFIED_REPAIR === "true" ? 2 : 1;
+                if (!report.finishedAt || !canContinueRejectedDraft(directory, report, nextRound)) process.exit(1);
                 console.log("Tested draft rejected. The correction planner will check this receipt.");
-              ' "$RUNNER_TEMP/native-acceptance/summary.json"
+              ' "$RUNNER_TEMP/native-acceptance"
             }
       - name: Preserve independent checker receipts including failures
         if: always()
@@ -841,6 +844,7 @@ jobs:
         run: >-
           node packages/cli/scripts/verify01-native-verified-repair.mjs "$RUNNER_TEMP/first-pass"
           "verify01-native-${{ env.PREVIOUS_PREFIX }}${{ inputs.sample_ids != '' && 'subset-acceptance' || 'acceptance' }}"
+          "${{ env.PREVIOUS_PREFIX == 'repair-' && '2' || '1' }}"
 
   repair:
     needs: plan_verified_repair

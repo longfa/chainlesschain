@@ -7,6 +7,7 @@ import { createHash } from "node:crypto";
 import {
   testedDraft,
   candidateFailureMessages,
+  canContinueRejectedDraft,
   repairableCandidate,
   repairMatrix,
 } from "../scripts/verify01-native-verified-repair.mjs";
@@ -147,6 +148,7 @@ function fixture(t, stage) {
   });
   return {
     root,
+    save,
     options,
     row,
     candidate,
@@ -159,6 +161,151 @@ function fixture(t, stage) {
     },
   };
 }
+test("only the independently executed budget checkpoint can seed a remaining correction", (t) => {
+  const { root, save, row, options, candidate, cell } = fixture(t, "candidate");
+  const load = (dir, file = "summary.json") =>
+    JSON.parse(fs.readFileSync(path.join(dir, file)));
+  const delivery = load(options.deliveryDir);
+  const acceptance = load(options.acceptanceDir);
+  const receipt = load(options.acceptanceDir, row.check.receiptPath);
+  const failure = {
+    stage: "candidate",
+    code: "CANDIDATE_REGRESSION",
+    outcome: "non_assertion_failure",
+    failedTests: [
+      {
+        messages: [
+          `TypeError: getter is read-only\n    at fixture (/workspace/${candidate.file}:8:30)`,
+        ],
+      },
+    ],
+  };
+  const execution = {
+    setup: false,
+    exitCode: 1,
+    stdout: JSON.stringify({
+      testResults: [{ name: `/workspace/${candidate.file}`, status: "failed" }],
+    }),
+  };
+  Object.assign(receipt, { failure, executions: [execution] });
+  Object.assign(row, {
+    generationPassed: false,
+    candidateAcceptancePassed: false,
+    brokerStatus: { passed: true },
+    host: {
+      failureStage: "task_execution",
+      failureCode: "budget-exhausted-without-checkpoint",
+      candidateCheckpoint: {
+        files: [
+          {
+            file: candidate.file,
+            digest: candidate.digest,
+            bytes: candidate.bytes,
+          },
+        ],
+      },
+    },
+  });
+  row.setup.receiptPath = "pack/setup.json";
+  row.setup.receiptDigest = save(options.acceptanceDir, row.setup.receiptPath, {
+    taskId: row.taskId,
+    stage: "setup",
+    pass: true,
+  });
+  row.candidateDelivery.passed = true;
+  row.candidateDelivery.files[0].bytes = candidate.bytes;
+  row.check.failure = failure;
+  function bind() {
+    row.check.receiptDigest = save(
+      options.acceptanceDir,
+      row.check.receiptPath,
+      receipt,
+    );
+    save(options.acceptanceDir, `${row.sampleId}/result.json`, row);
+    acceptance.samples = [row];
+    acceptance.sourceSummaryDigest = save(
+      options.deliveryDir,
+      "summary.json",
+      delivery,
+    );
+    save(options.acceptanceDir, "summary.json", acceptance);
+  }
+  bind();
+  assert.deepEqual(
+    repairMatrix([cell], root, "first", options.source).include,
+    [cell],
+  );
+  const first = testedDraft(options);
+  assert.deepEqual(first.evidence.files, [
+    { file: candidate.file, digest: candidate.digest },
+  ]);
+  assert.match(first.evidence.messages[0], /getter is read-only/);
+  row.passed = true;
+  bind();
+  assert.equal(
+    canContinueRejectedDraft(options.acceptanceDir, acceptance, 1),
+    false,
+  );
+  row.passed = false;
+  receipt.executions = [];
+  bind();
+  assert.equal(
+    canContinueRejectedDraft(options.acceptanceDir, acceptance, 1),
+    false,
+  );
+  assert.throws(() => testedDraft(options), /no attributable/);
+  receipt.executions = [execution];
+  bind();
+  fs.appendFileSync(
+    path.join(options.acceptanceDir, row.check.receiptPath),
+    " ",
+  );
+  assert.throws(
+    () => canContinueRejectedDraft(options.acceptanceDir, acceptance, 1),
+    /digest mismatch/,
+  );
+  bind();
+  row.host.candidateCheckpoint.files[0].digest = hash("other candidate");
+  bind();
+  assert.equal(
+    canContinueRejectedDraft(options.acceptanceDir, acceptance, 1),
+    false,
+  );
+  row.host.candidateCheckpoint.files[0].digest = candidate.digest;
+  const predecessor = {
+    ...first.evidence,
+    checkReceiptDigest: hash("previous acceptance"),
+  };
+  delivery.verifiedRepair = acceptance.verifiedRepair = true;
+  row.verifiedRepair = delivery.samples[0].verifiedRepair = predecessor;
+  bind();
+  assert.deepEqual(
+    repairMatrix([cell], options.acceptanceDir, "first", options.source, 2)
+      .include,
+    [cell],
+  );
+  assert.equal(
+    testedDraft({ ...options, repairRound: 2 }).evidence
+      .firstPassCheckReceiptDigest,
+    predecessor.checkReceiptDigest,
+  );
+  delivery.samples[0].verifiedRepair = {
+    ...predecessor,
+    checkReceiptDigest: hash("wrong predecessor"),
+  };
+  bind();
+  assert.throws(() => testedDraft({ ...options, repairRound: 2 }));
+  acceptance.repairRound = delivery.repairRound = 2;
+  bind();
+  assert.equal(
+    canContinueRejectedDraft(options.acceptanceDir, acceptance, 2),
+    false,
+  );
+  assert.equal(
+    canContinueRejectedDraft(options.acceptanceDir, acceptance, 3),
+    false,
+  );
+});
 for (const stage of ["candidate", "mutation", "document"])
   test(`same-entry repair verifies ${stage} receipts and draft bytes`, (t) => {
     const { root, options, row, candidate, cell } = fixture(t, stage);
