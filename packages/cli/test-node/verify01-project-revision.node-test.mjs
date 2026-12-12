@@ -196,7 +196,13 @@ test("registered task edition rebinds all 36 tasks and nine native first runs", 
     revisionFile: registeredFile,
   });
   assert.deepEqual(
-    createLkProjectRevision(revised.projectCommit, plan, options.catalog),
+    createLkProjectRevision(
+      revised.projectCommit,
+      plan,
+      options.catalog,
+      NATIVE_TASK_EDITION_2,
+      null,
+    ),
     JSON.parse(fs.readFileSync(path.join(repository, registeredFile))),
   );
   const profile = read(
@@ -344,6 +350,141 @@ test("registered task edition rebinds all 36 tasks and nine native first runs", 
         revisionFile: sameProject.relative,
       }),
     /review specification digest mismatch/,
+  );
+});
+
+test("errata one changes only three assignments and their first runs and keeps both registered profiles paired", (t) => {
+  const root = "docs/research/cli";
+  const base = root + "/verify01-plan-2026-10-13-volcengine";
+  const read = (file) =>
+    JSON.parse(fs.readFileSync(path.join(repository, file)));
+  const plan = read(base + "/plan.json");
+  const catalog = read(base + "/tasks.json");
+  const options = {
+    plan,
+    catalog,
+    bindings: read(base + "/comparison-bindings.json"),
+    baseProjectCommit: plan.commitSha,
+    basePlanDigest: outcomeDigest(plan),
+  };
+  const rev =
+    root +
+    "/verify01-project-revisions/2026-12-12-lk-pricing-fix-task-edition-2";
+  const initial = loadNativeProjectRevision({
+    ...options,
+    revisionFile: rev + ".json",
+  });
+  const latest = loadNativeProjectRevision({
+    ...options,
+    revisionFile: rev + "-errata-1.json",
+  });
+  assert.equal(
+    initial.planDigest,
+    "sha256:89d646fed09d804e366afcf7a61c055bcc0a48d609648fe387b69ab2bf875bc8",
+  );
+  assert.equal(
+    outcomeDigest(initial.catalog),
+    "sha256:213f980f858b435e0847abe73ce3d89b6680bc1b3a9cfe26ce6f13ac4f07de6e",
+  );
+  assert.notEqual(initial.planDigest, latest.planDigest);
+  assert.notEqual(
+    outcomeDigest(initial.catalog),
+    outcomeDigest(latest.catalog),
+  );
+  assert.equal(
+    initial.revisionBinding.taskReviewDigest,
+    latest.revisionBinding.taskReviewDigest,
+  );
+  assert.deepEqual(
+    createLkProjectRevision(latest.projectCommit, plan, catalog),
+    read(latest.revisionBinding.path),
+  );
+  validateVerify01Bundle({ ...latest, expectedPlanDigest: latest.planDigest });
+  const packagePrefix = root + "/verify01-package-sets/2026-12-12-lk-";
+  for (const population of ["public185", "candidate185"]) {
+    const file = packagePrefix + population + "-task-edition-2";
+    const old = read(file + ".json"),
+      current = read(file + "-errata-1.json");
+    assertNativeTaskEditionPair(old, initial.revisionBinding);
+    assertNativeTaskEditionPair(current, latest.revisionBinding);
+    assert.throws(
+      () => assertNativeTaskEditionPair(old, latest.revisionBinding),
+      /errata/,
+    );
+    assert.throws(
+      () => assertNativeTaskEditionPair(current, initial.revisionBinding),
+      /errata/,
+    );
+    const allowedChanges = structuredClone(old);
+    for (const key of ["projectSelection", "executionId", "taskErrata"])
+      allowedChanges.cohort[key] = current.cohort[key];
+    assert.deepEqual(current, allowedChanges);
+    const changed = [];
+    for (const sample of latest.plan.samples) {
+      const selected = selectNativeSamples(
+        latest.plan,
+        ...sample.stratum.replace(/-volcengine$/u, "").split("-"),
+      ).find((x) => x.id === sample.id);
+      const id = selected.taskId;
+      const rendered = (bundle, profile) => {
+        const task = bundle.catalog.tasks.find((x) => x.id === id);
+        const spec = reviewSpecsForTaskEdition(
+          bundle.revisionBinding.taskEdition,
+        ).find((x) => x.taskId === id);
+        return nativeTaskPrompt(task, spec, selected, {
+          repairedSource: true,
+          followupGuidance: lkFollowupGuidance(profile, "lk", id, sample.kind),
+        });
+      };
+      const prompt = rendered(latest, current);
+      if (rendered(initial, old) === prompt) continue;
+      changed.push(sample.id);
+      if (id === "verify-03") {
+        assert.match(prompt, /lookupRate 和 estimateCost/);
+        assert.match(prompt, /子串的数量与顺序/);
+        assert.doesNotMatch(
+          prompt,
+          /absent from both the catalog and the explicit provider price patterns|Assert the actual matched pattern/,
+        );
+      } else if (id === "verify-06") {
+        assert.match(prompt, /原生 API 后端/);
+        assert.match(prompt, /addTask Promise 应以准入错误拒绝/);
+        assert.match(prompt, /NotificationManager\.add/);
+        assert.match(prompt, /isConfigured 是只读 getter/);
+        assert.match(prompt, /正常返回 failed/);
+      } else {
+        assert.equal(id, "verify-09");
+        assert.match(prompt, /messagesToContextItems/);
+        assert.match(prompt, /相同的 sessionId/);
+        assert.match(prompt, /保持权威来源/);
+      }
+    }
+    assert.deepEqual(
+      changed.sort(),
+      [
+        "verify-03",
+        "verify-06",
+        "verify-09",
+        "first-run-win32-jetbrains",
+        "first-run-linux-jetbrains",
+        "first-run-darwin-jetbrains",
+      ].sort(),
+    );
+  }
+  const f = fixture(t),
+    bad = read(latest.revisionBinding.path);
+  bad.taskErrata = "unknown";
+  fs.writeFileSync(f.file, JSON.stringify(bad));
+  assert.throws(
+    () => loadNativeProjectRevision({ ...options, revisionFile: f.relative }),
+    /unknown task errata/,
+  );
+  delete bad.taskEdition;
+  delete bad.taskReviewDigest;
+  fs.writeFileSync(f.file, JSON.stringify(bad));
+  assert.throws(
+    () => loadNativeProjectRevision({ ...options, revisionFile: f.relative }),
+    /revision fields/,
   );
 });
 

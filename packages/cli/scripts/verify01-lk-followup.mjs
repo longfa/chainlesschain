@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { outcomeDigest } from "../src/lib/eval/outcomes.js";
+import { NATIVE_TASK_ERRATA_1 } from "./verify01-project-revision.mjs";
 import {
   NATIVE_TASK_EDITION_2,
   reviewSpecsForTaskEdition,
@@ -417,8 +418,25 @@ const verifiedRepairControls = {
     "Exercise the persisted profile both with and without the optional output cap. Derive each format version and round-trip assertions from those two independent fixtures.",
 };
 
+const guidanceErrata1 = {
+  "verify-03": {
+    deliveryFixture:
+      "Use the frozen billing records and documented aliases to establish whether a rate applies. An unsupported model can contain words used by a supported model's price pattern.",
+    candidateContract:
+      "Assert lookupRate and estimateCost against independently established public billing outcomes. A list of internal substring matches, including its length or order, is not a billing outcome.",
+  },
+  "verify-06": {
+    verifiedRepair:
+      "Observe decomposition on the admitted native API path. On the CLI-only path assert that addTask rejects before decomposition and notification. A returned failed task reflects a later stage.",
+  },
+};
+
 export function lkFollowupGuidance(manifest, provider, taskId, sampleKind) {
   if (!lkFollowupBudgets(manifest, provider)) return "";
+  const updated =
+    manifest.cohort?.taskErrata === NATIVE_TASK_ERRATA_1
+      ? guidanceErrata1[taskId]
+      : undefined;
   const original = `\nFollow-up execution policy ${manifest.lkFollowup.id} (a separate cohort; historical results are unchanged).
 The listed source files are starting points, not a read allowlist. You may inspect read-only transitive imports and related repository implementations needed to verify the public API, including the actual owner of a behavior. Never change those files.
 Write a concise working deliverable by the midpoint of the turn budget; use the remaining turns for bounded source/fixture checks and final readback. If the implementation is correct, still deliver independent tests. Do not end with an unchanged placeholder.
@@ -456,10 +474,10 @@ ${controls[taskId] || "Cover every stated behavior using source-verified positiv
     sourceFixture && sourceFixtureControls[taskId]
       ? `\n${sourceFixtureControls[taskId]}`
       : "";
+  const deliveryText =
+    updated?.deliveryFixture ?? deliveryFixtureControls[taskId];
   const deliveryFixtureReadback =
-    deliveryFixture && deliveryFixtureControls[taskId]
-      ? `\n${deliveryFixtureControls[taskId]}`
-      : "";
+    deliveryFixture && deliveryText ? `\n${deliveryText}` : "";
   const behaviorReplayReadback =
     behaviorReplay && behaviorReplayControls[taskId]
       ? `\n${behaviorReplayControls[taskId]}`
@@ -486,16 +504,18 @@ ${controls[taskId] || "Cover every stated behavior using source-verified positiv
     behaviorPreflightControls[taskId]
       ? `\n${behaviorPreflightControls[taskId]}`
       : "";
+  const contractText =
+    updated?.candidateContract ?? candidateContractControls[taskId];
   const candidateContractReadback =
     [LK_CANDIDATE_CONTRACT_POLICY, LK_VERIFIED_REPAIR_POLICY].includes(
       manifest.lkFollowup.promptPolicy,
-    ) && candidateContractControls[taskId]
-      ? `\n${candidateContractControls[taskId]} Recheck assertions on the same object for conflicting expected values.`
+    ) && contractText
+      ? `\n${contractText} Recheck assertions on the same object for conflicting expected values.`
       : "";
+  const repairText = updated?.verifiedRepair ?? verifiedRepairControls[taskId];
   const verifiedRepairReadback =
-    manifest.lkFollowup.promptPolicy === LK_VERIFIED_REPAIR_POLICY &&
-    verifiedRepairControls[taskId]
-      ? `\n${verifiedRepairControls[taskId]}`
+    manifest.lkFollowup.promptPolicy === LK_VERIFIED_REPAIR_POLICY && repairText
+      ? `\n${repairText}`
       : "";
   return `${original}${verifiedRepairReadback}${requirementReadback}${sourceFixtureReadback}${deliveryFixtureReadback}${behaviorReplayReadback}${contrastReadback}${fixtureVerdictReadback}${behaviorPreflightReadback}${candidateContractReadback}
 
@@ -512,6 +532,7 @@ export function createLkProjectRevision(
   plan,
   catalog,
   taskEdition = NATIVE_TASK_EDITION_2,
+  taskErrata = taskEdition ? NATIVE_TASK_ERRATA_1 : null,
 ) {
   assert.match(projectCommit, /^[a-f0-9]{40}$/u);
   assert.notEqual(projectCommit, plan.commitSha);
@@ -520,14 +541,21 @@ export function createLkProjectRevision(
     taskEdition === null || taskEdition === NATIVE_TASK_EDITION_2,
     "unknown task edition",
   );
+  assert.ok(
+    taskErrata === null ||
+      (taskEdition === NATIVE_TASK_EDITION_2 &&
+        taskErrata === NATIVE_TASK_ERRATA_1),
+    "unknown task errata",
+  );
   return {
     schema: "chainlesschain.verify01-project-revision/v2",
     cohortId: taskEdition
-      ? `repaired-source-followup-lk-task-edition-2-${projectCommit.slice(0, 12)}`
+      ? `repaired-source-followup-lk-task-edition-2${taskErrata ? "-errata-1" : ""}-${projectCommit.slice(0, 12)}`
       : "repaired-source-followup-lk-20261130",
     ...(taskEdition
       ? {
           taskEdition,
+          ...(taskErrata ? { taskErrata } : {}),
           taskReviewDigest: outcomeDigest(
             reviewSpecsForTaskEdition(taskEdition),
           ),
@@ -563,6 +591,7 @@ if (
       "project-commit": { type: "string" },
       "output-file": { type: "string" },
       "legacy-task-edition": { type: "boolean", default: false },
+      "original-edition-two": { type: "boolean", default: false },
     },
   });
   const base = new URL(
@@ -570,11 +599,16 @@ if (
     import.meta.url,
   );
   const read = (name) => JSON.parse(fs.readFileSync(new URL(name, base)));
+  assert.ok(
+    !(values["legacy-task-edition"] && values["original-edition-two"]),
+    "select only one historical edition",
+  );
   const revision = createLkProjectRevision(
     values["project-commit"],
     read("plan.json"),
     read("tasks.json"),
     values["legacy-task-edition"] ? null : NATIVE_TASK_EDITION_2,
+    values["original-edition-two"] ? null : undefined,
   );
   fs.mkdirSync(path.dirname(values["output-file"]), { recursive: true });
   fs.writeFileSync(

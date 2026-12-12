@@ -11,6 +11,7 @@ import {
   reviewSpecsForTaskEdition,
 } from "./verify01-review-specs.mjs";
 export { NATIVE_TASK_EDITION_2 };
+export const NATIVE_TASK_ERRATA_1 = "native-maintenance-36plus9/v2-errata-1";
 
 export function isEditionTwoRunbook(task) {
   return task?.id === "verify-34" && task.taskEdition === NATIVE_TASK_EDITION_2;
@@ -111,7 +112,16 @@ const revisedRequirements = {
     "从合法启动参数保存并恢复后台启动配置，核对重建 argv 的权限模式与保存的策略身份。区分持久策略和首轮专用参数，非法配置须按公开合同拒绝，恢复不得放宽已保存的权限。",
 };
 
-function applyNativeTaskEdition(task) {
+const taskErrata1 = {
+  "verify-03":
+    "分别用公开的 lookupRate 和 estimateCost 验证查价与费用状态。用快照中明确登记的精确模型及费率作为正例，另按公开计价规则选择一个受支持的家族或日期别名。对 Anthropic 的 Opus、Sonnet、Haiku，OpenAI 的数字小版本及火山引擎的 Seed 版本，选择可能碰到旧价格模式的虚构数字代际。另选未登记的 Ark 第三方模型，其名称含有 Doubao 的档位词。逐一核对没有适用于该标识的登记费率或受支持别名，并断言实际查价无价格、估算未匹配。模型名包含的内部价格子串可以重叠，子串的数量与顺序均不是公开合同，无需构造预期子串数组。不同于精确模型目录，支持的计价别名也可有价格。按冻结快照离线验证。",
+  "verify-06":
+    "通过 Orchestrator.addTask 验证准入先于任务分解和开始通知。按实际路由源码配置一个受支持的原生 API 后端和只含外部 CLI 的后端，保留真实的准入与任务分解，使用离线模型依赖。通过构造参数注入可观察的通知替身，或用 NotificationManager.add 注册已配置的离线通知渠道；管理器的 isConfigured 是只读 getter。合法正例确实进入分解并发出开始通知。CLI-only 配置的 addTask Promise 应以准入错误拒绝，分解和开始通知均未调用。已准入后执行出错时，Promise 可能正常返回 failed 任务记录，仅看这一状态无法判断准入。错误码和状态取自公开实现。",
+  "verify-09":
+    "从同一会话有可信来源的历史和有效回放开始，检查匹配记录可以恢复到预期位置。调用 messagesToContextItems 及对应的消息投影时传入真实、相同的 sessionId。用独立回放隔离反例：保持权威来源、消息内容、会话与原序号不变，只让待核对记录的来源证据与权威来源不一致；用公开归一化接口维护外层记录自身的完整性。先确认两组记录都可还原为相同的消息，再核对只有失配项无法取得原来的可信来源。若两侧同时改成相同的新来源，仍是匹配对照。",
+};
+
+function applyNativeTaskEdition(task, errata) {
   task.taskEdition = NATIVE_TASK_EDITION_2;
   if (additionalSourcePaths[task.id])
     task.sourcePaths.push(...additionalSourcePaths[task.id]);
@@ -123,7 +133,10 @@ function applyNativeTaskEdition(task) {
     task.prompt = `阅读 ${task.sourcePaths.join("、")} 及已有用例，核对命令、输出与退出状态。仅编写指定的 Markdown 运维说明。\n${task.acceptance.join("\n")}`;
     return;
   }
-  const behavior = revisedRequirements[task.id] ?? task.acceptance[0];
+  const behavior =
+    (errata === NATIVE_TASK_ERRATA_1 ? taskErrata1[task.id] : undefined) ??
+    revisedRequirements[task.id] ??
+    task.acceptance[0];
   task.acceptance = [
     behavior,
     "交付独立可执行的 Vitest 回归，包含可观察的正反对照，错误行为应使断言失败。独立验收检查已有回归、候选断言与行为变异。",
@@ -147,6 +160,7 @@ export function assertNativeTaskEditionPair(packageManifest, revisionBinding) {
   if (
     !revisionBinding?.taskEdition &&
     !Object.hasOwn(cohort, "taskEdition") &&
+    !Object.hasOwn(cohort, "taskErrata") &&
     !Object.hasOwn(cohort, "taskReviewDigest")
   )
     return;
@@ -159,6 +173,11 @@ export function assertNativeTaskEditionPair(packageManifest, revisionBinding) {
     cohort.taskEdition,
     revisionBinding.taskEdition,
     "package task edition mismatch",
+  );
+  assert.equal(
+    cohort.taskErrata,
+    revisionBinding.taskErrata,
+    "package task errata mismatch",
   );
   assert.equal(
     cohort.taskReviewDigest,
@@ -270,7 +289,12 @@ function parseManifest(bytes) {
   assert.deepEqual(
     Object.keys(value).sort(),
     (Object.hasOwn(value, "taskEdition")
-      ? [...fields, "taskEdition", "taskReviewDigest"]
+      ? [
+          ...fields,
+          "taskEdition",
+          "taskReviewDigest",
+          ...(Object.hasOwn(value, "taskErrata") ? ["taskErrata"] : []),
+        ]
       : [...fields]
     ).sort(),
     "unexpected or missing revision fields",
@@ -308,6 +332,12 @@ export function loadNativeProjectRevision({
     revision.schema === "chainlesschain.verify01-project-revision/v2";
   if (Object.hasOwn(revision, "taskEdition")) {
     assert.ok(followup, "task editions require an LK follow-up revision");
+    if (Object.hasOwn(revision, "taskErrata"))
+      assert.equal(
+        revision.taskErrata,
+        NATIVE_TASK_ERRATA_1,
+        "unknown task errata",
+      );
     assert.equal(
       revision.taskEdition,
       NATIVE_TASK_EDITION_2,
@@ -423,12 +453,13 @@ export function loadNativeProjectRevision({
   for (const task of projectedCatalog.tasks) {
     if (selectedTasks.has(task.id))
       task.expectedFiles = [...deliverables[task.id]];
-    if (revision.taskEdition) applyNativeTaskEdition(task);
+    if (revision.taskEdition) applyNativeTaskEdition(task, revision.taskErrata);
   }
   const editionBinding = revision.taskEdition
     ? {
         taskEdition: revision.taskEdition,
         taskReviewDigest: revision.taskReviewDigest,
+        ...(revision.taskErrata ? { taskErrata: revision.taskErrata } : {}),
       }
     : {};
   Object.assign(projectedCatalog, editionBinding);

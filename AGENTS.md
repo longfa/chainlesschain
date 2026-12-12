@@ -37,6 +37,8 @@
 
 The primary purpose of the VERIFY01 36+9 campaign is to find reproducible problems and improve ChainlessChain. For each confirmed issue, record the triggering sample and evidence, fix the cause, and rerun the trigger. When infrastructure or a provider blocks a sample, record the failing stage and error.
 
+When a VERIFY01 question is ambiguous or contradicts the frozen public behavior, correct the registered question directly and align any affected checker. Apply the revision to the corresponding first-install sample. Keep prior task text, acceptance receipts and scores reproducible under their original identity.
+
 For each round, calculate the pass rate from attributable outcomes. Report external interruptions (for example, Maven HTTP 429 while downloading the Kotlin compiler) separately and exclude them from both numerator and denominator. An interrupted attempt uses no candidate correction. Preserve any earlier independently checked result. A comparable replacement task may fill an externally blocked slot. Record the original and replacement sample IDs, platform, native entry, reason and receipts, and count the slot only once. Report pending samples and the actual number scored alongside the rate.
 
 For CLI and IDE tasks, let a demonstrated need use an already authorized capability. If the task needs additional access, request the specific capability through the normal approval flow. For large reads and searches, support paging and continuation within the authorized scope.

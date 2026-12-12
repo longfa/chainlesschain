@@ -21,7 +21,7 @@ import {
   reviewTestSupport,
   runReviewStage,
 } from "./verify01-review-runtime.mjs";
-import { VERIFY01_REVIEW_SPECS } from "./verify01-review-specs.mjs";
+import { reviewSpecsForTaskEdition } from "./verify01-review-specs.mjs";
 
 const executeFile = promisify(execFile);
 const worker = fileURLToPath(import.meta.url);
@@ -173,6 +173,7 @@ export function startNativeCandidatePreflight({
   workspace,
   files,
   taskId,
+  taskEdition,
   imageId,
   deadline,
   extract,
@@ -203,7 +204,7 @@ export function startNativeCandidatePreflight({
     fs.mkdirSync(frozen);
     extract(frozen);
     const review = checkBehavior
-      ? VERIFY01_REVIEW_SPECS.find((entry) => entry.taskId === taskId)
+      ? reviewSpecsForTaskEdition(taskEdition).find((entry) => entry.taskId === taskId)
       : null;
     if (checkBehavior) assert.ok(review?.sourcePath && review.mutants?.[0]);
     const spec = {

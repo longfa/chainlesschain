@@ -45,7 +45,7 @@ import {
   loadVolcengineBudgetRetry,
 } from "./verify01-native-execution-budgets.mjs";
 import { openAiNativeCliLauncher } from "./verify01-openai-transport-preload.mjs";
-import { VERIFY01_REVIEW_SPECS } from "./verify01-review-specs.mjs";
+import { reviewSpecsForTaskEdition } from "./verify01-review-specs.mjs";
 import { requireUnscopedModelTransport } from "../src/lib/formal-budget-provider-scope.js";
 import { readNativePluginArtifact } from "./verify01-native-plugin-artifact.mjs";
 import {
@@ -1231,9 +1231,12 @@ export async function runNativeCampaign(options) {
     return response;
   };
   const hostGuard = createNativeHostGuard();
+  const reviewSpecs = reviewSpecsForTaskEdition(revisionBinding?.taskEdition);
   for (const sample of samples) {
     const task = catalog.tasks.find((t) => t.id === sample.taskId);
     assert.ok(task);
+    const taskSpec = reviewSpecs.find((spec) => spec.taskId === task.id);
+    assert.ok(taskSpec, `missing independent specification for ${task.id}`);
     const runId = randomUUID(),
       root = path.join(scratch, runId),
       workspace = path.join(root, "workspace"),
@@ -1579,6 +1582,7 @@ export async function runNativeCampaign(options) {
                 workspace,
                 files: task.expectedFiles,
                 taskId: task.id,
+                taskEdition: task.taskEdition,
                 imageId: process.env.CC_VERIFY01_PREFLIGHT_IMAGE_ID,
                 deadline,
                 checkBehavior: usesLkBehaviorPreflight(
@@ -1691,7 +1695,7 @@ export async function runNativeCampaign(options) {
       };
       const prompt = nativeTaskPrompt(
         task,
-        VERIFY01_REVIEW_SPECS.find((spec) => spec.taskId === task.id),
+        taskSpec,
         sample,
         {
           repairedSource: revisionBinding !== null,
