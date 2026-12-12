@@ -90,6 +90,10 @@ test("complete report binds samples, source, package identities and receipt byte
   assert.equal(report.passed, 1);
   assert.equal(report.total, 1);
   assert.equal(report.formalSample, false);
+  assert.deepEqual(
+    collectNativeAcceptance({ ...f.options, inputDir: f.root }),
+    report,
+  );
   fs.appendFileSync(path.join(f.root, "pack/check.json"), " ");
   assert.throws(
     () => collectNativeAcceptance(f.options),

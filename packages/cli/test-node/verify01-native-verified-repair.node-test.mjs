@@ -127,6 +127,14 @@ for (const stage of ["candidate", "mutation"])
     assert.deepEqual(repairMatrix([cell], root, "first", options.source), {
       include: [cell],
     });
+    assert.deepEqual(
+      repairMatrix([cell], options.acceptanceDir, "first", options.source),
+      { include: [cell] },
+    );
+    assert.throws(
+      () => repairMatrix([], options.acceptanceDir, "first", options.source),
+      /outside the repair matrix/,
+    );
     const { evidence } = testedDraft(options);
     assert.deepEqual(
       evidence.messages,

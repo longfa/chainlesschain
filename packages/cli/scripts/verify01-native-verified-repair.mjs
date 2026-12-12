@@ -139,20 +139,36 @@ export function testedDraft({
 }
 
 export function repairMatrix(cells, directory, prefix, source) {
+  // download-artifact writes a single match directly to the destination.
+  const single = path.join(directory, "summary.json");
+  if (fs.existsSync(single)) {
+    const report = JSON.parse(read(directory, "summary.json"));
+    const cell = cells.find(
+      (candidate) =>
+        candidate.group === report.group &&
+        candidate.sample_ids === report.selectedSampleIds?.[0],
+    );
+    assert.ok(cell, "single acceptance artifact is outside the repair matrix");
+    return { include: eligibleForRepair(report, cell, source) ? [cell] : [] };
+  }
   const include = [];
   for (const cell of cells) {
     const root = path.join(directory, `${prefix}-${cell.cell_id}-${source}`);
     if (!fs.existsSync(path.join(root, "summary.json"))) continue;
     const report = JSON.parse(read(root, "summary.json"));
-    assert.equal(report.executionSourceCommit, source);
-    assert.equal(report.group, cell.group);
-    assert.deepEqual(report.selectedSampleIds, [cell.sample_ids]);
-    assert.equal(report.samples.length, 1);
-    const [row] = report.samples;
-    assert.equal(row.sampleId, cell.sample_ids);
-    if (repairableCandidate(row)) include.push(cell);
+    if (eligibleForRepair(report, cell, source)) include.push(cell);
   }
   return { include };
+}
+
+function eligibleForRepair(report, cell, source) {
+  assert.equal(report.executionSourceCommit, source);
+  assert.equal(report.group, cell.group);
+  assert.deepEqual(report.selectedSampleIds, [cell.sample_ids]);
+  assert.equal(report.samples.length, 1);
+  const [row] = report.samples;
+  assert.equal(row.sampleId, cell.sample_ids);
+  return repairableCandidate(row);
 }
 
 if (

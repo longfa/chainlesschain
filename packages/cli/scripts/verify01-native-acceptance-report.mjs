@@ -38,8 +38,13 @@ export function collectNativeAcceptance({
   const expected = new Map(selected.map((s) => [s.id, s]));
   const rows = new Map(),
     artifacts = [];
-  for (const name of fs.readdirSync(inputDir).sort()) {
-    const root = path.join(inputDir, name);
+  const artifactsByName = fs.existsSync(path.join(inputDir, "summary.json"))
+    ? [[path.basename(inputDir), inputDir]]
+    : fs
+        .readdirSync(inputDir)
+        .sort()
+        .map((name) => [name, path.join(inputDir, name)]);
+  for (const [name, root] of artifactsByName) {
     assert.ok(
       !fs.lstatSync(root).isSymbolicLink(),
       "linked acceptance artifact",
