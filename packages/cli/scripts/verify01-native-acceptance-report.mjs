@@ -19,21 +19,36 @@ const digest = (bytes) =>
   "sha256:" + createHash("sha256").update(bytes).digest("hex");
 const read = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
 
-function roundOutcome(row, stage, providerFailure, checkReceipt) {
+function isExternalProviderFailure(broker) {
+  if (!broker) return false;
+  if (broker.poisoned === "DIAGNOSTIC_LK_INCOMPLETE_STREAM")
+    return (
+      broker.passed === false &&
+      Number.isSafeInteger(broker.usageCompleteRequests) &&
+      broker.usageCompleteRequests >= 0 &&
+      Number.isSafeInteger(broker.physicalRequestsStarted) &&
+      broker.usageCompleteRequests < broker.physicalRequestsStarted
+    );
+  const code = broker.poisoned ?? broker.errorCode;
+  const http = broker.failedHttpStatus;
+  return (
+    code === "DIAGNOSTIC_TIMEOUT_USAGE_UNKNOWN" ||
+    [402, 408, 429].includes(http) ||
+    (http >= 500 && http <= 599)
+  );
+}
+
+function roundOutcome(row, stage, providerInterrupted, checkReceipt) {
   if (row.passed) return "passed";
   if (
     row.check?.failure?.code === "RUNBOOK_CHECKER_INTERRUPTED" &&
     row.check.failure.stage === "infrastructure"
   )
     return "external";
-  const http = row.brokerStatus?.failedHttpStatus;
   if (
     (stage === "host_preparation" &&
       row.host.failureCode === "gradle-classpath-http-429") ||
-    (stage === "provider_request" &&
-      (providerFailure === "DIAGNOSTIC_TIMEOUT_USAGE_UNKNOWN" ||
-        [402, 408, 429].includes(http) ||
-        (http >= 500 && http <= 599)))
+    (stage === "provider_request" && providerInterrupted)
   )
     return "external";
   if (repairableCandidate(row, checkReceipt)) return "failed";
@@ -176,8 +191,20 @@ export function collectNativeAcceptance({
         assert.equal(row.setup?.pass, true);
         assert.equal(row.check?.pass, true);
       }
+      const hostStage = row.host?.failureStage;
+      const terminal = row.model?.final;
+      const providerInterrupted = isExternalProviderFailure(row.brokerStatus);
       const failureStage =
-        row.host?.failureStage ?? row.model?.final?.failure?.stage;
+        hostStage === "task_execution" &&
+        !row.host.failureCode &&
+        row.brokerStatus?.passed === false &&
+        row.generationPassed === false &&
+        terminal?.type === "result" &&
+        terminal.is_error === true &&
+        terminal.failure?.stage === "provider_request" &&
+        providerInterrupted
+          ? "provider_request"
+          : (hostStage ?? terminal?.failure?.stage);
       const brokerFailure =
         failureStage === "provider_request"
           ? (row.brokerStatus?.poisoned ?? row.brokerStatus?.errorCode)
@@ -189,7 +216,12 @@ export function collectNativeAcceptance({
         generationPassed: row.generationPassed,
         candidateAcceptancePassed: row.candidateAcceptancePassed,
         passed: row.passed,
-        outcome: roundOutcome(row, failureStage, brokerFailure, checkReceipt),
+        outcome: roundOutcome(
+          row,
+          failureStage,
+          providerInterrupted,
+          checkReceipt,
+        ),
         generationFailure:
           (row.host?.failureStage === "host_preparation" &&
             row.host.failureCode) ||

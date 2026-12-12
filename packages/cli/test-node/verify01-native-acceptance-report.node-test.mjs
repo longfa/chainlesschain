@@ -329,6 +329,85 @@ test("provider request timeout keeps the broker error and recorded stage", (t) =
   assert.equal(olderSample.generationFailureStage, "provider_request");
 });
 
+test("a poisoned LK stream is external when the IDE wraps provider failure as task execution", (t) => {
+  const f = fixture(t, "verify-21");
+  const code = "DIAGNOSTIC_LK_INCOMPLETE_STREAM";
+  f.options.plan.samples[0].stratum = "win32-jetbrains-volcengine";
+  f.summary.group = "win32-jetbrains";
+  f.summary.planDigest = outcomeDigest(f.options.plan);
+  delete f.row.check;
+  delete f.row.setup;
+  Object.assign(f.row, {
+    generationPassed: false,
+    candidateAcceptancePassed: false,
+    passed: false,
+    host: {
+      passed: false,
+      restartRequired: true,
+      failureStage: "task_execution",
+    },
+    model: {
+      failureCategory: "agent-error",
+      final: {
+        type: "result",
+        subtype: "error",
+        is_error: true,
+        error: "custom API error: HTTP 403 — DIAGNOSTIC_LK_INCOMPLETE_STREAM.",
+        failure: {
+          stage: "provider_request",
+          request_state: "response_received",
+        },
+      },
+    },
+    brokerStatus: {
+      physicalRequestsStarted: 26,
+      usageCompleteRequests: 25,
+      passed: false,
+      poisoned: code,
+      errorCode: null,
+      recoveredRequests: 0,
+    },
+    candidateDelivery: { passed: false },
+  });
+  const collect = () => {
+    f.save();
+    return collectNativeAcceptance(f.options);
+  };
+  const report = collect(),
+    [sample] = report.samples;
+  assert.equal(sample.generationFailureStage, "provider_request");
+  assert.equal(sample.generationFailure, code);
+  assert.equal(sample.outcome, "external");
+  assert.equal(sample.candidateAcceptancePassed, false);
+  assert.equal(sample.checkReceiptDigest, null);
+  assert.equal(report.scoring.scored, 0);
+  assert.equal(report.scoring.external, 1);
+  assert.equal(report.scoring.rate, null);
+  assert.equal(f.row.brokerStatus.usageCompleteRequests, 25);
+  f.row.host.failureStage = "host_preparation";
+  f.row.host.failureCode = "gradle-bootstrap-failed";
+  const [preparation] = collect().samples;
+  assert.equal(preparation.generationFailureStage, "host_preparation");
+  assert.equal(preparation.outcome, "unresolved");
+  f.row.host.failureStage = "task_execution";
+  delete f.row.host.failureCode;
+  f.row.model.final.failure.stage = "tool_execution";
+  assert.equal(collect().samples[0].outcome, "unresolved");
+  f.row.model.final.failure.stage = "provider_request";
+  f.row.brokerStatus.usageCompleteRequests = 26;
+  assert.equal(collect().samples[0].outcome, "unresolved");
+  f.row.brokerStatus = {
+    passed: false,
+    poisoned: "DIAGNOSTIC_NON_200_NO_RETRY",
+    failedHttpStatus: 403,
+  };
+  const [ordinary] = collect().samples;
+  assert.equal(ordinary.generationFailureStage, "task_execution");
+  assert.equal(ordinary.outcome, "unresolved");
+  delete f.row.brokerStatus;
+  assert.equal(collect().samples[0].outcome, "unresolved");
+});
+
 test("a blocked correction preserves the scored first round and a retry scores the slot once", () => {
   const prior = {
     sampleId: "original",
