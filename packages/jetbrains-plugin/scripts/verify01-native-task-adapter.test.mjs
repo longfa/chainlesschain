@@ -24,6 +24,12 @@ test("native preparation backs off only for classpath 429s within the original d
     "> Could not resolve all files for configuration ':kotlinCompilerClasspath'.",
     "   > Could not HEAD 'https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/kotlin-compiler-embeddable/1.9.24/kotlin-compiler-embeddable-1.9.24.pom'. Received status code 429 from server: Too Many Requests",
   ].join("\n");
+  const pluginRateLimit = kotlinRateLimit
+    .replace(":kotlinCompilerClasspath", ":kotlinCompilerPluginClasspathMain")
+    .replaceAll(
+      "kotlin-compiler-embeddable",
+      "kotlin-scripting-compiler-embeddable",
+    );
   for (const [logs, budget, expectedDelays, passes] of [
     [[rateLimit, rateLimit, ""], 120000, [30000, 60000], true],
     [[rateLimit, rateLimit, rateLimit], 120000, [30000, 60000], false],
@@ -31,6 +37,15 @@ test("native preparation backs off only for classpath 429s within the original d
     [[rateLimit, rateLimit], 50000, [30000], false],
     [[rateLimit], 20000, [], false],
     [[kotlinRateLimit, ""], 120000, [30000], true],
+    [[pluginRateLimit, ""], 120000, [30000], true],
+    [[pluginRateLimit], 20000, [], false],
+    ...[
+      pluginRateLimit.replace("repo.maven.apache.org", "untrusted.example"),
+      pluginRateLimit.replaceAll(":compileKotlin", ":compileTestKotlin"),
+      pluginRateLimit.replace("ClasspathMain", "ClasspathTest"),
+      pluginRateLimit + "\nCompilation error. See log for more details",
+      pluginRateLimit + "\n> Task :compileJava FAILED",
+    ].map((log) => [[log], 120000, [], false]),
     [
       [kotlinRateLimit.replace("status code 429", "status code 403")],
       120000,
@@ -63,7 +78,7 @@ test("native preparation backs off only for classpath 429s within the original d
       },
     });
     if (passes) await runPreparation;
-    else if (logs.at(-1) === rateLimit) {
+    else if ([rateLimit, pluginRateLimit].includes(logs.at(-1))) {
       await assert.rejects(runPreparation, (error) => {
         assert.equal(error.code, "gradle-classpath-http-429");
         assert.match(error.cause.message, /exited 1\/null/);

@@ -66,12 +66,15 @@ export function isGradlePreparationRateLimit(
     /(?:Execution failed for task ':compileKotlin'|(?:Execution failed for task|Could not determine the dependencies of task) ':warmVerify01KotlinCompiler')/u.test(
       log,
     ) &&
-    log.includes(
-      "Could not resolve all files for configuration ':kotlinCompilerClasspath'",
+    /Could not resolve all files for configuration ':(?:kotlinCompilerClasspath|kotlinCompilerPluginClasspathMain)'/u.test(
+      log,
+    ) &&
+    !/^> Task (?!:(?:compileKotlin|warmVerify01KotlinCompiler) )\S+ FAILED\s*$/mu.test(
+      log,
     );
   if (
     (!rootClasspath && !kotlinCompilerClasspath) ||
-    /Could not find |PKIX|certificate|checksum|verification failed|compilation failed|^e: /imu.test(
+    /Could not find |PKIX|certificate|checksum|verification failed|compilation (?:failed|error)|^e: /imu.test(
       log,
     )
   )

@@ -26,16 +26,19 @@ val ideVersion = providers.gradleProperty("ideVersion").orElse("2024.2")
 val hostIdeVersion = providers.gradleProperty("hostIdeVersion").orElse(ideVersion)
 val hostIdeLocalPath = providers.gradleProperty("hostIdeLocalPath")
 val uiJourneyRunId = providers.gradleProperty("uiJourneyRunId")
-// Gradle's help task does not fetch the compiler used by native IDE journeys.
-val nativeKotlinCompiler = configurations.named("kotlinCompilerClasspath")
+// Resolve both inputs to compileKotlin before saving the native journey cache.
 tasks.register("warmVerify01KotlinCompiler") {
-    inputs.files(nativeKotlinCompiler)
+    val classpaths = listOf("kotlinCompilerClasspath", "kotlinCompilerPluginClasspathMain")
+        .associateWith { files(configurations.named(it)) }
+    inputs.files(classpaths.values)
     doLast {
-        val artifacts = inputs.files.files
-        check(artifacts.isNotEmpty() && artifacts.all { it.isFile }) {
-            "Expected the Kotlin compiler classpath to resolve to local files"
+        classpaths.forEach { (name, classpath) ->
+            val artifacts = classpath.files
+            check(artifacts.isNotEmpty() && artifacts.all { it.isFile }) {
+                "Expected $name to resolve to local files"
+            }
+            logger.lifecycle("Resolved ${artifacts.size} $name artifacts for native tasks")
         }
-        logger.lifecycle("Resolved ${artifacts.size} Kotlin compiler artifacts for native tasks")
     }
 }
 
