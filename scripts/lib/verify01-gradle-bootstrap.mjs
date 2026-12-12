@@ -51,13 +51,25 @@ export function isDistributionNetworkFailure(log, distributionUrl) {
   );
 }
 
-export function isGradlePreparationRateLimit(log) {
-  if (
-    !log.includes("A problem occurred configuring root project") ||
-    !log.includes(
+export function isGradlePreparationRateLimit(
+  log,
+  { includeKotlinCompiler = false } = {},
+) {
+  const rootClasspath =
+    log.includes("A problem occurred configuring root project") &&
+    log.includes(
       "Could not resolve all artifacts for configuration ':classpath'",
-    ) ||
-    /^> Task\b|Could not find |PKIX|certificate|checksum|verification failed|compilation failed/imu.test(
+    ) &&
+    !/^> Task\b/mu.test(log);
+  const kotlinCompilerClasspath =
+    includeKotlinCompiler &&
+    log.includes("Execution failed for task ':compileKotlin'") &&
+    log.includes(
+      "Could not resolve all files for configuration ':kotlinCompilerClasspath'",
+    );
+  if (
+    (!rootClasspath && !kotlinCompilerClasspath) ||
+    /Could not find |PKIX|certificate|checksum|verification failed|compilation failed|^e: /imu.test(
       log,
     )
   )

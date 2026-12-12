@@ -18,12 +18,31 @@ test("native preparation backs off only for classpath 429s within the original d
     "> Could not resolve all artifacts for configuration ':classpath'.",
     "   > Could not GET 'https://repo.maven.apache.org/maven2/example.pom'. Received status code 429 from server: Too Many Requests",
   ].join("\n");
+  const kotlinRateLimit = [
+    "> Task :compileKotlin FAILED",
+    "Execution failed for task ':compileKotlin'.",
+    "> Could not resolve all files for configuration ':kotlinCompilerClasspath'.",
+    "   > Could not HEAD 'https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/kotlin-compiler-embeddable/1.9.24/kotlin-compiler-embeddable-1.9.24.pom'. Received status code 429 from server: Too Many Requests",
+  ].join("\n");
   for (const [logs, budget, expectedDelays, passes] of [
     [[rateLimit, rateLimit, ""], 120000, [30000, 60000], true],
     [[rateLimit, rateLimit, rateLimit], 120000, [30000, 60000], false],
     [[rateLimit, rateLimit + "\n> Task :compileJava"], 120000, [30000], false],
     [[rateLimit, rateLimit], 50000, [30000], false],
     [[rateLimit], 20000, [], false],
+    [[kotlinRateLimit, ""], 120000, [30000], true],
+    [
+      [kotlinRateLimit.replace("status code 429", "status code 403")],
+      120000,
+      [],
+      false,
+    ],
+    [
+      [kotlinRateLimit + "\ne: Source.kt: unresolved reference"],
+      120000,
+      [],
+      false,
+    ],
   ]) {
     const delays = [];
     const labels = [];

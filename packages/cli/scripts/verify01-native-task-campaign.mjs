@@ -941,6 +941,7 @@ export async function runNativeCampaign(options) {
     bindingFiles.push(
       "packages/cli/scripts/verify01-native-plugin-artifact.mjs",
       "packages/jetbrains-plugin/scripts/verify01-native-task-adapter.mjs",
+      "scripts/lib/verify01-gradle-bootstrap.mjs",
       "packages/jetbrains-plugin/build.gradle.kts",
       "packages/jetbrains-plugin/src/uiTest/java/com/chainlesschain/ide/uitest/IdeUiSmokeTest.java",
       "packages/jetbrains-plugin/src/uiTest/java/com/chainlesschain/ide/uitest/UiFailureDiagnostics.java",

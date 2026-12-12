@@ -66,7 +66,9 @@ export async function prepareNativeUi({
         error.message !== `${stage} exited ${code}/null` ||
         (fs.statSync(log, { throwIfNoEntry: false })?.size ?? Infinity) >
           512 * 1024 ||
-        !isGradlePreparationRateLimit(fs.readFileSync(log, "utf8"))
+        !isGradlePreparationRateLimit(fs.readFileSync(log, "utf8"), {
+          includeKotlinCompiler: true,
+        })
       )
         throw error;
       if (index < labels.length - 1 && Date.now() + delayMs < deadline) {
