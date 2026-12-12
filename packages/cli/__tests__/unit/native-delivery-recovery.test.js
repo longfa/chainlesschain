@@ -883,6 +883,69 @@ it.each(["candidate-failed", "passed"])(
   },
 );
 
+it("rechecks changed pricing assertions at completion after a passed preflight", async () => {
+  vi.stubEnv(
+    "CC_VERIFY01_RECOVERY_POLICY",
+    NATIVE_DELIVERY_EARLY_PREFLIGHT_POLICY,
+  );
+  vi.stubEnv("CC_VERIFY01_CHECK_SAVED_DRAFT", "1");
+  const box = fs.mkdtempSync(path.join(workspace, "operator-"));
+  vi.stubEnv("CC_VERIFY01_CANDIDATE_PREFLIGHT_DIR", box);
+  const final = { role: "assistant", content: "Candidate saved." };
+  const drafts = [
+    "// derived charge\n",
+    "// edited charge\n",
+    "// corrected charge\n",
+  ];
+  const folders = [box, path.join(box, "final-1"), path.join(box, "final-2")];
+  for (const dir of folders.slice(1)) fs.mkdirSync(dir);
+  const hashes = [];
+  const timer = setInterval(() => {
+    for (const [index, dir] of folders.entries()) {
+      const req = path.join(dir, "request.json"),
+        res = path.join(dir, "response.json");
+      if (fs.existsSync(res) || !fs.existsSync(req)) continue;
+      const { id, files } = JSON.parse(fs.readFileSync(req, "utf8"));
+      hashes.push(files[0].digest);
+      const verdict =
+        index === 1
+          ? {
+              status: "candidate-failed",
+              code: "CANDIDATE_ASSERTION_FAILED",
+              path: "test.js",
+              line: 3,
+            }
+          : { status: "passed" };
+      fs.writeFileSync(res, JSON.stringify({ id, ...verdict }));
+    }
+  }, 10);
+  try {
+    replies = [
+      write("test.js", drafts[0]),
+      write("test.js", drafts[1]),
+      final,
+      write("test.js", drafts[2]),
+      final,
+    ];
+    const { events } = await drive(20);
+    expect(hashes).toEqual(
+      drafts.map(
+        (text) => "sha256:" + createHash("sha256").update(text).digest("hex"),
+      ),
+    );
+    const failures = events.filter(
+      (e) => e.kind === "candidate-unresolved-at-completion",
+    );
+    expect(failures).toHaveLength(1);
+    expect(failures[0].files[0].digest).toBe(hashes[1]);
+    expect(fs.readFileSync(path.join(workspace, "test.js"), "utf8")).toBe(
+      drafts[2],
+    );
+  } finally {
+    clearInterval(timer);
+  }
+});
+
 it.each(["settled revision", "terminal revision", "unmodified rejection"])(
   "gives saved-draft feedback with budget remaining for %s",
   async (mode) => {

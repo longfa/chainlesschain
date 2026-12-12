@@ -68,7 +68,7 @@ export function candidatePreflightIssue(response, files) {
 }
 
 /** The operator owns this per-sample directory outside the agent workspace. */
-async function requestVerdict(directory, files, signal) {
+export async function requestCandidateVerdict(directory, files, signal) {
   const deadline = Date.now() + CANDIDATE_PREFLIGHT_TIMEOUT_MS;
   const id = randomUUID();
   const request = {
@@ -112,12 +112,18 @@ async function requestVerdict(directory, files, signal) {
 }
 
 export async function requestCandidatePreflight(directory, files, signal) {
-  return (await requestVerdict(directory, files, signal))?.issue ?? null;
+  return (
+    (await requestCandidateVerdict(directory, files, signal))?.issue ?? null
+  );
 }
 
 export function requestCandidateCorrection(directory, files, signal) {
   // Older operators never create this second mailbox. Their behavior stays unchanged.
-  return requestVerdict(path.join(directory, "correction"), files, signal);
+  return requestCandidateVerdict(
+    path.join(directory, "correction"),
+    files,
+    signal,
+  );
 }
 
 export async function confirmCandidateCorrection(directory, files, signal) {

@@ -138,6 +138,8 @@ export async function createNativeDeliveryRecovery(options, env = process.env) {
   let repairLocation;
   let correctionChecked = false;
   let checkedCorrection = null;
+  let finalCheckFiles;
+  let finalCheckNumber = 0;
   let terminalReminderIssued = false;
   const candidateChanged = (files) =>
     rejectedFiles?.some(
@@ -178,10 +180,48 @@ export async function createNativeDeliveryRecovery(options, env = process.env) {
     )
       return null;
     checkedCorrection = { files: receipt.files, verdict };
+    if (checkSavedDraft) finalCheckFiles = receipt.files;
     return verdict;
   }
   async function continuation(remaining, completeOnly = false) {
     if (!canContinueNativeDelivery(policy, entry) || remaining < 1) return null;
+    if (!completeOnly && finalCheckFiles) {
+      const receipt = await verifyDelivery(cwd, before, {
+        signal: options.signal,
+      });
+      if (
+        receipt.status !== "verified" ||
+        receipt.files.every((f, i) => f.digest === finalCheckFiles[i].digest)
+      )
+        return null;
+      // Only a completion attempt on new bytes requests another isolated check.
+      const { requestCandidateVerdict, candidatePreflightPrompt } =
+        await import("./native-candidate-execution-preflight.js");
+      const box = path.join(preflightDirectory, `final-${++finalCheckNumber}`);
+      const verdict = await requestCandidateVerdict(
+        box,
+        receipt.files,
+        options.signal,
+      );
+      if (!verdict?.passed && !verdict?.issue) return null;
+      finalCheckFiles = receipt.files;
+      if (!verdict.issue || options.signal?.aborted) return null;
+      const current = await verifyDelivery(cwd, before, {
+        signal: options.signal,
+      });
+      if (
+        current.status !== "verified" ||
+        !current.files.every((f, i) => f.digest === receipt.files[i].digest)
+      )
+        return null;
+      return {
+        kind: "candidate-unresolved-at-completion",
+        remainingModelTurns: remaining,
+        files: receipt.files,
+        issues: [verdict.issue],
+        prompt: candidatePreflightPrompt(verdict.issue),
+      };
+    }
     if (continuationKind) {
       if (
         completeOnly ||
@@ -237,14 +277,16 @@ export async function createNativeDeliveryRecovery(options, env = process.env) {
         const {
           CANDIDATE_PREFLIGHT_CONTINUATION,
           candidatePreflightPrompt,
-          requestCandidatePreflight,
+          requestCandidateVerdict,
         } = await import("./native-candidate-execution-preflight.js");
         executionRequested = true;
-        const issue = await requestCandidatePreflight(
+        const verdict = await requestCandidateVerdict(
           preflightDirectory,
           receipt.files,
           options.signal,
         );
+        if (checkSavedDraft && verdict?.passed) finalCheckFiles = receipt.files;
+        const issue = verdict?.issue;
         if (!issue || options.signal?.aborted) return null;
         const current = await verifyDelivery(cwd, before, {
           signal: options.signal,

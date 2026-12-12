@@ -1,7 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { parseReviewTests } from "../scripts/verify01-review-runtime.mjs";
+import {
+  parseReviewTests,
+  PublicAssertionReporter,
+} from "../scripts/verify01-review-runtime.mjs";
 
 const failures = JSON.parse(
   fs.readFileSync(
@@ -11,6 +14,23 @@ const failures = JSON.parse(
     ),
   ),
 );
+
+test("scalar assertion feedback includes the values beneath Vitest's difference headings", (t) => {
+  let record;
+  t.mock.method(process.stderr, "write", (text) => {
+    record = JSON.parse(text.slice("VERIFY01_PUBLIC_DIFF ".length));
+    return true;
+  });
+  new PublicAssertionReporter().onTestCaseResult({
+    module: { moduleId: "profile.test.js" },
+    fullName: "exact model",
+    result: () => ({
+      state: "failed",
+      errors: [{ diff: "- Expected:\ntrue\n\n+ Received:\nundefined" }],
+    }),
+  });
+  assert.match(record[2], /Expected:\ntrue[\s\S]+Received:\nundefined/u);
+});
 
 test("public Vitest differences bind to the failing file and case and stay out of behavior controls", () => {
   const file = "/workspace/candidate.test.js",

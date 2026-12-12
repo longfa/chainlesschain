@@ -17,12 +17,36 @@ import { inspectNativeCandidate } from "../src/lib/native-candidate-static-prefl
 import {
   candidateExecutionDiagnostic,
   copyPreflightCandidates,
+  deliveredPreflightStatus,
 } from "../scripts/verify01-native-candidate-preflight.mjs";
 import {
   candidatePreflightIssue,
   requestCandidatePreflight,
 } from "../src/lib/native-candidate-execution-preflight.js";
 import { createHash } from "node:crypto";
+
+test("a preflight pass covers only the precise files present in the delivery", () => {
+  const files = (digest) => [{ path: "test.js", digest }];
+  const preflight = {
+    status: "passed",
+    files: files("first"),
+    finalChecks: [{ status: "candidate-failed", files: files("changed") }],
+  };
+  const delivered = (digest) => [{ file: "test.js", digest }];
+  assert.equal(
+    deliveredPreflightStatus(preflight, delivered("first")),
+    "passed",
+  );
+  assert.equal(
+    deliveredPreflightStatus(preflight, delivered("changed")),
+    "candidate-failed",
+  );
+  assert.equal(
+    deliveredPreflightStatus(preflight, delivered("untested")),
+    "unchecked",
+  );
+  assert.equal(deliveredPreflightStatus(preflight, []), "unchecked");
+});
 import {
   snapshotNativeCandidates,
   jetBrainsCheckpointFailureCode,

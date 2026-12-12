@@ -177,6 +177,7 @@ export function startNativeCandidatePreflight({
   deadline,
   extract,
   checkBehavior = false,
+  checkFinalDraft = false,
 }) {
   if (!files.every((file) => /\.(?:test|spec)\.[cm]?js$/u.test(file)))
     return null;
@@ -194,6 +195,8 @@ export function startNativeCandidatePreflight({
   let correction;
   let closed = false;
   let originalFiles;
+  let lastFiles;
+  const finalChecks = [];
   let timer;
   let cleanupUnconfirmed = false;
   try {
@@ -242,16 +245,26 @@ export function startNativeCandidatePreflight({
         );
         requestId = request.id;
         if (recheck) {
-          const index = files.indexOf(response.path);
-          assert.ok(index >= 0);
-          assert.ok(
-            response.code === "CANDIDATE_BEHAVIOR_NOT_DETECTED"
-              ? originalFiles.some(
-                  (file, position) =>
-                    request.files[position]?.digest !== file.digest,
-                )
-              : request.files[index]?.digest !== originalFiles[index].digest,
-          );
+          if (recheck === "final") {
+            assert.ok(
+              lastFiles?.some(
+                (file, position) =>
+                  request.files[position]?.digest !== file.digest,
+              ),
+              "final draft is unchanged",
+            );
+          } else {
+            const index = files.indexOf(response.path);
+            assert.ok(index >= 0);
+            assert.ok(
+              response.code === "CANDIDATE_BEHAVIOR_NOT_DETECTED"
+                ? originalFiles.some(
+                    (file, position) =>
+                      request.files[position]?.digest !== file.digest,
+                  )
+                : request.files[index]?.digest !== originalFiles[index].digest,
+            );
+          }
           // The candidate ran in an exited container with /workspace mounted readonly.
           // Only unlink the exact deliverables originally created with wx by this operator.
           for (const file of files) fs.unlinkSync(path.join(frozen, file));
@@ -288,18 +301,31 @@ export function startNativeCandidatePreflight({
       } catch {
         // Stale content or an unavailable runner cannot issue a candidate verdict.
       } finally {
-        if (recheck) {
-          correction = { ...verdict, files: requestFiles };
+        const evidence = { ...verdict, files: requestFiles };
+        if (recheck === "final") {
+          finalChecks.push(evidence);
+        } else if (recheck) {
+          correction = evidence;
         } else {
-          response = verdict;
-          if (
-            !closed &&
-            response.status === "candidate-failed" &&
-            !cleanupUnconfirmed
-          ) {
-            const next = path.join(mailbox, "correction");
+          response = checkFinalDraft ? evidence : verdict;
+        }
+        lastFiles = requestFiles;
+        if (
+          !closed &&
+          !cleanupUnconfirmed &&
+          ["passed", "candidate-failed"].includes(verdict.status)
+        ) {
+          const needsCorrection =
+            !recheck && verdict.status === "candidate-failed";
+          if (needsCorrection || checkFinalDraft) {
+            const next = path.join(
+              mailbox,
+              needsCorrection
+                ? "correction"
+                : `final-${finalChecks.length + 1}`,
+            );
             fs.mkdirSync(next, { mode: 0o700 });
-            listen(next, true);
+            listen(next, needsCorrection ? true : "final");
           }
         }
         const staging = path.join(box, "response.pending");
@@ -319,7 +345,8 @@ export function startNativeCandidatePreflight({
         if (!fs.existsSync(path.join(box, "request.json"))) return;
         clearInterval(timer);
         operation = check(box, recheck).catch(() => {
-          if (recheck) correction = unreadable;
+          if (recheck === "final") finalChecks.push(unreadable);
+          else if (recheck) correction = unreadable;
           else response = unreadable;
         });
       }, 100);
@@ -343,11 +370,35 @@ export function startNativeCandidatePreflight({
           "candidate preflight container cleanup was not confirmed",
         );
       fs.rmSync(directory, { recursive: true, force: true });
-      return correction
-        ? { ...response, correction }
-        : (response ?? { status: "not-requested" });
+      return {
+        ...(response ?? { status: "not-requested" }),
+        ...(correction ? { correction } : {}),
+        ...(finalChecks.length ? { finalChecks } : {}),
+      };
     },
   };
+}
+
+export function deliveredPreflightStatus(preflight, candidates) {
+  const checks = [
+    preflight,
+    preflight.correction,
+    ...(preflight.finalChecks ?? []),
+  ];
+  return (
+    checks
+      .reverse()
+      .find(
+        (check) =>
+          candidates.length > 0 &&
+          check?.files?.length === candidates.length &&
+          candidates.every(
+            (c, i) =>
+              c.file === check.files[i].path &&
+              c.digest === check.files[i].digest,
+          ),
+      )?.status ?? "unchecked"
+  );
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === worker) {

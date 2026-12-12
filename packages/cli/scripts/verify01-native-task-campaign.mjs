@@ -1560,6 +1560,8 @@ export async function runNativeCampaign(options) {
                 checkBehavior: usesLkBehaviorPreflight(
                   packageManifest.lkFollowup?.promptPolicy,
                 ),
+                checkFinalDraft:
+                  verifiedRepairPolicy && maxCandidateCorrections === 2,
                 extract: (target) =>
                   extractNativeArchive(archive, target, deadline),
               });
@@ -1839,6 +1841,18 @@ export async function runNativeCampaign(options) {
                 bytes: bytes.length,
               });
             }
+          if (
+            candidatePreflight &&
+            row.candidatePreflight &&
+            maxCandidateCorrections === 2
+          ) {
+            const { deliveredPreflightStatus } =
+              await import("./verify01-native-candidate-preflight.mjs");
+            row.candidatePreflight.deliveryStatus = deliveredPreflightStatus(
+              row.candidatePreflight,
+              row.candidates,
+            );
+          }
           for (const file of row.metadataChanges)
             if (after[file]?.type === "file") {
               const destination = path.join(sampleOutput, "metadata", file);

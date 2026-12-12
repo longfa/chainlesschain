@@ -27,9 +27,13 @@ export class PublicAssertionReporter {
       (error) => typeof error.diff === "string",
     )?.diff;
     if (!diff) return;
-    const changed = stripVTControlCharacters(diff)
-      .split("\n")
-      .filter((line) => /^[-+]\s/u.test(line))
+    const lines = stripVTControlCharacters(diff).split("\n");
+    // Scalar differences put values below the Expected/Received headings.
+    const changed = (
+      lines.some((line) => /^[-+] (?:Expected|Received):\s*$/u.test(line))
+        ? lines
+        : lines.filter((line) => /^[-+]\s/u.test(line))
+    )
       .slice(0, 16)
       .map((line) => line.slice(0, 160))
       .join("\n")
