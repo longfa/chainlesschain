@@ -63,7 +63,9 @@ export function isGradlePreparationRateLimit(
     !/^> Task\b/mu.test(log);
   const kotlinCompilerClasspath =
     includeKotlinCompiler &&
-    log.includes("Execution failed for task ':compileKotlin'") &&
+    /(?:Execution failed for task ':compileKotlin'|(?:Execution failed for task|Could not determine the dependencies of task) ':warmVerify01KotlinCompiler')/u.test(
+      log,
+    ) &&
     log.includes(
       "Could not resolve all files for configuration ':kotlinCompilerClasspath'",
     );
@@ -97,6 +99,7 @@ export async function prepareGradle({
   attemptTimeoutMs = 90000,
   retryDelayMs = 3000,
   configureProject = false,
+  warmKotlinCompiler = false,
   configurationTimeoutMs = 240000,
   configurationRetryDelayMs = 30000,
 }) {
@@ -126,9 +129,11 @@ export async function prepareGradle({
   const result = {
     distributionUrl,
     version: match[1],
-    scope: configureProject
-      ? "wrapper --version and project help; build and IDE journeys are not retried"
-      : "wrapper --version only; build and IDE journeys are not retried",
+    scope: warmKotlinCompiler
+      ? "wrapper --version and exact native Kotlin compiler classpath"
+      : configureProject
+        ? "wrapper --version and project help; build and IDE journeys are not retried"
+        : "wrapper --version only; build and IDE journeys are not retried",
     passed: false,
     attempts: [],
   };
@@ -200,14 +205,21 @@ export async function prepareGradle({
       versionLog.split(/\r?\n/u).includes(`Gradle ${match[1]}`),
       "Wrapper output did not confirm the pinned Gradle version",
     );
-    if (configureProject) {
+    if (configureProject || warmKotlinCompiler) {
       result.configurationAttempts = [];
       await runStage({
         label: "Gradle project configuration",
-        args: ["help", "--no-daemon", "--console=plain"],
+        args: [
+          warmKotlinCompiler ? "warmVerify01KotlinCompiler" : "help",
+          "--no-daemon",
+          "--console=plain",
+        ],
         attempts: result.configurationAttempts,
         logPrefix: "configuration-attempt",
-        canRetry: isGradlePreparationRateLimit,
+        canRetry: (log) =>
+          isGradlePreparationRateLimit(log, {
+            includeKotlinCompiler: warmKotlinCompiler,
+          }),
         backoffMs: configurationRetryDelayMs,
         timeoutMs: configurationTimeoutMs,
       });
@@ -235,12 +247,14 @@ if (
       "project-dir": { type: "string" },
       "artifact-dir": { type: "string" },
       "configure-project": { type: "boolean" },
+      "warm-kotlin-compiler": { type: "boolean" },
     },
   });
   prepareGradle({
     projectDir: path.resolve(values["project-dir"]),
     artifactDir: path.resolve(values["artifact-dir"]),
     configureProject: values["configure-project"],
+    warmKotlinCompiler: values["warm-kotlin-compiler"],
   }).then(
     (result) => console.log(JSON.stringify(result)),
     (error) => {

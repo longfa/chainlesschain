@@ -10,10 +10,50 @@ import { loadNativePackageSet } from "./verify01-native-task-campaign.mjs";
 import { DIAGNOSTIC } from "./verify01-volcengine-task-diagnostic.mjs";
 import { loadNativeProjectRevision } from "./verify01-project-revision.mjs";
 import { outcomeDigest } from "../src/lib/eval/outcomes.js";
+import { repairableCandidate } from "./verify01-native-verified-repair.mjs";
 
 const digest = (bytes) =>
   "sha256:" + createHash("sha256").update(bytes).digest("hex");
 const read = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
+
+function roundOutcome(row, stage, providerFailure) {
+  if (row.passed) return "passed";
+  const http = row.brokerStatus?.failedHttpStatus;
+  if (
+    (stage === "host_preparation" &&
+      row.host.failureCode === "gradle-classpath-http-429") ||
+    (stage === "provider_request" &&
+      (providerFailure === "DIAGNOSTIC_TIMEOUT_USAGE_UNKNOWN" ||
+        [402, 408, 429].includes(http) ||
+        (http >= 500 && http <= 599)))
+  )
+    return "external";
+  if (repairableCandidate(row)) return "failed";
+  if (
+    row.host?.passed &&
+    row.brokerStatus?.passed &&
+    (row.candidateDelivery?.passed === false || row.unexpectedChanges?.length)
+  )
+    return "failed";
+  return "unresolved";
+}
+
+function scoreRound(samples) {
+  const count = (outcome) =>
+    samples.filter((s) => s.outcome === outcome).length;
+  const passed = count("passed"),
+    failed = count("failed");
+  const scored = passed + failed,
+    external = count("external");
+  return {
+    passed,
+    failed,
+    scored,
+    external,
+    pending: samples.length - scored - external,
+    rate: scored ? passed / scored : null,
+  };
+}
 
 export function collectNativeAcceptance({
   inputDir,
@@ -128,6 +168,13 @@ export function collectNativeAcceptance({
         assert.equal(receipt.taskId, row.taskId);
         assert.equal(receipt.stage, stage);
         assert.equal(receipt.pass, row[stage].pass);
+        if (stage === "check" && !receipt.pass) {
+          assert.deepEqual(row.check.failure ?? null, receipt.failure ?? null);
+          assert.deepEqual(
+            row.check.cleanupFailure ?? null,
+            receipt.cleanupFailure ?? null,
+          );
+        }
       }
       if (row.candidateAcceptancePassed === true) {
         assert.equal(row.setup?.pass, true);
@@ -146,6 +193,7 @@ export function collectNativeAcceptance({
         generationPassed: row.generationPassed,
         candidateAcceptancePassed: row.candidateAcceptancePassed,
         passed: row.passed,
+        outcome: roundOutcome(row, failureStage, brokerFailure),
         generationFailure:
           (row.host?.failureStage === "host_preparation" &&
             row.host.failureCode) ||
@@ -197,6 +245,7 @@ export function collectNativeAcceptance({
     total: selected.length,
     observed: rows.size,
     passed: samples.filter((s) => s.passed).length,
+    scoring: scoreRound(samples),
     generationPassed: samples.filter((s) => s.generationPassed).length,
     candidateAcceptancePassed: samples.filter(
       (s) => s.candidateAcceptancePassed,
@@ -244,6 +293,10 @@ export function verifiedRepairOutcome(
     repairsComplete: corrections.complete,
     repairs: corrections.samples,
   };
+  const latest = new Map(original);
+  for (const row of corrections.samples) latest.set(row.sampleId, row);
+  result.firstCorrectionScoring = scoreRound(corrections.samples);
+  result.afterFirstCorrectionScoring = scoreRound([...latest.values()]);
   if (secondCorrections) {
     const previous = new Map(
       corrections.samples.map((row) => [row.sampleId, row]),
@@ -276,6 +329,9 @@ export function verifiedRepairOutcome(
     result.passedAfterFirstCorrection = result.passedAfterRepair;
     result.secondCorrected = secondPassed;
     result.secondRepairs = secondCorrections.samples;
+    for (const row of secondCorrections.samples) latest.set(row.sampleId, row);
+    result.secondCorrectionScoring = scoreRound(secondCorrections.samples);
+    result.afterSecondCorrectionScoring = scoreRound([...latest.values()]);
     result.passedAfterRepair += secondPassed.length;
     result.repairsComplete &&= secondCorrections.complete;
   }
@@ -348,11 +404,13 @@ if (
     path.join(values["output-dir"], "results.json"),
     JSON.stringify(report, null, 2) + "\n",
   );
-  const message = `${report.status}: ${report.passed}/${report.total} end-to-end; generation ${report.generationPassed}, candidate acceptance ${report.candidateAcceptancePassed}; missing ${report.missing.length}. Historical scores unchanged.\n`;
+  const formatScore = ({ passed, scored, external, pending }) =>
+    `${scored ? `${passed}/${scored}` : "no scored outcomes"} (${external} externally blocked, ${pending} pending)`;
+  const message = `${report.status}: ${formatScore(report.scoring)}. Planned ${report.total}, generation ${report.generationPassed}, candidate acceptance ${report.candidateAcceptancePassed}.\n`;
   const repairMessage = report.verifiedRepair
-    ? `After first correction: ${report.verifiedRepair.passedAfterFirstCorrection ?? report.verifiedRepair.passedAfterRepair}/${report.total}.\n` +
+    ? `After first correction: ${formatScore(report.verifiedRepair.afterFirstCorrectionScoring)}.\n` +
       (report.verifiedRepair.secondRepairs
-        ? `After second correction: ${report.verifiedRepair.passedAfterRepair}/${report.total}.\n`
+        ? `After second correction: ${formatScore(report.verifiedRepair.afterSecondCorrectionScoring)}.\n`
         : "") +
       `Correction evidence complete: ${report.verifiedRepair.repairsComplete}.\n`
     : "";

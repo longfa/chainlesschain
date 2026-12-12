@@ -4,7 +4,10 @@ import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
 import { createHash } from "node:crypto";
-import { collectNativeAcceptance } from "../scripts/verify01-native-acceptance-report.mjs";
+import {
+  collectNativeAcceptance,
+  verifiedRepairOutcome,
+} from "../scripts/verify01-native-acceptance-report.mjs";
 import { outcomeDigest } from "../src/lib/eval/outcomes.js";
 
 function fixture(t) {
@@ -88,6 +91,14 @@ test("complete report binds samples, source, package identities and receipt byte
     report = collectNativeAcceptance(f.options);
   assert.equal(report.complete, true);
   assert.equal(report.passed, 1);
+  assert.deepEqual(report.scoring, {
+    passed: 1,
+    failed: 0,
+    scored: 1,
+    external: 0,
+    pending: 0,
+    rate: 1,
+  });
   assert.equal(report.total, 1);
   assert.equal(report.formalSample, false);
   assert.deepEqual(
@@ -101,7 +112,7 @@ test("complete report binds samples, source, package identities and receipt byte
   );
 });
 
-test("missing evidence remains in the denominator and contradictory success cannot pass", (t) => {
+test("missing evidence remains planned and outside the scored denominator", (t) => {
   const f = fixture(t);
   fs.renameSync(
     path.join(f.root, "summary.json"),
@@ -110,6 +121,8 @@ test("missing evidence remains in the denominator and contradictory success cann
   const missing = collectNativeAcceptance(f.options);
   assert.equal(missing.total, 1);
   assert.equal(missing.passed, 0);
+  assert.equal(missing.scoring.rate, null);
+  assert.equal(missing.scoring.pending, 1);
   assert.equal(missing.status, "INSUFFICIENT_EVIDENCE");
   assert.deepEqual(missing.missing, ["verify-01"]);
   f.row.generationPassed = false;
@@ -154,6 +167,7 @@ test("pre-model host failure survives an empty model trace in the report", (t) =
   f.save();
   const [sample] = collectNativeAcceptance(f.options).samples;
   assert.equal(sample.passed, false);
+  assert.equal(sample.outcome, "external");
   assert.equal(sample.generationFailure, "gradle-classpath-http-429");
   assert.equal(sample.generationFailureStage, "host_preparation");
 
@@ -162,6 +176,7 @@ test("pre-model host failure survives an empty model trace in the report", (t) =
   f.save();
   const [olderSample] = collectNativeAcceptance(f.options).samples;
   assert.equal(olderSample.generationFailure, "no-result-event");
+  assert.equal(olderSample.outcome, "unresolved");
   assert.equal(olderSample.generationFailureStage, undefined);
 });
 
@@ -181,12 +196,68 @@ test("provider request timeout keeps the broker error and recorded stage", (t) =
   const [sample] = collectNativeAcceptance(f.options).samples;
   assert.equal(sample.generationFailure, "DIAGNOSTIC_TIMEOUT_USAGE_UNKNOWN");
   assert.equal(sample.generationFailureStage, "provider_request");
+  assert.equal(sample.outcome, "external");
+  f.row.brokerStatus = {
+    poisoned: "DIAGNOSTIC_NON_200_NO_RETRY",
+    failedHttpStatus: 402,
+  };
+  f.save();
+  assert.equal(collectNativeAcceptance(f.options).scoring.external, 1);
+  f.row.brokerStatus.failedHttpStatus = 400;
+  f.save();
+  assert.equal(collectNativeAcceptance(f.options).scoring.pending, 1);
 
   delete f.row.brokerStatus;
   f.save();
   const [olderSample] = collectNativeAcceptance(f.options).samples;
   assert.equal(olderSample.generationFailure, "agent-error");
   assert.equal(olderSample.generationFailureStage, "provider_request");
+});
+
+test("a blocked correction preserves the scored first round and a retry scores the slot once", () => {
+  const prior = {
+    sampleId: "original",
+    passed: false,
+    outcome: "failed",
+    checkReceiptDigest: "receipt",
+  };
+  const first = {
+    total: 2,
+    passed: 1,
+    samples: [prior, { sampleId: "other", passed: true, outcome: "passed" }],
+  };
+  const repair = {
+    sampleId: prior.sampleId,
+    generationPassed: false,
+    passed: false,
+    outcome: "external",
+  };
+  const interrupted = verifiedRepairOutcome(first, {
+    complete: true,
+    samples: [repair],
+  });
+  assert.deepEqual(interrupted.afterFirstCorrectionScoring, {
+    passed: 1,
+    failed: 0,
+    scored: 1,
+    external: 1,
+    pending: 0,
+    rate: 1,
+  });
+  assert.equal(interrupted.firstCorrectionScoring.rate, null);
+  assert.equal(first.samples[0].outcome, "failed");
+  Object.assign(repair, {
+    generationPassed: true,
+    passed: true,
+    outcome: "passed",
+    firstPassCheckReceiptDigest: "receipt",
+  });
+  const resumed = verifiedRepairOutcome(first, {
+    complete: true,
+    samples: [repair],
+  });
+  assert.equal(resumed.afterFirstCorrectionScoring.scored, 2);
+  assert.equal(resumed.afterFirstCorrectionScoring.passed, 2);
 });
 
 test("substituted identities, unexpected samples and duplicates are rejected", (t) => {

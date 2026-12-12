@@ -26,6 +26,19 @@ val ideVersion = providers.gradleProperty("ideVersion").orElse("2024.2")
 val hostIdeVersion = providers.gradleProperty("hostIdeVersion").orElse(ideVersion)
 val hostIdeLocalPath = providers.gradleProperty("hostIdeLocalPath")
 val uiJourneyRunId = providers.gradleProperty("uiJourneyRunId")
+// Gradle's help task does not fetch the compiler used by native IDE journeys.
+val nativeKotlinCompiler = configurations.named("kotlinCompilerClasspath")
+tasks.register("warmVerify01KotlinCompiler") {
+    inputs.files(nativeKotlinCompiler)
+    doLast {
+        val artifacts = inputs.files.files
+        check(artifacts.isNotEmpty() && artifacts.all { it.isFile }) {
+            "Expected the Kotlin compiler classpath to resolve to local files"
+        }
+        logger.lifecycle("Resolved ${artifacts.size} Kotlin compiler artifacts for native tasks")
+    }
+}
+
 if (uiJourneyRunId.isPresent) require(uiJourneyRunId.get().matches(Regex("[A-Za-z0-9-]{1,80}"))) {
     "uiJourneyRunId must be a bounded directory name"
 }

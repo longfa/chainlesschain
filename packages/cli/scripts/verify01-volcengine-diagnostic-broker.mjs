@@ -1136,6 +1136,9 @@ export async function createBoundedDiagnosticBroker(options, profile) {
       const recovered = new Set(
         completed.flatMap((r) => (r.retryOf ? [r.retryOf] : [])),
       );
+      const httpFailure = rows.findLast(
+        (r) => r.errorCode && !recovered.has(r.id) && r.response?.status >= 400,
+      );
       return {
         physicalRequestsStarted: rows.length,
         usageCompleteRequests: rows.filter((r) => r.usage !== null).length,
@@ -1148,6 +1151,9 @@ export async function createBoundedDiagnosticBroker(options, profile) {
             rows.length,
         poisoned,
         errorCode: task?.errorCode || null,
+        ...(httpFailure
+          ? { failedHttpStatus: httpFailure.response.status }
+          : {}),
         ...(retries ? { recoveredRequests: recovered.size } : {}),
         ...(tokenBudgetEnabled ? { tokenBudget: taskTokenStatus(taskId) } : {}),
       };

@@ -101,6 +101,33 @@ test("configuration warms the classpath and retries only a Maven rate limit", as
   );
 });
 
+test("native cache preparation resolves the compiler before caching and preserves its 429", async (t) => {
+  const args = ["warmVerify01KotlinCompiler", "--no-daemon", "--console=plain"];
+  const compilerFailure = [
+    "Execution failed for task ':warmVerify01KotlinCompiler'.",
+    "> Could not resolve all files for configuration ':kotlinCompilerClasspath'.",
+    "   > " + rateLimit,
+  ].join("\n");
+  const f = fixture(t, [
+    { log: "Gradle 8.7\n", code: 0 },
+    { args, log: compilerFailure, code: 1 },
+    {
+      args,
+      log: "Resolved 6 Kotlin compiler artifacts for native tasks\n",
+      code: 0,
+    },
+  ]);
+  const result = await prepareGradle({
+    ...f.options,
+    warmKotlinCompiler: true,
+    configurationRetryDelayMs: 0,
+  });
+  assert.equal(result.passed, true);
+  assert.equal(result.configurationAttempts.length, 2);
+  assert.equal(result.configurationAttempts[0].retryable, true);
+  assert.equal(isGradlePreparationRateLimit(compilerFailure), false);
+});
+
 test("only explicit network failure while fetching the pinned distribution retries", () => {
   assert.equal(isDistributionNetworkFailure(network, url), true);
   for (const log of [

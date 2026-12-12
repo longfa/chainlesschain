@@ -448,7 +448,7 @@ jobs:
         id: native-gradle-bootstrap
         run: >-
           node scripts/lib/verify01-gradle-bootstrap.mjs
-          --configure-project
+          --warm-kotlin-compiler
           --project-dir packages/jetbrains-plugin
           --artifact-dir "${{ runner.temp }}/verify01-native-gradle"
       - name: Preserve JetBrains dependency preparation evidence
