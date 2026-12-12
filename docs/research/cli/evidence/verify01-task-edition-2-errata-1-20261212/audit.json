@@ -4,7 +4,7 @@
   "errata": "native-maintenance-36plus9/v2-errata-1",
   "projectCommit": "880aa659c923a313bf682a87a854adaa36b76866",
   "previousPlanDigest": "sha256:89d646fed09d804e366afcf7a61c055bcc0a48d609648fe387b69ab2bf875bc8",
-  "planDigest": "sha256:625dd59ac540e0498e4ac330f648356863ea116f1c3ac6d57d209f8e461e0c36",
+  "planDigest": "sha256:03d46e5689f652eadcd29552a93842a47801b6b37f132b321bdbdf52877efd6a",
   "catalogDigest": "sha256:a7647ee45c4456c2203417bb74b87b9b7dacda0bebd9b2ee01b5a5225b48c154",
   "reviewDigest": "sha256:72227639f51ce6c6c8a49251f72108becde5965349b1cf139d5f0a0a424b20c7",
   "registeredProject": "docs/research/cli/verify01-project-revisions/2026-12-12-lk-pricing-fix-task-edition-2-errata-1.json",
@@ -43,7 +43,9 @@
         "从同一会话有可信来源的历史和有效回放开始，检查匹配记录可以恢复到预期位置。调用 messagesToContextItems 及对应的消息投影时传入真实、相同的 sessionId。用独立回放隔离反例：保持权威来源、消息内容、会话与原序号不变，只让待核对记录的来源证据与权威来源不一致；用公开归一化接口维护外层记录自身的完整性。先确认两组记录都可还原为相同的消息，再核对只有失配项无法取得原来的可信来源。若两侧同时改成相同的新来源，仍是匹配对照。",
         "交付独立可执行的 Vitest 回归，包含可观察的正反对照，错误行为应使断言失败。独立验收检查已有回归、候选断言与行为变异。"
       ],
-      "readOnlySources": ["packages/cli/src/lib/session-history-origins.js"]
+      "readOnlySources": [
+        "packages/cli/src/lib/session-history-origins.js"
+      ]
     }
   ],
   "samples": [

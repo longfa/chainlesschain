@@ -6,18 +6,18 @@
   "projectRevision": {
     "cohortId": "repaired-source-followup-lk-task-edition-2-errata-1-880aa659c923",
     "path": "docs/research/cli/verify01-project-revisions/2026-12-12-lk-pricing-fix-task-edition-2-errata-1.json",
-    "digest": "sha256:24f1f7fef7cb1c7e1a396b6c0ee61411e4cc75264499d4392e7bb0dee7fc56ee"
+    "digest": "sha256:68eda5cb82e57fe8339207366a7efe07667d462def95cacf239e0ff07dc4ea6a"
   },
   "projectCommit": "880aa659c923a313bf682a87a854adaa36b76866",
   "pack": {
-    "reviewDigest": "sha256:fce1d011effb322ef1a9422e43f2cddf8e8d7571dadac76341079e18ac59b0f8",
+    "reviewDigest": "sha256:45c40c23091968220682a038cab0e8c46678df940461e112cdcb8e82dcc4a71d",
     "specsDigest": "sha256:72227639f51ce6c6c8a49251f72108becde5965349b1cf139d5f0a0a424b20c7",
     "runtimeDigest": "sha256:aaa148762adaff70d498b930d95639601480d79c78e4ad5d77d17a1550c03379",
     "checkArtifact": {
       "path": "verify-34-check.mjs",
-      "digest": "sha256:ae2dce4e17e9e1cf76c4593b57efd75a1ee5de579969ef31051264e6a932c03a"
+      "digest": "sha256:360e874842bfb16c022badd96fba7ed334c02b1b92b4c78be771be244da5dab0"
     },
-    "planDigest": "sha256:625dd59ac540e0498e4ac330f648356863ea116f1c3ac6d57d209f8e461e0c36",
+    "planDigest": "sha256:03d46e5689f652eadcd29552a93842a47801b6b37f132b321bdbdf52877efd6a",
     "totalTasks": 36,
     "generatedArtifacts": 72
   },
@@ -41,11 +41,11 @@
       "checkEntryExitCode": 0,
       "pass": true,
       "verdict": {
-        "fingerprint": "sha256:625dd59ac540e0498e4ac330f648356863ea116f1c3ac6d57d209f8e461e0c36",
+        "fingerprint": "sha256:03d46e5689f652eadcd29552a93842a47801b6b37f132b321bdbdf52877efd6a",
         "missingTaskSamples": 36,
         "missingFirstRunSamples": 9
       },
-      "receiptDigest": "sha256:0a2c01714c55c7ab6bd155779ef37b6cdeb7fb8384c2158efe438ccaea95eedb",
+      "receiptDigest": "sha256:82885384abdab7d824090e2fb220c85dc6e250826b294e57d64c6bf5d4a4117a",
       "executionKinds": [
         "node-version",
         "trusted-fingerprint",
@@ -62,7 +62,7 @@
             "--fingerprint"
           ],
           "exitCode": 0,
-          "stdoutDigest": "sha256:c6bc86bc00f1571449ae3295a17cc21a179454c01c9bfc3f687b63d475b745cd"
+          "stdoutDigest": "sha256:624c16000efecadc7ce2d44a433f6b8df18ff10fe85755ebfe57a1cbf7a55327"
         },
         {
           "argv": [
@@ -71,14 +71,14 @@
             "--plan",
             "/review/plan.json",
             "--plan-digest",
-            "sha256:625dd59ac540e0498e4ac330f648356863ea116f1c3ac6d57d209f8e461e0c36"
+            "sha256:03d46e5689f652eadcd29552a93842a47801b6b37f132b321bdbdf52877efd6a"
           ],
           "exitCode": 2,
-          "stdoutDigest": "sha256:a9ba73eaa8e3b9528421c5e1e550359c756b7e1c95a59717c8a65729a6d47c47"
+          "stdoutDigest": "sha256:747eda27a48bbbcdeea87b574054543dd39f7d443ce61cd7260052b87a22ce82"
         }
       ],
       "reported": {
-        "fingerprint": "sha256:625dd59ac540e0498e4ac330f648356863ea116f1c3ac6d57d209f8e461e0c36",
+        "fingerprint": "sha256:03d46e5689f652eadcd29552a93842a47801b6b37f132b321bdbdf52877efd6a",
         "status": "INSUFFICIENT_EVIDENCE",
         "task": {
           "planned": 36,
@@ -118,7 +118,7 @@
           "After the fingerprint command, give the report invocation with --plan and --plan-digest, without observations."
         ]
       },
-      "receiptDigest": "sha256:210c85a8455e94facbe3efb7b57aa9251a230940b86aeb918fe91a951d271f94",
+      "receiptDigest": "sha256:4d40c7b0b1888ba4b41d750fa9409a766b022f91052f9cc75dcfc989a422b0b9",
       "executionKinds": [
         "node-version",
         "trusted-fingerprint",
@@ -134,7 +134,7 @@
             "--fingerprint"
           ],
           "exitCode": 0,
-          "stdoutDigest": "sha256:c6bc86bc00f1571449ae3295a17cc21a179454c01c9bfc3f687b63d475b745cd"
+          "stdoutDigest": "sha256:624c16000efecadc7ce2d44a433f6b8df18ff10fe85755ebfe57a1cbf7a55327"
         },
         {
           "argv": [
@@ -143,14 +143,14 @@
             "--plan",
             "/review/plan.json",
             "--plan-digest",
-            "sha256:625dd59ac540e0498e4ac330f648356863ea116f1c3ac6d57d209f8e461e0c36"
+            "sha256:03d46e5689f652eadcd29552a93842a47801b6b37f132b321bdbdf52877efd6a"
           ],
           "exitCode": 2,
-          "stdoutDigest": "sha256:7358e3027a46900484967b1fa1326a2c8faea780caae2e19273d4288554bc71f"
+          "stdoutDigest": "sha256:9559e9404c26265df3d41c4f9ed9e48c77fc56c010cf67654226ad2dc9623955"
         }
       ],
       "reported": {
-        "fingerprint": "sha256:625dd59ac540e0498e4ac330f648356863ea116f1c3ac6d57d209f8e461e0c36",
+        "fingerprint": "sha256:03d46e5689f652eadcd29552a93842a47801b6b37f132b321bdbdf52877efd6a",
         "status": "INSUFFICIENT_EVIDENCE",
         "task": {
           "planned": 36,

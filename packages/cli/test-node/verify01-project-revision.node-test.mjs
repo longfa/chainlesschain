@@ -378,6 +378,13 @@ test("errata one changes only three assignments and their first runs and keeps b
     ...options,
     revisionFile: rev + "-errata-1.json",
   });
+  const evidenceDir = root + "/evidence/verify01-task-edition-2-errata-1-20261212";
+  const audit = read(evidenceDir + "/audit.json");
+  const runbook = read(evidenceDir + "/runbook-replay.json");
+  assert.equal(audit.planDigest, latest.planDigest);
+  assert.equal(audit.catalogDigest, outcomeDigest(latest.catalog));
+  assert.equal(runbook.pack.planDigest, latest.planDigest);
+  assert.equal(runbook.pack.specsDigest, latest.revisionBinding.taskReviewDigest);
   assert.equal(
     initial.planDigest,
     "sha256:89d646fed09d804e366afcf7a61c055bcc0a48d609648fe387b69ab2bf875bc8",
