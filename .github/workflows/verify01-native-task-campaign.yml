@@ -117,13 +117,17 @@ env:
   NATIVE_PACKAGE_SET_FILE: >-
     ${{ inputs.package_set_file ||
     (inputs.provider == 'lk' && inputs.package_set == 'latest' && inputs.accept_existing_run == '' &&
-    'docs/research/cli/verify01-package-sets/2026-12-12-lk-public185-task-edition-2-errata-1.json') ||
-    'docs/research/cli/verify01-package-sets/2026-10-18-latest.json' }}
+    'docs/research/cli/verify01-package-sets/2026-12-12-lk-public185-task-edition-2-errata-2.json') ||
+    (inputs.package_set != 'prerelease' && 'docs/research/cli/verify01-package-sets/2026-10-18-latest.json') || '' }}
   NATIVE_PROJECT_REVISION_FILE: >-
     ${{ inputs.project_revision_file ||
-    (inputs.provider == 'lk' && inputs.package_set == 'latest' && inputs.accept_existing_run == '' &&
-    ((inputs.package_set_file == '' ||
-    inputs.package_set_file == 'docs/research/cli/verify01-package-sets/2026-12-12-lk-public185-task-edition-2-errata-1.json' ||
+    (inputs.provider == 'lk' && inputs.accept_existing_run == '' &&
+    (inputs.package_set == 'latest' || inputs.package_set == 'prerelease') &&
+    (((inputs.package_set == 'latest' && inputs.package_set_file == '') ||
+    inputs.package_set_file == 'docs/research/cli/verify01-package-sets/2026-12-12-lk-public185-task-edition-2-errata-2.json' ||
+    inputs.package_set_file == 'docs/research/cli/verify01-package-sets/2026-12-12-lk-candidate185-task-edition-2-errata-2.json')
+    && 'docs/research/cli/verify01-project-revisions/2026-12-12-lk-pricing-fix-task-edition-2-errata-2.json' ||
+    (inputs.package_set_file == 'docs/research/cli/verify01-package-sets/2026-12-12-lk-public185-task-edition-2-errata-1.json' ||
     inputs.package_set_file == 'docs/research/cli/verify01-package-sets/2026-12-12-lk-candidate185-task-edition-2-errata-1.json')
     && 'docs/research/cli/verify01-project-revisions/2026-12-12-lk-pricing-fix-task-edition-2-errata-1.json' ||
     (inputs.package_set_file == 'docs/research/cli/verify01-package-sets/2026-12-12-lk-public185-task-edition-2.json' ||
@@ -247,6 +251,7 @@ jobs:
             const packageSet = process.env.PACKAGE_SET_SELECTION || "latest";
             if (!["latest", "frozen", "prerelease"].includes(packageSet)) throw new Error("unknown package set");
             if (!run && !["latest", "prerelease"].includes(packageSet)) throw new Error("Further model execution requires explicitly selected public or prerelease packages");
+            if (packageSet === "prerelease" && !process.env.NATIVE_PACKAGE_SET_FILE) throw new Error("prerelease selection requires an explicit committed candidate package identity");
             const packageBinding = packageSet !== "frozen" ? validateNativePackageSetFile(process.env.NATIVE_PACKAGE_SET_FILE || undefined) : null;
             const candidate = packageBinding ? prereleasePackageBinding(JSON.parse(packageBinding.bytes.toString("utf8"))) : null;
             if ((packageSet === "prerelease") !== Boolean(candidate)) throw new Error("prerelease selection requires an explicit committed candidate package identity");

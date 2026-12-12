@@ -5,7 +5,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { outcomeDigest } from "../src/lib/eval/outcomes.js";
-import { NATIVE_TASK_ERRATA_1 } from "./verify01-project-revision.mjs";
+import {
+  NATIVE_TASK_ERRATA_1,
+  NATIVE_TASK_ERRATA_2,
+} from "./verify01-project-revision.mjs";
 import {
   NATIVE_TASK_EDITION_2,
   reviewSpecsForTaskEdition,
@@ -431,12 +434,23 @@ const guidanceErrata1 = {
   },
 };
 
+const guidanceErrata2 = {
+  ...guidanceErrata1,
+  "verify-03": {
+    ...guidanceErrata1["verify-03"],
+    verifiedRepair:
+      "Choose an exact model whose full ID has its own published input and output rates in the frozen catalog. Separately verify a supported family or dated alias whose complete ID differs from its billing key. For the OpenAI rejection, use an unlisted GPT-5 numeric minor that would collide with a shorter registered pricing pattern.",
+  },
+};
+
 export function lkFollowupGuidance(manifest, provider, taskId, sampleKind) {
   if (!lkFollowupBudgets(manifest, provider)) return "";
   const updated =
-    manifest.cohort?.taskErrata === NATIVE_TASK_ERRATA_1
-      ? guidanceErrata1[taskId]
-      : undefined;
+    manifest.cohort?.taskErrata === NATIVE_TASK_ERRATA_2
+      ? guidanceErrata2[taskId]
+      : manifest.cohort?.taskErrata === NATIVE_TASK_ERRATA_1
+        ? guidanceErrata1[taskId]
+        : undefined;
   const original = `\nFollow-up execution policy ${manifest.lkFollowup.id} (a separate cohort; historical results are unchanged).
 The listed source files are starting points, not a read allowlist. You may inspect read-only transitive imports and related repository implementations needed to verify the public API, including the actual owner of a behavior. Never change those files.
 Write a concise working deliverable by the midpoint of the turn budget; use the remaining turns for bounded source/fixture checks and final readback. If the implementation is correct, still deliver independent tests. Do not end with an unchanged placeholder.
@@ -532,7 +546,7 @@ export function createLkProjectRevision(
   plan,
   catalog,
   taskEdition = NATIVE_TASK_EDITION_2,
-  taskErrata = taskEdition ? NATIVE_TASK_ERRATA_1 : null,
+  taskErrata = taskEdition ? NATIVE_TASK_ERRATA_2 : null,
 ) {
   assert.match(projectCommit, /^[a-f0-9]{40}$/u);
   assert.notEqual(projectCommit, plan.commitSha);
@@ -544,13 +558,14 @@ export function createLkProjectRevision(
   assert.ok(
     taskErrata === null ||
       (taskEdition === NATIVE_TASK_EDITION_2 &&
-        taskErrata === NATIVE_TASK_ERRATA_1),
+        [NATIVE_TASK_ERRATA_1, NATIVE_TASK_ERRATA_2].includes(taskErrata)),
     "unknown task errata",
   );
+  const errataSuffix = taskErrata?.slice(NATIVE_TASK_EDITION_2.length) ?? "";
   return {
     schema: "chainlesschain.verify01-project-revision/v2",
     cohortId: taskEdition
-      ? `repaired-source-followup-lk-task-edition-2${taskErrata ? "-errata-1" : ""}-${projectCommit.slice(0, 12)}`
+      ? `repaired-source-followup-lk-task-edition-2${errataSuffix}-${projectCommit.slice(0, 12)}`
       : "repaired-source-followup-lk-20261130",
     ...(taskEdition
       ? {
@@ -592,6 +607,7 @@ if (
       "output-file": { type: "string" },
       "legacy-task-edition": { type: "boolean", default: false },
       "original-edition-two": { type: "boolean", default: false },
+      "edition-two-errata-one": { type: "boolean", default: false },
     },
   });
   const base = new URL(
@@ -600,7 +616,11 @@ if (
   );
   const read = (name) => JSON.parse(fs.readFileSync(new URL(name, base)));
   assert.ok(
-    !(values["legacy-task-edition"] && values["original-edition-two"]),
+    [
+      values["legacy-task-edition"],
+      values["original-edition-two"],
+      values["edition-two-errata-one"],
+    ].filter(Boolean).length <= 1,
     "select only one historical edition",
   );
   const revision = createLkProjectRevision(
@@ -608,7 +628,11 @@ if (
     read("plan.json"),
     read("tasks.json"),
     values["legacy-task-edition"] ? null : NATIVE_TASK_EDITION_2,
-    values["original-edition-two"] ? null : undefined,
+    values["original-edition-two"]
+      ? null
+      : values["edition-two-errata-one"]
+        ? NATIVE_TASK_ERRATA_1
+        : undefined,
   );
   fs.mkdirSync(path.dirname(values["output-file"]), { recursive: true });
   fs.writeFileSync(

@@ -6,6 +6,8 @@ import path from "node:path";
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { runInNewContext } from "node:vm";
+import yaml from "js-yaml";
 import {
   nativeProviderProfile,
   assertNativeProviderIdentity,
@@ -398,6 +400,124 @@ test("acceptance rejects a different provider, source, policy or package identit
   }
 });
 
+test("LK workflow dispatch selects the registered project and requires an explicit prerelease manifest", (t) => {
+  const repository = fileURLToPath(new URL("../../../", import.meta.url));
+  const workflow = yaml.load(
+    fs.readFileSync(
+      path.join(
+        repository,
+        ".github/workflows/verify01-native-task-campaign.yml",
+      ),
+      "utf8",
+    ),
+  );
+  const defaults = Object.fromEntries(
+    Object.entries(workflow.on.workflow_dispatch.inputs).map(([key, input]) => [
+      key,
+      input.default,
+    ]),
+  );
+  const selector = workflow.jobs.validate.steps
+    .find((step) => step.id === "select")
+    .run.match(/<<'NODE'\n([\s\S]+?)\nNODE/u)[1];
+  const folder = fs.mkdtempSync(
+    path.join(os.tmpdir(), "cc-lk-workflow-selection-"),
+  );
+  t.after(() => fs.rmSync(folder, { recursive: true, force: true }));
+  const packageDir = "docs/research/cli/verify01-package-sets/";
+  const publicFile =
+    packageDir + "2026-12-12-lk-public185-task-edition-2-errata-2.json";
+  const candidateFile = publicFile.replace("public185", "candidate185");
+  const olderPublic = publicFile.replace("errata-2", "errata-1");
+  const olderCandidate = candidateFile.replace("errata-2", "errata-1");
+  const baseLatest = packageDir + "2026-10-18-latest.json";
+  const projectFor = (file) =>
+    JSON.parse(fs.readFileSync(path.join(repository, file), "utf8")).cohort
+      .projectSelection;
+  function check(choices, expectedPackage, expectedRevision, error) {
+    const inputs = { ...defaults, provider: "lk", ...choices };
+    // These two GitHub expressions use string inputs, comparisons, && and ||.
+    function evaluate(key) {
+      const expression = workflow.env[key].match(
+        /^\$\{\{\s*([\s\S]*?)\s*\}\}$/u,
+      )[1];
+      return runInNewContext(expression, { inputs });
+    }
+    const packageFile = evaluate("NATIVE_PACKAGE_SET_FILE");
+    const revisionFile = evaluate("NATIVE_PROJECT_REVISION_FILE");
+    assert.equal(packageFile, expectedPackage);
+    assert.equal(revisionFile, expectedRevision);
+    const result = spawnSync(
+      process.execPath,
+      ["--input-type=module", "-e", selector],
+      {
+        cwd: repository,
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          NATIVE_PROVIDER: "lk",
+          NATIVE_PACKAGE_SET_FILE: packageFile,
+          NATIVE_PROJECT_REVISION_FILE: revisionFile,
+          PACKAGE_SET_SELECTION: inputs.package_set,
+          HOST_SELECTION: "windows",
+          ENTRY_SELECTION: "jetbrains",
+          SAMPLE_SELECTION: "verify-03",
+          LK_CREDENTIAL_PRESENT: "true",
+          DELIVERY_RUN: inputs.accept_existing_run,
+          DELIVERY_COMMIT: inputs.accept_existing_commit,
+          GITHUB_OUTPUT: path.join(folder, "output"),
+          FRESH_VOLCENGINE_ROUND: "false",
+          REPAIR_RUN: "",
+          REPAIR_COMMIT: "",
+          RESUME_ROUND: "1",
+        },
+      },
+    );
+    if (error) {
+      assert.notEqual(result.status, 0);
+      assert.match(result.stderr, error);
+    } else assert.equal(result.status, 0, result.stderr);
+  }
+  check({}, publicFile, projectFor(publicFile));
+  check(
+    { package_set: "prerelease", package_set_file: candidateFile },
+    candidateFile,
+    projectFor(candidateFile),
+  );
+  for (const file of [
+    olderPublic,
+    publicFile.replace("-errata-2", ""),
+    packageDir + "2026-12-12-lk-public184-verified-repair.json",
+  ])
+    check({ package_set_file: file }, file, projectFor(file));
+  for (const file of [olderCandidate, candidateFile.replace("-errata-2", "")])
+    check(
+      { package_set: "prerelease", package_set_file: file },
+      file,
+      projectFor(file),
+    );
+  check(
+    { package_set: "prerelease" },
+    "",
+    "",
+    /prerelease selection requires an explicit committed candidate package identity/,
+  );
+  const receipt = {
+    accept_existing_run: "48946792192",
+    accept_existing_commit: "8c6a0e1f8475fe41386fb1b08b95856bbbd6eb15",
+  };
+  check(receipt, baseLatest, "");
+  check(
+    {
+      ...receipt,
+      package_set_file: olderPublic,
+      project_revision_file: projectFor(olderPublic),
+    },
+    olderPublic,
+    projectFor(olderPublic),
+  );
+});
+
 test("the real acceptance workflow binds explicit repaired source and rejects substituted identities", (t) => {
   const repository = fileURLToPath(new URL("../../../", import.meta.url));
   const workflow = fs.readFileSync(
@@ -410,41 +530,6 @@ test("the real acceptance workflow binds explicit repaired source and rejects su
   const step = workflow
     .split("- name: Bind fresh provider delivery identity before acceptance")[1]
     .split("- name: Pin independent Linux checker image")[0];
-  const revisionExpression = workflow
-    .split("\njobs:")[0]
-    .split("  NATIVE_PROJECT_REVISION_FILE:")[1]
-    .replace(/^\s*>-\s*/u, "")
-    .trim()
-    .replace(/\s+/gu, " ");
-  assert.ok(
-    revisionExpression.startsWith("${{ inputs.project_revision_file ||"),
-  );
-  assert.ok(revisionExpression.endsWith("|| '' }}"));
-  assert.ok(
-    revisionExpression.includes(
-      "inputs.provider == 'lk' && inputs.package_set == 'latest' && inputs.accept_existing_run == ''",
-    ),
-  );
-  for (const packageName of [
-    "2026-12-12-lk-public184-verified-repair.json",
-    "2026-12-12-lk-public185-task-edition-2.json",
-    "2026-12-12-lk-public185-task-edition-2-errata-1.json",
-  ]) {
-    const packagePath = `docs/research/cli/verify01-package-sets/${packageName}`;
-    const manifest = JSON.parse(
-      fs.readFileSync(path.join(repository, packagePath), "utf8"),
-    );
-    const selection = revisionExpression.split(
-      `inputs.package_set_file == '${packagePath}'`,
-    )[1];
-    assert.ok(selection, `workflow recognizes ${packageName}`);
-    assert.equal(
-      selection.match(
-        /&& '(docs\/research\/cli\/verify01-project-revisions\/[^']+)'/u,
-      )?.[1],
-      manifest.cohort.projectSelection,
-    );
-  }
   const script = step.match(/<<'NODE'\r?\n([\s\S]+?)\r?\n\s+NODE/u)?.[1];
   assert.ok(script, "execute the exact workflow identity step");
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "cc-provider-identity-"));

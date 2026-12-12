@@ -10,6 +10,7 @@ import {
   assertNativeRevisionProvider,
   assertNativeTaskEditionPair,
   NATIVE_TASK_EDITION_2,
+  NATIVE_TASK_ERRATA_1,
 } from "../scripts/verify01-project-revision.mjs";
 import {
   createLkProjectRevision,
@@ -31,6 +32,8 @@ import {
 } from "../scripts/verify01-review-runtime.mjs";
 import { outcomeDigest } from "../src/lib/eval/outcomes.js";
 import { validateVerify01Bundle } from "../src/lib/eval/verify01-contracts.js";
+import { prereleasePackageBinding } from "../scripts/verify01-prerelease-package-set.mjs";
+import { assertNativePrereleaseProject } from "../scripts/verify01-native-provider-profile.mjs";
 
 const repository = fileURLToPath(new URL("../../../", import.meta.url));
 const baseProjectCommit = "a".repeat(40);
@@ -353,7 +356,7 @@ test("registered task edition rebinds all 36 tasks and nine native first runs", 
   );
 });
 
-test("errata one changes only three assignments and their first runs and keeps both registered profiles paired", (t) => {
+test("each errata changes only its selected assignments and first runs and keeps both registered profiles paired", (t) => {
   const root = "docs/research/cli";
   const base = root + "/verify01-plan-2026-10-13-volcengine";
   const read = (file) =>
@@ -378,13 +381,46 @@ test("errata one changes only three assignments and their first runs and keeps b
     ...options,
     revisionFile: rev + "-errata-1.json",
   });
-  const evidenceDir = root + "/evidence/verify01-task-edition-2-errata-1-20261212";
-  const audit = read(evidenceDir + "/audit.json");
-  const runbook = read(evidenceDir + "/runbook-replay.json");
-  assert.equal(audit.planDigest, latest.planDigest);
-  assert.equal(audit.catalogDigest, outcomeDigest(latest.catalog));
-  assert.equal(runbook.pack.planDigest, latest.planDigest);
-  assert.equal(runbook.pack.specsDigest, latest.revisionBinding.taskReviewDigest);
+  const errataTwo = loadNativeProjectRevision({
+    ...options,
+    revisionFile: rev + "-errata-2.json",
+  });
+  assert.equal(
+    latest.planDigest,
+    "sha256:03d46e5689f652eadcd29552a93842a47801b6b37f132b321bdbdf52877efd6a",
+  );
+  assert.equal(
+    errataTwo.revisionBinding.taskReviewDigest,
+    latest.revisionBinding.taskReviewDigest,
+  );
+  assert.deepEqual(
+    createLkProjectRevision(errataTwo.projectCommit, plan, catalog),
+    read(errataTwo.revisionBinding.path),
+  );
+  validateVerify01Bundle({
+    ...errataTwo,
+    expectedPlanDigest: errataTwo.planDigest,
+  });
+  for (const [round, revision] of [
+    [1, latest],
+    [2, errataTwo],
+  ]) {
+    const evidenceDir =
+      root + `/evidence/verify01-task-edition-2-errata-${round}-20261212`;
+    const audit = read(evidenceDir + "/audit.json");
+    const runbook = read(evidenceDir + "/runbook-replay.json");
+    assert.equal(audit.planDigest, revision.planDigest);
+    assert.equal(audit.catalogDigest, outcomeDigest(revision.catalog));
+    assert.equal(
+      runbook.projectRevision.digest,
+      revision.revisionBinding.digest,
+    );
+    assert.equal(runbook.pack.planDigest, revision.planDigest);
+    assert.equal(
+      runbook.pack.specsDigest,
+      revision.revisionBinding.taskReviewDigest,
+    );
+  }
   assert.equal(
     initial.planDigest,
     "sha256:89d646fed09d804e366afcf7a61c055bcc0a48d609648fe387b69ab2bf875bc8",
@@ -403,7 +439,13 @@ test("errata one changes only three assignments and their first runs and keeps b
     latest.revisionBinding.taskReviewDigest,
   );
   assert.deepEqual(
-    createLkProjectRevision(latest.projectCommit, plan, catalog),
+    createLkProjectRevision(
+      latest.projectCommit,
+      plan,
+      catalog,
+      NATIVE_TASK_EDITION_2,
+      NATIVE_TASK_ERRATA_1,
+    ),
     read(latest.revisionBinding.path),
   );
   validateVerify01Bundle({ ...latest, expectedPlanDigest: latest.planDigest });
@@ -412,6 +454,35 @@ test("errata one changes only three assignments and their first runs and keeps b
     const file = packagePrefix + population + "-task-edition-2";
     const old = read(file + ".json"),
       current = read(file + "-errata-1.json");
+    const next = read(file + "-errata-2.json");
+    assertNativeTaskEditionPair(next, errataTwo.revisionBinding);
+    assert.throws(
+      () => assertNativeTaskEditionPair(current, errataTwo.revisionBinding),
+      /errata/,
+    );
+    assert.throws(
+      () => assertNativeTaskEditionPair(next, latest.revisionBinding),
+      /errata/,
+    );
+    if (population === "candidate185") {
+      const binding = prereleasePackageBinding(next);
+      assert.equal(binding.runId, 48952624578);
+      assert.equal(binding.artifactId, 16608340272);
+      assert.equal(
+        binding.sourceCommit,
+        "776ab890e734fd1ffeed49973a4dd196cfb7ec0a",
+      );
+      assertNativePrereleaseProject(binding, { provider: "lk", ...errataTwo });
+      assert.throws(() =>
+        assertNativePrereleaseProject(binding, { provider: "lk", ...latest }),
+      );
+    } else {
+      assert.equal(next.prepublication, undefined);
+      const expected = structuredClone(current);
+      for (const key of ["projectSelection", "executionId", "taskErrata"])
+        expected.cohort[key] = next.cohort[key];
+      assert.deepEqual(next, expected);
+    }
     assertNativeTaskEditionPair(old, initial.revisionBinding);
     assertNativeTaskEditionPair(current, latest.revisionBinding);
     assert.throws(
@@ -426,7 +497,8 @@ test("errata one changes only three assignments and their first runs and keeps b
     for (const key of ["projectSelection", "executionId", "taskErrata"])
       allowedChanges.cohort[key] = current.cohort[key];
     assert.deepEqual(current, allowedChanges);
-    const changed = [];
+    const changed = [],
+      changedInTwo = [];
     for (const sample of latest.plan.samples) {
       const selected = selectNativeSamples(
         latest.plan,
@@ -444,6 +516,14 @@ test("errata one changes only three assignments and their first runs and keeps b
         });
       };
       const prompt = rendered(latest, current);
+      const nextPrompt = rendered(errataTwo, next);
+      if (nextPrompt !== prompt) {
+        changedInTwo.push(sample.id);
+        assert.match(nextPrompt, /完整模型 ID 单独声明输入、输出费率/);
+        assert.match(nextPrompt, /完整标识与适用的计价键不同/);
+        assert.match(nextPrompt, /GPT-5 数字小版本/);
+        assert.match(nextPrompt, /complete ID differs from its billing key/);
+      }
       if (rendered(initial, old) === prompt) continue;
       changed.push(sample.id);
       if (id === "verify-03") {
@@ -477,6 +557,10 @@ test("errata one changes only three assignments and their first runs and keeps b
         "first-run-darwin-jetbrains",
       ].sort(),
     );
+    assert.deepEqual(changedInTwo.sort(), [
+      "first-run-win32-jetbrains",
+      "verify-03",
+    ]);
   }
   const f = fixture(t),
     bad = read(latest.revisionBinding.path);

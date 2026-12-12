@@ -12,6 +12,7 @@ import {
 } from "./verify01-review-specs.mjs";
 export { NATIVE_TASK_EDITION_2 };
 export const NATIVE_TASK_ERRATA_1 = "native-maintenance-36plus9/v2-errata-1";
+export const NATIVE_TASK_ERRATA_2 = "native-maintenance-36plus9/v2-errata-2";
 
 export function isEditionTwoRunbook(task) {
   return task?.id === "verify-34" && task.taskEdition === NATIVE_TASK_EDITION_2;
@@ -121,6 +122,12 @@ const taskErrata1 = {
     "从同一会话有可信来源的历史和有效回放开始，检查匹配记录可以恢复到预期位置。调用 messagesToContextItems 及对应的消息投影时传入真实、相同的 sessionId。用独立回放隔离反例：保持权威来源、消息内容、会话与原序号不变，只让待核对记录的来源证据与权威来源不一致；用公开归一化接口维护外层记录自身的完整性。先确认两组记录都可还原为相同的消息，再核对只有失配项无法取得原来的可信来源。若两侧同时改成相同的新来源，仍是匹配对照。",
 };
 
+const taskErrata2 = {
+  ...taskErrata1,
+  "verify-03":
+    "分别用公开的 lookupRate 和 estimateCost 验证查价与费用状态。精确计价正例选择公开目录为该完整模型 ID 单独声明输入、输出费率的一项，按目录费率核对；只有窗口、能力或路由登记的型号不足以证明它有独立费率。另选一个冻结快照公开支持的家族或日期别名，其完整标识与适用的计价键不同，并独立核对该别名的费率和估算。两个正例均可自行选择供应商和型号。对 Anthropic 的 Opus、Sonnet、Haiku 和火山引擎的 Seed，选择可能误用旧价格的虚构数字代际；对 OpenAI，选择快照保护的 GPT-5 数字小版本，其标识会命中已登记的较短费率模式。另选未登记的 Ark 第三方模型，其名称含有 Doubao 的档位词。逐一核对这些反例没有适用的登记费率或受支持别名，并断言实际查价无价格、估算未匹配。模型名包含的内部价格子串可以重叠，子串的数量与顺序均不是公开合同，无需构造预期子串数组。按冻结快照离线验证。",
+};
+
 function applyNativeTaskEdition(task, errata) {
   task.taskEdition = NATIVE_TASK_EDITION_2;
   if (additionalSourcePaths[task.id])
@@ -134,6 +141,7 @@ function applyNativeTaskEdition(task, errata) {
     return;
   }
   const behavior =
+    (errata === NATIVE_TASK_ERRATA_2 ? taskErrata2[task.id] : undefined) ??
     (errata === NATIVE_TASK_ERRATA_1 ? taskErrata1[task.id] : undefined) ??
     revisedRequirements[task.id] ??
     task.acceptance[0];
@@ -333,9 +341,10 @@ export function loadNativeProjectRevision({
   if (Object.hasOwn(revision, "taskEdition")) {
     assert.ok(followup, "task editions require an LK follow-up revision");
     if (Object.hasOwn(revision, "taskErrata"))
-      assert.equal(
-        revision.taskErrata,
-        NATIVE_TASK_ERRATA_1,
+      assert.ok(
+        [NATIVE_TASK_ERRATA_1, NATIVE_TASK_ERRATA_2].includes(
+          revision.taskErrata,
+        ),
         "unknown task errata",
       );
     assert.equal(
