@@ -6,6 +6,8 @@ import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { stripVTControlCharacters } from "node:util";
 import { HEADLESS_EXIT_CODES } from "../src/lib/exit-codes.cjs";
+import { inspectIdeProtocol } from "../src/lib/eval/verify01-host-evidence.js";
+import { lkDiagnosticStreamUsage } from "./verify01-lk-diagnostic-broker.mjs";
 import {
   parseAgentStream,
   verifyAgentTerminal,
@@ -58,7 +60,11 @@ function rejectedBudgetCheckpoint(row, receipt) {
   return failedCandidateExecution(receipt, files);
 }
 
-function failedCandidateExecution(receipt, files) {
+function failedCandidateExecution(
+  receipt,
+  files,
+  { requireFailedTest = false } = {},
+) {
   // The checker records baseline and candidate commands in the same receipt.
   // Attribute a saved draft only when the failed run names a delivered file.
   return (
@@ -70,6 +76,10 @@ function failedCandidateExecution(receipt, files) {
         return JSON.parse(run.stdout).testResults?.some(
           (suite) =>
             suite.status === "failed" &&
+            (!requireFailedTest ||
+              suite.assertionResults?.some(
+                (test) => test.status === "failed",
+              )) &&
             files.some(({ file }) => suite.name === `/workspace/${file}`),
         );
       } catch {
@@ -79,35 +89,110 @@ function failedCandidateExecution(receipt, files) {
   );
 }
 
+const VSCODE_BUDGET_FAILURE =
+  "CLI model task failed: error_max_turns (iteration budget exhausted)";
+
+function verifyVscodeBudgetCapture(
+  directory,
+  sampleFile,
+  args,
+  delivery,
+  events,
+) {
+  const sampleJson = (name) => JSON.parse(sampleFile(name));
+  const configBytes = sampleFile("host-config.json"),
+    config = JSON.parse(configBytes);
+  const prompt = sampleFile("prompt.txt").toString("utf8");
+  assert.ok(
+    args[0]
+      .replaceAll("\\", "/")
+      .endsWith(
+        "/packages/vscode-extension/test/extension-host/verify01-run.cjs",
+      ) &&
+      args[1] === "--config" &&
+      path.win32.basename(args[2]) === "host-config.json" &&
+      args[3] === "--config-digest" &&
+      args[4] === digest(configBytes) &&
+      args[5] === "--vsix" &&
+      args[7] === "--vsix-digest" &&
+      /^sha256:[a-f0-9]{64}$/u.test(args[8]) &&
+      (!delivery.prepublication ||
+        args[8] === delivery.prepublication.files.vscode.digest) &&
+      args[9] === "--confirm-live" &&
+      args.length === 10 &&
+      config.sampleId === delivery.samples[0].sampleId &&
+      config.modelTurns === delivery.executionBudgets.modelTurns &&
+      config.prompt === prompt &&
+      config.provider === delivery.modelTransport.runtimeProvider &&
+      config.model === delivery.modelTransport.model &&
+      config.permissionMode === "acceptEdits",
+    "unbound VS Code invocation",
+  );
+  const driver = sampleJson("capture/driver-initial.failure.json");
+  assert.ok(
+    driver.schema === "cc-ide-host-driver-failure/v1" &&
+      driver.phase === "initial" &&
+      driver.error?.message === VSCODE_BUDGET_FAILURE,
+    "missing VS Code host budget failure",
+  );
+  const protocol = sampleJson("capture/protocol.json");
+  const inspected = inspectIdeProtocol(protocol, {
+    prompt,
+    comparison: config,
+  });
+  assert.ok(
+    inspected.terminalFailure && /^[a-f0-9-]{36}$/u.test(inspected.generation),
+  );
+  const captureDirectory = path.dirname(
+    artifactFile(directory, config.sampleId + "/capture/protocol.json"),
+  );
+  assert.deepEqual(
+    fs
+      .readdirSync(captureDirectory)
+      .filter(
+        (name) =>
+          name.endsWith(".ndjson") &&
+          !["ui.ndjson", "cdp-discovery.ndjson"].includes(name),
+      ),
+    [inspected.generation + ".ndjson"],
+    "multiple or missing VS Code generations",
+  );
+  const raw = parseAgentStream(
+    sampleFile("capture/" + inspected.generation + ".ndjson"),
+  );
+  assert.equal(raw.noise.count, 0);
+  assert.deepEqual(raw.events, protocol);
+  assert.deepEqual(
+    protocol.filter((r) => r.direction === "output").map((r) => r.event),
+    events,
+  );
+  assert.deepEqual(protocol.at(-1).event, {
+    code: 1,
+    signal: null,
+    stdoutDrained: true,
+  });
+  assert.deepEqual(sampleJson("capture/terminal.json").event, events.at(-2));
+  assert.equal(events.at(-1).subtype, "end");
+  assert.equal(
+    events.filter((e) => e.type === "token_usage").length,
+    config.modelTurns,
+  );
+}
+
 // Only the manual resume has both original operator artifacts. A terminal
 // event alone cannot distinguish a model interruption from a rejected draft.
-function verifyRejectedCliBudgetDraft(
-  directory,
-  delivery,
-  row,
-  receipt,
-  files,
-) {
+function verifyRejectedBudgetDraft(directory, delivery, row, receipt, files) {
   const native = delivery.samples[0];
-  const broker = row.brokerStatus;
-  const turns = delivery.executionBudgets?.modelTurns;
+  const ide = delivery.entry === "vscode";
+  const dialect = ide
+    ? "persistent-IDE-with-validated-session-end"
+    : "one-shot";
   assert.ok(
-    delivery.entry === "cli" &&
-      native.actualEntry === "cli" &&
-      delivery.modelTransport?.provider === "lk" &&
-      delivery.group === native.actualPlatform + "-cli" &&
-      native.generationPassed === false &&
-      row.generationPassed === false &&
-      native.failure === "iteration-budget-exhausted" &&
-      native.host?.passed === false &&
-      native.host.restartRequired === false &&
-      native.host.failure === null &&
-      !native.host.cleanupUnconfirmed &&
-      !native.host.cleanupFailure &&
+    row.generationPassed === false &&
       row.sourceScopePassed === true &&
       row.frozenSourceAssessment?.exact === true &&
       row.frozenSourceAssessment.contentVerified === true &&
-      row.generationAssessment?.dialect === "one-shot" &&
+      row.generationAssessment?.dialect === dialect &&
       row.generationAssessment.recoveryVerified === true &&
       row.setup?.pass === true &&
       row.candidateDelivery?.passed === true &&
@@ -126,11 +211,47 @@ function verifyRejectedCliBudgetDraft(
           t.total === t.passed &&
           t.failed === 0,
       ) &&
-      failedCandidateExecution(receipt, files),
+      failedCandidateExecution(receipt, files, { requireFailedTest: ide }),
     "no attributable candidate failure",
   );
   assert.deepEqual(row.host, native.host);
-  assert.deepEqual(broker, native.brokerStatus);
+  assert.deepEqual(row.brokerStatus, native.brokerStatus);
+  for (const { file, bytes } of files) {
+    const checked = row.candidateDelivery.files.find(
+      (entry) => entry.file === file,
+    );
+    assert.ok(
+      checked.changed === true && checked.bytes === bytes.length,
+      "independent delivery bytes differ",
+    );
+  }
+  const terminal = verifyNativeBudgetDelivery(directory, delivery, files);
+  assert.deepEqual(row.generationAssessment.terminal, terminal);
+}
+
+/** Validate the archived delivery independently of any checker verdict. */
+export function verifyNativeBudgetDelivery(directory, delivery, files) {
+  const native = delivery.samples[0],
+    broker = native.brokerStatus;
+  const ide = delivery.entry === "vscode",
+    turns = delivery.executionBudgets?.modelTurns;
+  assert.ok(
+    ["cli", "vscode"].includes(delivery.entry) &&
+      native.actualEntry === delivery.entry &&
+      delivery.modelTransport?.provider === "lk" &&
+      delivery.group === native.actualPlatform + "-" + delivery.entry &&
+      native.generationPassed === false &&
+      native.failure ===
+        (ide
+          ? VSCODE_BUDGET_FAILURE + "\niteration-budget-exhausted"
+          : "iteration-budget-exhausted") &&
+      native.host?.passed === false &&
+      native.host.restartRequired === ide &&
+      native.host.failure === (ide ? VSCODE_BUDGET_FAILURE : null) &&
+      !native.host.cleanupUnconfirmed &&
+      !native.host.cleanupFailure,
+    "unexpected native budget failure",
+  );
   assert.ok(
     Number.isSafeInteger(turns) &&
       turns > 0 &&
@@ -140,18 +261,19 @@ function verifyRejectedCliBudgetDraft(
       Number.isSafeInteger(broker.physicalRequestsStarted) &&
       broker.physicalRequestsStarted >= turns &&
       broker.physicalRequestsStarted <=
-        delivery.executionBudgets.physicalRequests &&
-      broker.usageCompleteRequests === broker.physicalRequestsStarted,
-    "unsettled CLI broker",
+        delivery.executionBudgets.physicalRequests,
+    "unsettled budget draft broker",
   );
 
   const sampleFile = (name) => read(directory, native.sampleId + "/" + name);
   const sampleJson = (name) => JSON.parse(sampleFile(name));
-  const processReceipt = sampleJson("commands/model.process.json");
+  const processReceipt = sampleJson(
+    ide ? "commands/host-ui.process.json" : "commands/model.process.json",
+  );
   const args = processReceipt.args;
   assert.ok(
     processReceipt.ok === false &&
-      processReceipt.exitCode === HEADLESS_EXIT_CODES.MAX_TURNS &&
+      processReceipt.exitCode === (ide ? 1 : HEADLESS_EXIT_CODES.MAX_TURNS) &&
       processReceipt.signal === null &&
       processReceipt.error === null &&
       processReceipt.timedOut === false &&
@@ -161,34 +283,41 @@ function verifyRejectedCliBudgetDraft(
       ["node", "node.exe"].includes(
         path.win32.basename(processReceipt.command),
       ) &&
-      Array.isArray(args) &&
-      args[1] === "agent" &&
-      args.includes("--ephemeral") &&
-      args.includes("--max-turns") &&
-      args[args.indexOf("--max-turns") + 1] === String(turns) &&
-      args.includes("--output-format") &&
-      args[args.indexOf("--output-format") + 1] === "stream-json",
-    "CLI process did not exit normally at its configured turn budget",
+      Array.isArray(args),
+    "host did not exit normally at its configured turn budget",
   );
-
   const stream = sampleFile("model-stream.ndjson");
-  assert.ok(
-    stream.equals(sampleFile("commands/model.stdout.log")),
-    "CLI stream differs from host stdout",
-  );
-  const terminal = verifyAgentTerminal(stream);
-  assert.deepEqual(terminal.failureCodes, ["result-is-error"]);
-  assert.deepEqual(row.generationAssessment.terminal, terminal);
   const { events } = parseAgentStream(stream);
   const init = events[0],
-    final = events.at(-1);
+    final = events.at(ide ? -2 : -1);
+  if (ide) {
+    verifyVscodeBudgetCapture(directory, sampleFile, args, delivery, events);
+  } else {
+    assert.ok(
+      args[1] === "agent" &&
+        args.includes("--ephemeral") &&
+        args.includes("--max-turns") &&
+        args[args.indexOf("--max-turns") + 1] === String(turns) &&
+        args.includes("--output-format") &&
+        args[args.indexOf("--output-format") + 1] === "stream-json" &&
+        init.max_turns === turns &&
+        final.num_turns === turns,
+      "CLI process did not exit normally at its configured turn budget",
+    );
+
+    assert.ok(
+      stream.equals(sampleFile("commands/model.stdout.log")),
+      "CLI stream differs from host stdout",
+    );
+  }
+  const terminal = verifyAgentTerminal(stream, { allowSessionEnd: ide });
+  assert.deepEqual(terminal.failureCodes, ["result-is-error"]);
   const budgetEvents = events.filter(
     (e) => e.type === "iteration_budget_exhausted",
   );
   assert.ok(
     init?.type === "system" &&
       init.subtype === "init" &&
-      init.max_turns === turns &&
       typeof init.session_id === "string" &&
       init.session_id.length > 0 &&
       final.session_id === init.session_id &&
@@ -198,13 +327,12 @@ function verifyRejectedCliBudgetDraft(
       terminal.usage &&
       final.subtype === "error_max_turns" &&
       final.is_error === true &&
-      final.num_turns === turns &&
       events.filter((event) => event.type === "model_response_summary")
         .length === turns &&
       final.budget_recovery?.reason === "turn_budget_exhausted" &&
       budgetEvents.length === 1 &&
       budgetEvents[0].budget === turns,
-    "CLI stream is missing its bound budget terminal",
+    "stream is missing its bound budget terminal",
   );
   const outstandingTools = new Map();
   for (const event of events) {
@@ -230,17 +358,19 @@ function verifyRejectedCliBudgetDraft(
   );
   const after = sampleJson("tree-after.json");
   for (const { file, digest, bytes } of files) {
-    const checked = row.candidateDelivery.files.find(
-      (entry) => entry.file === file,
-    );
-    assert.ok(
-      checked.changed === true && checked.bytes === bytes.length,
-      "independent delivery bytes differ",
-    );
     assert.equal(after[file]?.type, "file");
     assert.equal(after[file].digest, digest);
     assert.equal(after[file].bytes, bytes.length);
   }
+  verifyBudgetRequests(directory, delivery, sampleFile);
+  return terminal;
+}
+
+function verifyBudgetRequests(directory, delivery, sampleFile) {
+  const native = delivery.samples[0],
+    broker = native.brokerStatus;
+  const ide = delivery.entry === "vscode";
+  const sampleJson = (name) => JSON.parse(sampleFile(name));
   const receiptDirectory = path.dirname(
     artifactFile(directory, native.sampleId + "/broker/request-1.receipt.json"),
   );
@@ -251,12 +381,81 @@ function verifyRejectedCliBudgetDraft(
     broker.physicalRequestsStarted,
     "CLI broker request count does not match its receipts",
   );
+  let recoveredParent;
   for (let id = 1; id <= broker.physicalRequestsStarted; id++) {
     const attempt = sampleJson("broker/request-" + id + ".receipt.json");
+    assert.equal(attempt.id, id);
+    assert.equal(attempt.taskId, native.sampleId);
+    if (ide) {
+      const response = sampleFile("broker/response-" + id + ".sse");
+      assert.ok(
+        attempt.responseMode === "sse" &&
+          attempt.response?.status === 200 &&
+          attempt.response.storedSha256 === digest(response).slice(7) &&
+          attempt.response.storedBytes === response.length &&
+          attempt.response.originalSha256 === attempt.response.storedSha256 &&
+          attempt.response.originalBytes === response.length &&
+          attempt.response.sensitiveValueRedacted === false,
+        "unbound broker response",
+      );
+      const parseResponse = () =>
+        lkDiagnosticStreamUsage(response.toString("utf8"), {
+          max_tokens: delivery.executionBudgets.outputTokens,
+        });
+      if (attempt.errorCode) {
+        assert.ok(
+          !recoveredParent &&
+            attempt.retryOf === undefined &&
+            delivery.executionBudgets.providerRetries === 1 &&
+            attempt.errorCode === "DIAGNOSTIC_LK_PROVIDER_ERROR" &&
+            attempt.providerStreamError === "upstream_error" &&
+            attempt.usage === null &&
+            attempt.actualBilledCostUsd === null &&
+            attempt.tokenOnlyEstimateUsd === null,
+          "unresolved provider interruption",
+        );
+        assert.throws(parseResponse, (error) => {
+          assert.equal(error.message, attempt.errorCode);
+          assert.equal(error.providerStreamType, attempt.providerStreamError);
+          assert.deepEqual(
+            error.reportedUsage ?? null,
+            attempt.providerReportedUsage ?? null,
+          );
+          return true;
+        });
+        recoveredParent = id;
+        continue;
+      }
+      const retryOf =
+        recoveredParent && id === recoveredParent + 1
+          ? recoveredParent
+          : undefined;
+      assert.equal(attempt.retryOf, retryOf);
+      if (retryOf !== undefined) {
+        const dispatch = sampleJson("broker/request-" + id + ".dispatch.json");
+        assert.ok(
+          dispatch.id === id &&
+            dispatch.taskId === native.sampleId &&
+            dispatch.retryOf === retryOf &&
+            dispatch.responseMode === "sse",
+          "unbound replay dispatch",
+        );
+        for (const suffix of ["original", "effective"]) {
+          const body = (n) =>
+            sampleFile("broker/request-" + n + "." + suffix + ".json");
+          assert.ok(
+            body(id).equals(body(retryOf)),
+            "replay request differs from its parent",
+          );
+        }
+      }
+      const parsed = parseResponse();
+      assert.deepEqual(parsed.usage, attempt.usage);
+      assert.equal(parsed.finish, attempt.finish);
+      assert.ok(["tool_calls", "stop"].includes(parsed.finish));
+    }
     assert.ok(
-      attempt.id === id &&
-        attempt.taskId === native.sampleId &&
-        !attempt.errorCode &&
+      !attempt.errorCode &&
         attempt.response?.status >= 200 &&
         attempt.response.status < 300 &&
         Number.isSafeInteger(attempt.usage?.prompt_tokens) &&
@@ -264,6 +463,21 @@ function verifyRejectedCliBudgetDraft(
         Number.isSafeInteger(attempt.usage.completion_tokens) &&
         attempt.usage.completion_tokens >= 0,
       "CLI broker receipt is missing settled usage",
+    );
+  }
+  assert.equal(
+    broker.usageCompleteRequests,
+    broker.physicalRequestsStarted - (recoveredParent ? 1 : 0),
+  );
+  if (ide) {
+    assert.ok(
+      !recoveredParent || recoveredParent < broker.physicalRequestsStarted,
+      "missing successful replay",
+    );
+    assert.equal(broker.recoveredRequests ?? 0, recoveredParent ? 1 : 0);
+    assert.equal(
+      broker.usageCompleteRequests,
+      delivery.executionBudgets.modelTurns,
     );
   }
 }
@@ -453,9 +667,12 @@ export function testedDraft({
     JSON.parse(read(acceptanceDir, `${sample.id}/result.json`)),
   );
   const receipt = rejectedCheckReceipt(acceptanceDir, row);
-  const alreadyEligible = receipt && repairableCandidate(row, receipt);
+  const needsVscodeProof = delivery.entry === "vscode" && !row.generationPassed;
+  const alreadyEligible =
+    receipt && !needsVscodeProof && repairableCandidate(row, receipt);
   assert.ok(
-    alreadyEligible || (receipt && delivery.entry === "cli"),
+    alreadyEligible ||
+      (receipt && (delivery.entry === "cli" || needsVscodeProof)),
     "no attributable candidate failure",
   );
   const before = JSON.parse(read(deliveryDir, `${sample.id}/tree-before.json`));
@@ -470,7 +687,7 @@ export function testedDraft({
     row.candidateDelivery.files.map((f) => [f.file, f.candidateDigest]),
   );
   if (!alreadyEligible)
-    verifyRejectedCliBudgetDraft(deliveryDir, delivery, row, receipt, files);
+    verifyRejectedBudgetDraft(deliveryDir, delivery, row, receipt, files);
   const { failure } = receipt;
   // Only failures on the unchanged, public source carry test output. A hidden
   // control releases a verdict, never its name, source, or process output.

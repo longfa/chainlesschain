@@ -307,182 +307,549 @@ test("only the independently executed budget checkpoint can seed a remaining cor
     false,
   );
 });
-test("manual CLI correction requires both the budget-exhausted process and independent rejection of the same bytes", (t) => {
-  function arrange(change = () => {}) {
-    const { save, row, candidate, options } = fixture(t, "candidate", "cli");
-    const load = (dir, p = "summary.json") =>
-      JSON.parse(fs.readFileSync(path.join(dir, p)));
-    const delivery = load(options.deliveryDir),
-      acceptance = load(options.acceptanceDir);
-    const session = "headless-fixture",
-      model = "frozen-model",
-      turns = 1;
-    const events = [
+function vscodeBudgetFixture({
+  events,
+  row,
+  delivery,
+  processReceipt,
+  execution,
+  candidate,
+}) {
+  execution.stdout = JSON.stringify({
+    testResults: [
       {
-        type: "system",
-        subtype: "init",
-        session_id: session,
-        max_turns: turns,
-        model,
-        provider: "custom",
+        status: "failed",
+        name: "/workspace/" + candidate.file,
+        assertionResults: [{ status: "failed" }],
       },
-      { type: "model_response_summary" },
-      { type: "iteration_budget_exhausted", budget: turns },
-      {
-        type: "result",
-        subtype: "error_max_turns",
-        is_error: true,
-        session_id: session,
-        num_turns: turns,
-        usage: {
-          input_tokens: 10,
-          output_tokens: 2,
-          cache_read_input_tokens: 0,
-          cache_creation_input_tokens: 0,
-        },
-        budget_recovery: {
-          reason: "turn_budget_exhausted",
-          can_resume: false,
-          saved_files: [{ path: candidate.file, digest: candidate.digest }],
-        },
-      },
-    ];
-    const processReceipt = {
-      command: "/bin/node",
-      args: [
-        "bin/chainlesschain.js",
-        "agent",
-        "--max-turns",
-        "1",
-        "--output-format",
-        "stream-json",
-        "--ephemeral",
-      ],
-      ok: false,
-      exitCode: 3,
-      signal: null,
-      error: null,
-      timedOut: false,
-      aborted: false,
-      outputLimit: false,
-    };
-    const request = {
+    ],
+  });
+  const prompt = "Add the requested test.",
+    client = "webview-message";
+  const model = "gpt-6.2-sol",
+    session = "panel-session",
+    trace = "host-trace";
+  const native = delivery.samples[0],
+    generation = "53de6d39-db36-48f2-b9b0-56bfbcdef562";
+  const config = {
+    prompt,
+    sampleId: row.sampleId,
+    provider: "custom",
+    permissionMode: "acceptEdits",
+    model,
+    modelTurns: 1,
+  };
+  delivery.entry = native.actualEntry = "vscode";
+  delivery.modelTransport.model = model;
+  Object.assign(delivery.executionBudgets, {
+    providerRetries: 1,
+    outputTokens: 10240,
+  });
+  const failure =
+    "CLI model task failed: error_max_turns (iteration budget exhausted)";
+  Object.assign(native.host, { failure, restartRequired: true });
+  native.failure = failure + "\niteration-budget-exhausted";
+  Object.assign(native.brokerStatus, {
+    physicalRequestsStarted: 2,
+    recoveredRequests: 1,
+  });
+  const final = events.at(-1);
+  delete final.num_turns;
+  delete events[0].max_turns;
+  Object.assign(events[0], {
+    session_id: session,
+    model,
+    permission_mode: "acceptEdits",
+    input_receipts: { version: 1 },
+  });
+  events.splice(1, 0, {
+    type: "system",
+    subtype: "input_accepted",
+    client_message_id: client,
+    receipt: {
+      duplicate: false,
+      sessionId: session,
+      clientMessageId: client,
+      eventHash: hash("receipt").slice(7),
+      inputDigest: hash(
+        JSON.stringify({
+          text: prompt,
+          images: [],
+          llm: null,
+          worklogSessionId: null,
+        }),
+      ).slice(7),
+    },
+  });
+  events.splice(3, 0, { type: "token_usage" });
+  Object.assign(final, {
+    session_id: session,
+    trace_id: trace,
+    seq: 8,
+    turn: 1,
+  });
+  final.budget_recovery.can_resume = true;
+  events.push({
+    type: "system",
+    subtype: "end",
+    session_id: session,
+    trace_id: trace,
+    seq: 9,
+    turns: 1,
+  });
+  const stream = (entries) =>
+    entries.map((e) => JSON.stringify(e)).join("\n") + "\n";
+  const records = events.map((event) => ({ direction: "output", event }));
+  records.splice(1, 0, {
+    direction: "input",
+    event: { type: "user", text: prompt, client_message_id: client },
+  });
+  records.push({
+    direction: "exit",
+    event: { code: 1, signal: null, stdoutDrained: true },
+  });
+  const protocol = records.map((r, i) => ({
+    ...r,
+    generation,
+    sequence: i + 1,
+    at: "2026-01-01T00:00:00Z",
+    schema: "chainlesschain.ide-protocol-record/v1",
+  }));
+  row.generationAssessment.dialect =
+    "persistent-IDE-with-validated-session-end";
+  row.generationAssessment.terminal = verifyAgentTerminal(stream(events), {
+    allowSessionEnd: true,
+  });
+  Object.assign(processReceipt, {
+    exitCode: 1,
+    args: [
+      "/repo/packages/vscode-extension/test/extension-host/verify01-run.cjs",
+      "--config",
+      "/tmp/host-config.json",
+      "--config-digest",
+      hash(JSON.stringify(config)),
+      "--vsix",
+      "/tmp/public.vsix",
+      "--vsix-digest",
+      hash("VSIX"),
+      "--confirm-live",
+    ],
+  });
+  const usage = { prompt_tokens: 10, completion_tokens: 2, total_tokens: 12 };
+  const providerReportedUsage = {
+    prompt_tokens: 10,
+    completion_tokens: 0,
+    total_tokens: 10,
+  };
+  const sse = (...frames) =>
+    frames.map((frame) => "data: " + JSON.stringify(frame) + "\n\n").join("") +
+    "data: [DONE]\n\n";
+  const parentWire = sse(
+    {
+      type: "proxy.upstream_error",
+      req_id: "request",
+      message: "socket hang up",
+    },
+    { model, choices: [], usage: providerReportedUsage },
+  );
+  const childWire = sse({
+    model,
+    choices: [{ index: 0, finish_reason: "stop" }],
+    usage,
+  });
+  const receipt = (id, wire) => ({
+    id,
+    taskId: row.sampleId,
+    responseMode: "sse",
+    response: {
+      status: 200,
+      storedSha256: hash(wire).slice(7),
+      originalSha256: hash(wire).slice(7),
+      storedBytes: Buffer.byteLength(wire),
+      originalBytes: Buffer.byteLength(wire),
+      sensitiveValueRedacted: false,
+    },
+  });
+  return {
+    "host-config.json": config,
+    "prompt.txt": prompt,
+    "commands/host-ui.process.json": processReceipt,
+    "capture/driver-initial.failure.json": {
+      schema: "cc-ide-host-driver-failure/v1",
+      phase: "initial",
+      error: { message: failure },
+    },
+    "capture/protocol.json": protocol,
+    ["capture/" + generation + ".ndjson"]: stream(protocol),
+    "capture/terminal.json": { event: final },
+    "broker/request-1.receipt.json": {
+      ...receipt(1, parentWire),
+      errorCode: "DIAGNOSTIC_LK_PROVIDER_ERROR",
+      providerStreamError: "upstream_error",
+      providerReportedUsage,
+      usage: null,
+      actualBilledCostUsd: null,
+      tokenOnlyEstimateUsd: null,
+    },
+    "broker/request-2.receipt.json": {
+      ...receipt(2, childWire),
+      errorCode: null,
+      retryOf: 1,
+      usage,
+      finish: "stop",
+    },
+    "broker/request-2.dispatch.json": {
+      id: 2,
       taskId: row.sampleId,
-      id: 1,
-      errorCode: null,
-      response: { status: 200 },
-      usage: { prompt_tokens: 10, completion_tokens: 2 },
-    };
-    const stream = (records) =>
-      records.map((e) => JSON.stringify(e)).join("\n") + "\n";
-    const after = {
-      [candidate.file]: {
-        type: "file",
-        bytes: candidate.bytes,
-        digest: candidate.digest,
+      retryOf: 1,
+      responseMode: "sse",
+    },
+    "broker/response-1.sse": parentWire,
+    "broker/response-2.sse": childWire,
+    "broker/request-1.original.json": { model },
+    "broker/request-2.original.json": { model },
+    "broker/request-1.effective.json": { model },
+    "broker/request-2.effective.json": { model },
+  };
+}
+
+function arrangeBudgetDraft(t, change = () => {}, entry = "cli") {
+  const { save, row, candidate, options } = fixture(t, "candidate", entry);
+  const load = (dir, p = "summary.json") =>
+    JSON.parse(fs.readFileSync(path.join(dir, p)));
+  const delivery = load(options.deliveryDir),
+    acceptance = load(options.acceptanceDir);
+  const session = "headless-fixture",
+    model = "frozen-model",
+    turns = 1;
+  const events = [
+    {
+      type: "system",
+      subtype: "init",
+      session_id: session,
+      max_turns: turns,
+      model,
+      provider: "custom",
+    },
+    { type: "model_response_summary" },
+    { type: "iteration_budget_exhausted", budget: turns },
+    {
+      type: "result",
+      subtype: "error_max_turns",
+      is_error: true,
+      session_id: session,
+      num_turns: turns,
+      usage: {
+        input_tokens: 10,
+        output_tokens: 2,
+        cache_read_input_tokens: 0,
+        cache_creation_input_tokens: 0,
       },
-    };
-    Object.assign(delivery, {
-      entry: "cli",
-      executionBudgets: { modelTurns: turns, physicalRequests: 2 },
-      modelTransport: { provider: "lk", runtimeProvider: "custom", model },
-    });
-    const host = { passed: false, restartRequired: false, failure: null };
-    const brokerStatus = {
-      passed: true,
-      poisoned: null,
-      errorCode: null,
-      physicalRequestsStarted: 1,
-      usageCompleteRequests: 1,
-    };
-    Object.assign(delivery.samples[0], {
-      actualEntry: "cli",
-      actualPlatform: "darwin",
-      generationPassed: false,
-      failure: "iteration-budget-exhausted",
-      host,
-      brokerStatus,
-    });
-    Object.assign(row, {
-      generationPassed: false,
-      candidateAcceptancePassed: false,
-      host,
-      brokerStatus,
-      generationAssessment: {
-        dialect: "one-shot",
-        recoveryVerified: true,
-        terminal: verifyAgentTerminal(stream(events)),
+      budget_recovery: {
+        reason: "turn_budget_exhausted",
+        can_resume: false,
+        saved_files: [{ path: candidate.file, digest: candidate.digest }],
       },
-      frozenSourceAssessment: { exact: true, contentVerified: true },
-    });
-    row.candidateDelivery.passed = true;
-    Object.assign(row.candidateDelivery.files[0], {
+    },
+  ];
+  const processReceipt = {
+    command: "/bin/node",
+    args: [
+      "bin/chainlesschain.js",
+      "agent",
+      "--max-turns",
+      "1",
+      "--output-format",
+      "stream-json",
+      "--ephemeral",
+    ],
+    ok: false,
+    exitCode: 3,
+    signal: null,
+    error: null,
+    timedOut: false,
+    aborted: false,
+    outputLimit: false,
+  };
+  const request = {
+    taskId: row.sampleId,
+    id: 1,
+    errorCode: null,
+    response: { status: 200 },
+    usage: { prompt_tokens: 10, completion_tokens: 2 },
+  };
+  const stream = (records) =>
+    records.map((e) => JSON.stringify(e)).join("\n") + "\n";
+  const after = {
+    [candidate.file]: {
+      type: "file",
       bytes: candidate.bytes,
-      changed: true,
-    });
-    const receipt = load(options.acceptanceDir, row.check.receiptPath);
-    const execution = {
-      setup: false,
-      exitCode: 1,
-      signal: null,
-      error: null,
-      stdout: JSON.stringify({
-        testResults: [
-          { status: "failed", name: "/workspace/" + candidate.file },
-        ],
-      }),
-    };
-    Object.assign(receipt, {
-      isolation: "docker",
-      tests: [{ kind: "baseline", total: 2, passed: 2, failed: 0 }],
-      executions: [execution],
-    });
-    const setup = { taskId: row.taskId, stage: "setup", pass: true };
-    row.setup.receiptPath = "pack/setup.json";
-    const capture = { stdout: stream(events) };
-    change({
-      events,
-      processReceipt,
-      request,
-      after,
-      delivery,
-      acceptance,
-      row,
-      receipt,
-      execution,
-      capture,
-      candidate,
-      setup,
-    });
-    for (const [file, value] of Object.entries({
-      "commands/model.process.json": processReceipt,
-      "commands/model.stdout.log": capture.stdout,
-      "model-stream.ndjson": stream(events),
-      "broker/request-1.receipt.json": request,
-      "tree-after.json": after,
-    })) {
-      save(options.deliveryDir, row.sampleId + "/" + file, value);
-    }
-    row.check.receiptDigest = save(
-      options.acceptanceDir,
-      row.check.receiptPath,
-      receipt,
-    );
-    row.setup.receiptDigest = save(
-      options.acceptanceDir,
-      row.setup.receiptPath,
-      setup,
-    );
-    acceptance.samples = [row];
-    acceptance.sourceSummaryDigest = save(
-      options.deliveryDir,
-      "summary.json",
-      delivery,
-    );
-    save(options.acceptanceDir, row.sampleId + "/result.json", row);
-    save(options.acceptanceDir, "summary.json", acceptance);
-    return { options, acceptance, candidate };
+      digest: candidate.digest,
+    },
+  };
+  Object.assign(delivery, {
+    entry: "cli",
+    executionBudgets: { modelTurns: turns, physicalRequests: 2 },
+    modelTransport: { provider: "lk", runtimeProvider: "custom", model },
+  });
+  const host = { passed: false, restartRequired: false, failure: null };
+  const brokerStatus = {
+    passed: true,
+    poisoned: null,
+    errorCode: null,
+    physicalRequestsStarted: 1,
+    usageCompleteRequests: 1,
+  };
+  Object.assign(delivery.samples[0], {
+    actualEntry: "cli",
+    actualPlatform: "darwin",
+    generationPassed: false,
+    failure: "iteration-budget-exhausted",
+    host,
+    brokerStatus,
+  });
+  Object.assign(row, {
+    generationPassed: false,
+    candidateAcceptancePassed: false,
+    host,
+    brokerStatus,
+    generationAssessment: {
+      dialect: "one-shot",
+      recoveryVerified: true,
+      terminal: verifyAgentTerminal(stream(events)),
+    },
+    frozenSourceAssessment: { exact: true, contentVerified: true },
+  });
+  row.candidateDelivery.passed = true;
+  Object.assign(row.candidateDelivery.files[0], {
+    bytes: candidate.bytes,
+    changed: true,
+  });
+  const receipt = load(options.acceptanceDir, row.check.receiptPath);
+  const execution = {
+    setup: false,
+    exitCode: 1,
+    signal: null,
+    error: null,
+    stdout: JSON.stringify({
+      testResults: [{ status: "failed", name: "/workspace/" + candidate.file }],
+    }),
+  };
+  Object.assign(receipt, {
+    isolation: "docker",
+    tests: [{ kind: "baseline", total: 2, passed: 2, failed: 0 }],
+    executions: [execution],
+  });
+  const setup = { taskId: row.taskId, stage: "setup", pass: true };
+  row.setup.receiptPath = "pack/setup.json";
+  const capture = { stdout: stream(events) };
+  const evidence = {
+    events,
+    processReceipt,
+    request,
+    after,
+    delivery,
+    acceptance,
+    row,
+    receipt,
+    execution,
+    capture,
+    candidate,
+    setup,
+  };
+  const nativeFiles = entry === "vscode" ? vscodeBudgetFixture(evidence) : {};
+  change({ ...evidence, nativeFiles });
+  for (const [file, value] of Object.entries({
+    "commands/model.process.json": processReceipt,
+    "commands/model.stdout.log": capture.stdout,
+    "model-stream.ndjson": stream(events),
+    "broker/request-1.receipt.json": request,
+    "tree-after.json": after,
+    ...nativeFiles,
+  })) {
+    save(options.deliveryDir, row.sampleId + "/" + file, value);
   }
+  row.check.receiptDigest = save(
+    options.acceptanceDir,
+    row.check.receiptPath,
+    receipt,
+  );
+  row.setup.receiptDigest = save(
+    options.acceptanceDir,
+    row.setup.receiptPath,
+    setup,
+  );
+  acceptance.samples = [row];
+  acceptance.sourceSummaryDigest = save(
+    options.deliveryDir,
+    "summary.json",
+    delivery,
+  );
+  save(options.acceptanceDir, row.sampleId + "/result.json", row);
+  save(options.acceptanceDir, "summary.json", acceptance);
+  return { options, acceptance, candidate };
+}
+
+test("manual VS Code correction binds the exited IDE session and resolved retry to the independently rejected candidate", (t) => {
+  const arrange = (change) => arrangeBudgetDraft(t, change, "vscode");
+  const { options, acceptance, candidate } = arrange();
+  assert.equal(
+    canContinueRejectedDraft(options.acceptanceDir, acceptance, 1),
+    false,
+  );
+  assert.deepEqual(testedDraft(options).evidence.files, [
+    { file: candidate.file, digest: candidate.digest },
+  ]);
+  const clean = arrange(({ nativeFiles: f, row }) => {
+    const good = f["broker/request-2.receipt.json"];
+    delete good.retryOf;
+    f["broker/request-1.receipt.json"] = { ...good, id: 1 };
+    f["broker/response-1.sse"] = f["broker/response-2.sse"];
+    delete f["broker/request-2.receipt.json"];
+    Object.assign(row.brokerStatus, {
+      physicalRequestsStarted: 1,
+      recoveredRequests: 0,
+    });
+  });
+  assert.deepEqual(testedDraft(clean.options).evidence.files, [
+    { file: candidate.file, digest: candidate.digest },
+  ]);
+  for (const [name, change] of [
+    [
+      "receipt-only terminal",
+      ({ nativeFiles: f }) => f["capture/protocol.json"].splice(-3, 1),
+    ],
+    [
+      "raw capture mismatch",
+      ({ nativeFiles: f }) =>
+        (f[Object.keys(f).find((k) => k.endsWith(".ndjson"))] = "{}\n"),
+    ],
+    [
+      "additional generation",
+      ({ nativeFiles: f }) => (f["capture/second.ndjson"] = "{}\n"),
+    ],
+    [
+      "synthetic host stage",
+      ({ nativeFiles: f }) =>
+        (f["capture/driver-initial.failure.json"].error.message = "timeout"),
+    ],
+    [
+      "rewritten prompt",
+      ({ nativeFiles: f }) => (f["prompt.txt"] = "different"),
+    ],
+    [
+      "unbound config",
+      ({ nativeFiles: f }) => (f["host-config.json"].modelTurns = 3),
+    ],
+    [
+      "undrained exit",
+      ({ nativeFiles: f }) =>
+        (f["capture/protocol.json"].at(-1).event.stdoutDrained = false),
+    ],
+    ["wrong child exit", ({ processReceipt: p }) => (p.timedOut = true)],
+    [
+      "stale candidate terminal",
+      ({ nativeFiles: f }) =>
+        (f["capture/terminal.json"] = { event: { subtype: "success" } }),
+    ],
+    [
+      "poisoned broker",
+      ({ row }) =>
+        (row.brokerStatus.poisoned = "DIAGNOSTIC_LK_INCOMPLETE_STREAM"),
+    ],
+    [
+      "retry not allowed",
+      ({ delivery }) => (delivery.executionBudgets.providerRetries = 0),
+    ],
+    [
+      "request budget exceeded",
+      ({ delivery }) => (delivery.executionBudgets.physicalRequests = 1),
+    ],
+    [
+      "missing real recovery",
+      ({ nativeFiles: f }) => delete f["broker/request-2.receipt.json"].retryOf,
+    ],
+    [
+      "retry dispatch has different parent",
+      ({ nativeFiles: f }) => (f["broker/request-2.dispatch.json"].retryOf = 9),
+    ],
+    [
+      "retry payload mismatch",
+      ({ nativeFiles: f }) =>
+        (f["broker/request-2.effective.json"] = { different: true }),
+    ],
+    [
+      "arbitrary transport error",
+      ({ nativeFiles: f }) =>
+        (f["broker/request-1.receipt.json"].errorCode =
+          "DIAGNOSTIC_TIMEOUT_USAGE_UNKNOWN"),
+    ],
+    [
+      "invented usage",
+      ({ nativeFiles: f }) =>
+        (f["broker/request-1.receipt.json"].usage = {
+          prompt_tokens: 0,
+          completion_tokens: 0,
+        }),
+    ],
+    [
+      "invented cost",
+      ({ nativeFiles: f }) =>
+        (f["broker/request-1.receipt.json"].actualBilledCostUsd = 0),
+    ],
+    [
+      "unsettled last request",
+      ({ nativeFiles: f }) => (f["broker/request-2.receipt.json"].usage = null),
+    ],
+    [
+      "wrong wire bytes",
+      ({ nativeFiles: f }) =>
+        (f["broker/response-1.sse"] = f["broker/response-2.sse"]),
+    ],
+    [
+      "source unverified",
+      ({ row }) => (row.frozenSourceAssessment.contentVerified = false),
+    ],
+    [
+      "no actual candidate execution",
+      ({ receipt }) => (receipt.executions = []),
+    ],
+    [
+      "failed suite without a failed test",
+      ({ execution, candidate }) => {
+        execution.stdout = JSON.stringify({
+          testResults: [
+            {
+              name: "/workspace/" + candidate.file,
+              status: "failed",
+              assertionResults: [],
+            },
+          ],
+        });
+      },
+    ],
+    [
+      "different saved candidate",
+      ({ after, candidate }) => {
+        after[candidate.file].digest = hash("later draft");
+      },
+    ],
+    ["candidate already accepted", ({ row }) => (row.check.pass = true)],
+    [
+      "corrections exhausted",
+      ({ delivery, acceptance }) => {
+        delivery.verifiedRepair = acceptance.verifiedRepair = true;
+        delivery.repairRound = acceptance.repairRound = 2;
+      },
+    ],
+  ]) {
+    const changed = arrange(change);
+    assert.throws(() => testedDraft(changed.options), undefined, name);
+  }
+});
+
+test("manual CLI correction requires both the budget-exhausted process and independent rejection of the same bytes", (t) => {
+  const arrange = (change) => arrangeBudgetDraft(t, change);
   const { options, acceptance, candidate } = arrange();
   assert.equal(
     canContinueRejectedDraft(options.acceptanceDir, acceptance, 1),
