@@ -4,7 +4,7 @@
 
 CLI **0.166.185** 已在 npm 公开。独立回读确认公开安装包与正式制品字节一致，签名溯源与发布提交匹配。Open VSX **0.37.221** 已上架，公开下载与正式 VSIX 字节一致。 [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.185) · [npm 独立回读](https://github.com/longfa/chainlesschain/actions/runs/48895043949/artifacts/16579349458) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.221)
 
-Open VSX **0.37.221** 和 JetBrains **0.4.235** 均推荐 CLI `0.166.185`。JetBrains **0.4.235** 已上传 Marketplace，等待商店公开列出和提供下载。上一公开版本为 **0.4.234**。 [JetBrains 发布](https://github.com/longfa/chainlesschain/actions/runs/48895170069) · [上一版公开下载](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1235465)
+Open VSX **0.37.221** 和 JetBrains **0.4.235** 均推荐 CLI `0.166.185`。JetBrains **0.4.235** 已在 Marketplace 上架，公开下载中的插件文件与正式制品内容一致。 [JetBrains 下载](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1235884) · [JetBrains 发布](https://github.com/longfa/chainlesschain/actions/runs/48895170069)
 
 ## 使用示例
 

@@ -4,7 +4,7 @@ const { lang = "zh" } = Astro.props;
 const english = lang === "en";
 const lk = releaseStatus.lkChannel;
 const solCoverage = releaseStatus.solTaskCoverage;
-const paidRetest = releaseStatus.verify01PaidRetest;
+const publicRetest = releaseStatus.verify01PublicRetest;
 const prereleaseRetest = releaseStatus.verify01PrereleaseRetest;
 const showJetBrainsCandidate =
   releaseStatus.jetBrainsCandidateVersion !== releaseStatus.jetBrainsMarketplaceVersion;
@@ -105,9 +105,9 @@ const items = english
     </p>
     <p class="mt-3 text-sm text-muted">
       {english
-        ? `CLI ${paidRetest.cliVersion} passed ${paidRetest.strictAccepted}/${paidRetest.total} in the VERIFY01 campaign after the substitute-host runs. Independent first runs passed ${paidRetest.firstRunAccepted}/${paidRetest.firstRunTotal}. Of the samples planned for macOS, ${paidRetest.linuxSubstitutes} ran on Linux and ${paidRetest.windowsSubstitutes} on Windows. Among the ${paidRetest.matchedHostTotal} samples with the same platform and entry point, passes changed from ${paidRetest.matchedHostPreviousAccepted} to ${paidRetest.matchedHostAccepted}.`
-        : `CLI ${paidRetest.cliVersion} 的 VERIFY01 36+9 合并替代宿主补跑后通过 ${paidRetest.strictAccepted}/${paidRetest.total}。独立首次运行通过 ${paidRetest.firstRunAccepted}/${paidRetest.firstRunTotal}。原计划在 macOS 执行的样本中，${paidRetest.linuxSubstitutes} 项在 Linux 运行，${paidRetest.windowsSubstitutes} 项在 Windows 运行。两轮实际平台和入口一致的 ${paidRetest.matchedHostTotal} 项中，通过数从 ${paidRetest.matchedHostPreviousAccepted} 变为 ${paidRetest.matchedHostAccepted}。`}
-      <a class="text-ember hover:underline" href={paidRetest.reportUrl}>{english ? "Sample results ↗" : "逐项结果 ↗"}</a>
+        ? `The latest complete VERIFY01 36+9 run used public CLI ${publicRetest.cliVersion}. Strict acceptance passed ${publicRetest.strictAccepted}/${publicRetest.total}, including ${publicRetest.maintenanceAccepted}/${publicRetest.maintenanceTotal} maintenance tasks and ${publicRetest.firstRunAccepted}/${publicRetest.firstRunTotal} independent first runs. Linux provided functional coverage for one sample scheduled on macOS. The full CLI ${releaseStatus.recommendedCliVersion} run is pending.`
+        : `最近一次完整 VERIFY01 36+9 实测使用公开版 CLI ${publicRetest.cliVersion}，严格通过 ${publicRetest.strictAccepted}/${publicRetest.total}，其中维护任务 ${publicRetest.maintenanceAccepted}/${publicRetest.maintenanceTotal}，独立首次安装 ${publicRetest.firstRunAccepted}/${publicRetest.firstRunTotal}。一项原定在 macOS 执行的样本由 Linux 功能补测。CLI ${releaseStatus.recommendedCliVersion} 全量实测待完成。`}
+      <a class="text-ember hover:underline" href={publicRetest.reportUrl}>{english ? "Sample results ↗" : "逐项结果 ↗"}</a>
     </p>
     <p class="mt-3 text-sm text-muted">
       {english
@@ -116,8 +116,8 @@ const items = english
       <a class="text-ember hover:underline" href={prereleaseRetest.evidence}>{english ? "Prerelease evidence ↗" : "预发布评测记录 ↗"}</a>
     </p>
     <p class="mt-3 text-sm text-muted">
-      {english ? releaseStatus.sourceMainStatus : "所选 LK 模型不可用时，CLI Agent 可尝试同系列的候补模型，并按每次请求实际使用的模型分别记录用量。"}
-      <a class="text-ember hover:underline" href={paidRetest.reportUrl}>{english ? "Failure analysis ↗" : "失败复盘 ↗"}</a>
+      {english ? releaseStatus.sourceMainStatus : "CLI 报告后台命令失败、退出码和可分页读取的输出，两个 IDE 插件在聊天面板显示失败信息。VERIFY01 可将失败草稿交回原入口修正一次，再独立验收。"}
+      <a class="text-ember hover:underline" href={publicRetest.repairUrl}>{english ? "Failure analysis ↗" : "失败复盘 ↗"}</a>
     </p>
     <p class="mt-3 text-sm text-muted">
       {english
@@ -126,7 +126,7 @@ const items = english
     </p>
     <div class="mt-6 flex flex-wrap gap-4">
       <a class="btn-ghost" href={`https://open-vsx.org/api/chainlesschain/chainlesschain-ide/${releaseStatus.openVsxVersion}/file/chainlesschain.chainlesschain-ide-${releaseStatus.openVsxVersion}.vsix`}>{english ? "Download VSIX" : "下载 VSIX"} {releaseStatus.openVsxVersion} ↗</a>
-      <a class="btn-ghost" href="https://plugins.jetbrains.com/plugin/32208-chainlesschain-ide-bridge/versions">{english ? "JetBrains public versions" : "JetBrains 公开版本"} ↗</a>
+      <a class="btn-ghost" href={`https://plugins.jetbrains.com/plugin/download?rel=true&updateId=${releaseStatus.jetBrainsUpdateId}`}>{english ? "Download JetBrains plugin" : "下载 JetBrains 插件"} {releaseStatus.jetBrainsMarketplaceVersion} ↗</a>
       {jetBrainsPending && <a class="btn-ghost" href={releaseStatus.jetBrainsCandidateArtifactsUrl}>{english ? "Official pending-review build" : "官方待审构建"} {releaseStatus.jetBrainsCandidateVersion} ↗</a>}
       <a class="btn-ghost" href={releaseStatus.upgradeGuide}>{english ? "Upgrade guide ↗" : "升级指南 ↗"}</a>
       <a class="btn-ghost" href={releaseStatus.evolutionConfigurationGuide}>{english ? "Self-evolution settings ↗" : "自进化开关配置 ↗"}</a>

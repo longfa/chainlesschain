@@ -2,7 +2,7 @@
 
 ## CLI 0.166.185 and IDE pairing
 
-This package is **0.166.185**. Install it with `npm i -g chainlesschain@0.166.185 --registry https://registry.npmjs.org`, restart the host, and run `cc doctor`. The matching extensions are Open VSX **0.37.221** and JetBrains **0.4.235**. IDE publication follows npm readback.
+This package is **0.166.185**. Install it with `npm i -g chainlesschain@0.166.185 --registry https://registry.npmjs.org`, restart the host, and run `cc doctor`. The matching extensions Open VSX **0.37.221** and JetBrains **0.4.235** are public and their downloads have been verified. [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.221) · [JetBrains](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1235884)
 
 The CLI reports background command failures with exit information and paginated output. Both paired IDEs show failed command details in chat. Opted-in VERIFY01 sessions can check saved drafts earlier and return a rejected candidate to its originating host for one correction and an independent recheck. Automatic promotion remains on hold under **NOT_PAID_READY / NOT_ADMITTED / HOLD**. [VERIFY01 replay](https://github.com/longfa/chainlesschain/blob/main/docs/research/cli/verify01-lk-public184-20261211/repair-20261212.md)
 

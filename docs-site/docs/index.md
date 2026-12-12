@@ -4,7 +4,7 @@ layout: home
 hero:
   name: ChainlessChain
   text: 去中心化个人 AI 管理平台
-  tagline: "CLI 0.166.185 已公开"
+  tagline: "CLI 0.166.185 与配套 IDE 插件已公开"
   image:
     src: /logo.png
     alt: ChainlessChain Logo
@@ -102,7 +102,7 @@ features:
 
 ## 当前公开版本（2026-12-12）
 
-CLI **0.166.185** 已公开并完成下载核验。使用 LK 时，CLI Agent 可在所选模型不可用时自动尝试同系列的候补模型。 [升级指南与商店状态](/chainlesschain/cli-ide-update-2026-12-12-185)
+CLI **0.166.185**、Open VSX **0.37.221** 和 JetBrains **0.4.235** 已公开并完成下载核验。CLI 和两个 IDE 插件现在都会显示后台命令的失败信息。 [升级指南与商店状态](/chainlesschain/cli-ide-update-2026-12-12-185)
 
 VERIFY01 在 CLI **0.166.182** 上合并替代宿主补跑后通过 **27/45**，正式任务 **24/36**，独立首次运行 **3/9**。 [逐项结果](https://github.com/longfa/chainlesschain/blob/06ea303477d5137af69ef0e220107214ffd95812/docs/research/cli/verify01-lk-public182-20261209/failure-summary.md)
 

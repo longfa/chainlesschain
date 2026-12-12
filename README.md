@@ -2,7 +2,7 @@
 
 ## 当前 CLI / IDE 公开版本
 
-CLI **0.166.185** 已公开并完成下载核验。运行 `npm i -g chainlesschain@0.166.185 --registry https://registry.npmjs.org`，重启宿主后执行 `cc doctor`。配套的 Open VSX **0.37.221** 和 JetBrains **0.4.235** 的商店状态见升级指南。 [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.185) · [用户升级指南](docs-site/docs/chainlesschain/cli-ide-update-2026-12-12-185.md)
+CLI **0.166.185**、Open VSX **0.37.221** 和 JetBrains **0.4.235** 已公开并完成下载核验。运行 `npm i -g chainlesschain@0.166.185 --registry https://registry.npmjs.org`，重启宿主后执行 `cc doctor`。CLI 现在会报告后台命令失败，两个 IDE 插件会显示退出信息和关键输出。 [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.185) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.221) · [JetBrains](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1235884) · [用户升级指南](docs-site/docs/chainlesschain/cli-ide-update-2026-12-12-185.md) · [运行时设计](docs/design/release-runtime-update-2026-12-12-185.md)
 
 使用 LK 时，CLI Agent 可在模型不可用时自动尝试同系列候补，例如从 `gpt-6.2-sol` 尝试 `gpt-6.1-sol`。发布提交通过 Linux 和 Windows 的 CLI CI 和 Strict Sandbox，npm 门禁回执记录了因容量延后的 macOS 检查。发布状态为 **NOT_PAID_READY / NOT_ADMITTED / HOLD**。 [npm 回读](https://github.com/longfa/chainlesschain/actions/runs/48621284916)
 

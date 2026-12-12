@@ -137,8 +137,8 @@ export default defineConfig({
             link: "/modules/110-agent-platform-release-boundaries",
           },
           {
-            text: "CLI .184 模型切换与恢复",
-            link: "/release-runtime-update-2026-12-11-184",
+            text: "CLI .185 命令诊断与候选复验",
+            link: "/release-runtime-update-2026-12-12-185",
           },
           {
             text: "CLI .180 上下文策略",

@@ -31,7 +31,7 @@
       }
     },
     "jetbrains": {
-      "status": "uploaded-marketplace-pending",
+      "status": "verified-public",
       "channel": "jetbrains",
       "version": "0.4.235",
       "source": "3faa8ef57a9d953c1b8bf12d98aaf4bfca1fdb70",
@@ -43,8 +43,15 @@
       "archiveBytes": 1634939,
       "marketplaceVerificationJob": 150402360828,
       "public": {
-        "listed": null,
-        "reason": "version-not-visible"
+        "downloadUrl": "https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1235884",
+        "updateId": 1235884,
+        "approved": true,
+        "listed": true,
+        "archiveSha256": "f4e6f7dadcb7b348217cc9772323a1fc732c3340d7ad2afc57339a654bbc5a99",
+        "bytes": 1640599,
+        "officialArchiveSha256": "65e08466f8837e6f7c6ad0718cf5075504e2f6e08d2ce8e85ed63b91ef3110d7",
+        "matchingOfficialFiles": 2,
+        "addedMarketplaceFiles": []
       },
       "macosVisibilitySlaMs": 2000,
       "macosVisibilityChecks": [
@@ -64,5 +71,6 @@
         }
       ]
     }
-  }
+  },
+  "jetbrainsMarketplaceCheckedAt": "2026-12-12T00:50:03.852489Z"
 }

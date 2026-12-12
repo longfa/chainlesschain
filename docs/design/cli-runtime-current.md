@@ -2,7 +2,7 @@
 
 ## 2026-12-10 当前公开运行时
 
-CLI **0.166.184** 与 Open VSX **0.37.220** 均已公开并完成下载核验。配套的 JetBrains **0.4.234** 已上传，等待公开上架。CLI Agent 可在 LK 模型不可用时尝试同系列的候补，并分别记录每次请求的用量。 [运行时设计](./release-runtime-update-2026-12-11-184) · [用户升级指南](https://docs.chainlesschain.com/chainlesschain/cli-ide-update-2026-12-11-184.html)
+CLI **0.166.185**、Open VSX **0.37.221** 和 JetBrains **0.4.235** 已公开并完成下载核验。CLI 报告后台命令的退出状态与分页输出，两个 IDE 显示命令失败信息。VERIFY01 支持将验收过的失败草稿交回原入口修正并独立复验。 [运行时设计](./release-runtime-update-2026-12-12-185) · [用户升级指南](https://docs.chainlesschain.com/chainlesschain/cli-ide-update-2026-12-12-185.html)
 
 ## 2026-12-09 历史公开运行时
 

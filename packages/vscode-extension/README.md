@@ -8,6 +8,10 @@ Version **0.37.221** recommends CLI **0.166.185**. Install it with `npm i -g cha
 
 ## Current release
 
+Open VSX **0.37.221** pairs with public CLI **0.166.185**. The base bridge supports `cc >= 0.162.190`. [Verified VSIX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.221) · [Publication evidence](https://github.com/longfa/chainlesschain/blob/main/docs/research/cli/evidence/release185-public/publication.json)
+
+### Previous verified release (0.37.219)
+
 <!-- release219-status -->
 
 Open VSX version **0.37.219** pairs with public CLI `0.166.183`.
