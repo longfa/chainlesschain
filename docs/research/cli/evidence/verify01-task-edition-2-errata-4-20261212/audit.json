@@ -32,6 +32,38 @@
     "replay": "Both original assertions failed. After adding installed=true alone, both cases failed to construct the evidence adapter. With public backend configuration, direct preflight and an observer supplied by the test, both cases passed. The installed-cli-passes-dispatch-preflight mutation failed the CLI-only rejection assertion. Both cases passed again after source restoration.",
     "test": "packages/cli/test-node/verify01-project-revision.node-test.mjs"
   },
+  "nativeReplay": {
+    "runId": 48989029306,
+    "runUrl": "https://github.com/longfa/chainlesschain/actions/runs/48989029306",
+    "executionSourceCommit": "be29c0f8b58dab5cb57c62d39c07ce2d28caf493",
+    "candidateSourceCommit": "e934aec8ec4e8a327d68da4b273411fe9c0149ec",
+    "packageSetDigest": "sha256:eb5c43f7b608119dfa2a85ad8e3ea25288e370a6e806beeed70091c14044a6e0",
+    "platform": "linux",
+    "entry": "vscode",
+    "firstPassPassed": 2,
+    "firstPassScored": 2,
+    "candidateCorrections": 0,
+    "receipts": [
+      {
+        "sampleId": "verify-05",
+        "deliveryArtifactId": 16623975239,
+        "deliveryArchiveDigest": "sha256:008494dfebd564c97efafefae1e35394a5dd3ca3d3cbe44efea25556b6d235d4",
+        "acceptanceArtifactId": 16623820806,
+        "acceptanceArchiveDigest": "sha256:b038f712bd13a6251833039f9f430ceede3b2c721b14d57cae9a23b24035c1ba",
+        "sourceSummaryDigest": "sha256:f3b9433c7dd09a252b3a3d07a8cf4d61d806d725b1154e5424e0d89ce864d337",
+        "acceptanceReceiptDigest": "sha256:adf6016e4bf531bba876fe9751f1cf96d1f34b2f68474b059d1bb9ec1173f685"
+      },
+      {
+        "sampleId": "first-run-linux-vscode",
+        "deliveryArtifactId": 16623680751,
+        "deliveryArchiveDigest": "sha256:e1763c9220a7ca661d23da3cb542b9e8ffeacb44c230292c1d08cfc026dc5593",
+        "acceptanceArtifactId": 16623795989,
+        "acceptanceArchiveDigest": "sha256:4c033ae67dc1e84535dc9c5926fbe62225bd61da85a1c346d940147c9de53bb6",
+        "sourceSummaryDigest": "sha256:c90a6147560db51caa313676f41c9df20467cd159f4421835ddd2247d3a941e7",
+        "acceptanceReceiptDigest": "sha256:9555e7849e897fc87e7150a182ba96a65f1f2716affdb1aeef1ec59484ae7d33"
+      }
+    ]
+  },
   "changes": [
     {
       "taskId": "verify-05",
