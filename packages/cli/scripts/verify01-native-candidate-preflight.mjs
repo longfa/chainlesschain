@@ -64,6 +64,17 @@ function fixtureDiagnostic(message, files) {
   ) {
     reason = "read-only-property";
     callSites = frames.slice(0, 1); // The candidate assignment itself must throw.
+  } else if (
+    /^TypeError: [A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*){1,8} is not a function$/u.test(
+      headline,
+    ) &&
+    /^\s*at (?:[^()\n]+ \()?(?:file:\/\/)?\/workspace\/(?:packages\/[\w.-]+\/)?src\/(?:[\w-]+\/)*[\w.-]+\.[cm]?[jt]s:\d+:\d+\)?$/u.test(
+      frames[0],
+    )
+  ) {
+    // Only a direct candidate call into project source. Keep identifiers private.
+    reason = "method-not-callable";
+    callSites = frames.slice(1, 2);
   } else return null;
   for (const frame of callSites) {
     const site =
@@ -267,7 +278,9 @@ export function startNativeCandidatePreflight({
     fs.mkdirSync(frozen);
     extract(frozen);
     const review = checkBehavior
-      ? reviewSpecsForTaskEdition(taskEdition).find((entry) => entry.taskId === taskId)
+      ? reviewSpecsForTaskEdition(taskEdition).find(
+          (entry) => entry.taskId === taskId,
+        )
       : null;
     if (checkBehavior) assert.ok(review?.sourcePath && review.mutants?.[0]);
     const spec = {

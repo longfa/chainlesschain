@@ -32,6 +32,11 @@ test("the chat panel shows public preflight reasons for the matching failure typ
     ],
     [
       "CANDIDATE_EXECUTION_FAILED",
+      "method-not-callable",
+      "Check that the fixture implements the methods called by the source.",
+    ],
+    [
+      "CANDIDATE_EXECUTION_FAILED",
       "authenticated-dispatch-required",
       "The dispatch requires an authenticated composition.",
     ],

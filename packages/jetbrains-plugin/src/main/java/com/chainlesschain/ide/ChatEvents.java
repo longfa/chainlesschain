@@ -33,6 +33,7 @@ public final class ChatEvents {
             "spy-required", "The spy assertion received an ordinary function.",
             "spy-target-missing", "The object has no property matching the spy target.",
             "read-only-property", "The fixture assigned to a getter-only property.",
+            "method-not-callable", "Check that the fixture implements the methods called by the source.",
             "authenticated-dispatch-required", "The dispatch requires an authenticated composition.");
     private static final Set<String> PERSISTENCE_CODES = Set.of(
             "CC_SESSION_PERSISTENCE_FAILED", "CC_SESSION_TOOL_ROUND_PERSISTENCE_FAILED",

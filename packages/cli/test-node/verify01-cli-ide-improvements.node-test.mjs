@@ -21,6 +21,7 @@ import {
 } from "../scripts/verify01-native-candidate-preflight.mjs";
 import {
   candidatePreflightIssue,
+  candidatePreflightPrompt,
   requestCandidatePreflight,
 } from "../src/lib/native-candidate-execution-preflight.js";
 import { createHash } from "node:crypto";
@@ -239,6 +240,9 @@ test("behavior preflight returns an actionable verdict without exposing the chan
 test("public candidate fixture errors release only a fixed reason with a matching stack", () => {
   const file = "tests/example.test.js";
   const candidateFrame = `    at myFixture (/workspace/${file}:35:21)`;
+  const method = "TypeError: this.receiver.candidateSecret is not a function";
+  const sourceFrame =
+    "    at Service.execute (/workspace/packages/cli/src/lib/service.js:225:10)";
   const matcherFrame =
     "    at assertIsMock (file:///workspace/node_modules/@vitest/expect/dist/index.js:1431:10)";
   const spy =
@@ -273,6 +277,10 @@ test("public candidate fixture errors release only a fixed reason with a matchin
       "spy-required",
     ],
     [[getter, candidateFrame], "read-only-property"],
+    [
+      [method, sourceFrame, "    at /workspace/tests/example.test.js:35:21"],
+      "method-not-callable",
+    ],
     [[missing, assertFrame, spyOnFrame, candidateFrame], "spy-target-missing"],
     [
       [
@@ -298,6 +306,14 @@ test("public candidate fixture errors release only a fixed reason with a matchin
       difference: "expected 3 to be 2",
     };
     assert.deepEqual(candidatePreflightIssue(response, [{ path: file }]), safe);
+    if (reason === "method-not-callable") {
+      const prompt = candidatePreflightPrompt(safe);
+      assert.match(prompt, /injected fixture/u);
+      assert.doesNotMatch(
+        prompt,
+        /candidateSecret|service\.js|Service\.execute/u,
+      );
+    }
     for (const code of [
       "CANDIDATE_ASSERTION_FAILED",
       "CANDIDATE_BEHAVIOR_NOT_DETECTED",
@@ -318,6 +334,10 @@ test("public candidate fixture errors release only a fixed reason with a matchin
   }
   for (const lines of [
     [spy, candidateFrame],
+    [method, candidateFrame],
+    [method, sourceFrame.replace("src/", "hidden/"), candidateFrame],
+    [method, sourceFrame, sourceFrame, candidateFrame],
+    [method + " suffix", sourceFrame, candidateFrame],
     [spy, matcherFrame.replace("@vitest", "other"), candidateFrame],
     [spy + " suffix", matcherFrame, candidateFrame],
     [spy, matcherFrame, "not a frame: " + candidateFrame],

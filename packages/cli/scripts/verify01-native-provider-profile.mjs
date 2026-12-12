@@ -153,6 +153,21 @@ export function assertNativePrereleaseProject(
   assert.equal(provider, "openai");
 }
 
+export function assertNativeMacosSubstitutePackageSet(
+  candidate,
+  manifest,
+  { projectCommit, planDigest },
+) {
+  assert.ok(
+    candidate
+      ? candidate.sourceCommit === projectCommit ||
+          (candidate.comparisonProject?.commit === projectCommit &&
+            candidate.comparisonProject.planDigest === planDigest)
+      : manifest?.expectedPublicArtifacts,
+    "macOS substitution requires pinned public packages or LK candidate packages bound to this project and plan",
+  );
+}
+
 /** Validate a new provider cohort before its deliveries reach acceptance. */
 export function assertNativeProviderIdentity(
   summary,

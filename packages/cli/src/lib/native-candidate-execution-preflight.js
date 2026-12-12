@@ -21,6 +21,8 @@ const diagnostics = Object.freeze({
 });
 
 const executionHints = Object.freeze({
+  "method-not-callable":
+    "A method called by the implementation was missing or not callable. Trace the indicated call into the source and check that the injected fixture implements the methods actually invoked.",
   "authenticated-dispatch-required":
     "AgentRouter.dispatch requires an authenticated composition. For an admission-only case inspect the non-dispatching admission API. For dispatch behavior inspect its required inputs and use the project's isolated test fixtures.",
   "spy-required":

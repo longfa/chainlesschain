@@ -238,7 +238,7 @@ jobs:
             import {DIAGNOSTIC} from "./packages/cli/scripts/verify01-volcengine-task-diagnostic.mjs";
             import {validateNativePackageSetFile, assertUnfinishedNativeSamples} from "./packages/cli/scripts/verify01-native-retest-plan.mjs";
             import {nativeProviderCells} from "./packages/cli/scripts/verify01-native-round-matrix.mjs";
-            import {assertNativePrereleaseProject, nativeProviderProfile} from "./packages/cli/scripts/verify01-native-provider-profile.mjs";
+            import {assertNativeMacosSubstitutePackageSet, assertNativePrereleaseProject, nativeProviderProfile} from "./packages/cli/scripts/verify01-native-provider-profile.mjs";
             import {prereleasePackageBinding} from "./packages/cli/scripts/verify01-prerelease-package-set.mjs";
             import {loadPublicGeneratorProof} from "./packages/cli/scripts/verify01-public-generator-binding.mjs";
             import {assertFreshVolcengineRound, assertFreshVolcengineBudgetRetry, verifyFreshVolcengineCredential} from "./packages/cli/scripts/verify01-volcengine-fresh-round.mjs";
@@ -253,7 +253,8 @@ jobs:
             if (!run && !["latest", "prerelease"].includes(packageSet)) throw new Error("Further model execution requires explicitly selected public or prerelease packages");
             if (packageSet === "prerelease" && !process.env.NATIVE_PACKAGE_SET_FILE) throw new Error("prerelease selection requires an explicit committed candidate package identity");
             const packageBinding = packageSet !== "frozen" ? validateNativePackageSetFile(process.env.NATIVE_PACKAGE_SET_FILE || undefined) : null;
-            const candidate = packageBinding ? prereleasePackageBinding(JSON.parse(packageBinding.bytes.toString("utf8"))) : null;
+            const nativeManifest = packageBinding ? JSON.parse(packageBinding.bytes.toString("utf8")) : null;
+            const candidate = nativeManifest ? prereleasePackageBinding(nativeManifest) : null;
             if ((packageSet === "prerelease") !== Boolean(candidate)) throw new Error("prerelease selection requires an explicit committed candidate package identity");
             const basePlanDir = "docs/research/cli/verify01-plan-2026-10-13-volcengine";
             const project = loadNativeProjectRevision({
@@ -330,8 +331,11 @@ jobs:
             if (process.env.EXISTING_FULL_DELIVERY === "true" && (!run || !ids)) throw new Error("Reading selected full campaign artifacts requires an existing run and explicit sample IDs");
             const macosRunner = process.env.MACOS_RUNNER || "macos-15";
             const substituteMacos = process.env.SUBSTITUTE_MACOS === "true";
-            const exactLkCandidate = provider === "lk" && candidate && candidate.sourceCommit === project.projectCommit;
-            if (substituteMacos && (!["windows", "linux"].includes(selected) || !(packageSet === "latest" || exactLkCandidate))) throw new Error("macOS substitution requires one Windows or Linux host and a pinned public or exact-project LK candidate package set");
+            if (provider === "lk") assertNativePrereleaseProject(candidate, {...project, provider, sampleIds: ids});
+            if (substituteMacos) {
+              if (!["windows", "linux"].includes(selected)) throw new Error("macOS substitution requires one Windows or Linux host");
+              assertNativeMacosSubstitutePackageSet(candidate, nativeManifest, project);
+            }
             const alternateMacos = ["macos-26", "macos-15-intel"].includes(macosRunner);
             if (macosRunner !== "macos-15" && (!alternateMacos || selected !== "macos" || provider !== "lk" || !ids || run)) throw new Error("Alternate macOS image requires explicit LK macOS generation samples");
             const hosts = {windows: ["win32", "windows-latest"], linux: ["linux", "ubuntu-24.04"], macos: ["darwin", macosRunner]};
@@ -339,7 +343,6 @@ jobs:
             const entries = ["cli", "vscode", "jetbrains"].filter(entry => process.env.ENTRY_SELECTION === "all" || process.env.ENTRY_SELECTION === entry);
             if (!entries.length) throw new Error("unknown entry");
             let rows = Object.entries(hosts).filter(([name]) => selected === "all" || name === selected).flatMap(([, [platform, os]]) => entries.map(entry => ({group: `${platform}-${entry}`, os, entry})));
-            if (provider === "lk") assertNativePrereleaseProject(candidate, {...project, provider, sampleIds: ids});
             const sampleKey = ids ? [...ids].sort().join("-") : "all";
             if (sampleKey.length > 160 || !/^[a-z0-9-]+$/.test(sampleKey)) throw new Error("sample concurrency key exceeds canonical bounds");
             if (provider === "volcengine" && !freshVolcengineRound && !run && entries.includes("jetbrains") && (!ids || ids.length !== 1)) throw new Error("JetBrains generation requires exactly one explicit sample per dispatch");

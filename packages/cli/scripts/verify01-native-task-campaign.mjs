@@ -18,6 +18,7 @@ import {
   changedFiles,
 } from "./verify01-volcengine-task-diagnostic.mjs";
 import {
+  assertNativeMacosSubstitutePackageSet,
   assertNativePrereleaseProject,
   nativeProviderProfile,
 } from "./verify01-native-provider-profile.mjs";
@@ -1085,11 +1086,10 @@ export async function runNativeCampaign(options) {
     provider,
   });
   if (substituteMacos)
-    assert.ok(
-      candidatePackages
-        ? candidatePackages.binding.sourceCommit === projectCommit
-        : packageManifest?.expectedPublicArtifacts,
-      "macOS substitution requires a pinned public or exact-project LK candidate package set",
+    assertNativeMacosSubstitutePackageSet(
+      candidatePackages?.binding,
+      packageManifest,
+      { projectCommit, planDigest },
     );
   const samples = selectNativeSamples(plan, samplePlatform, entry, sampleIds);
   const scratch = fs.realpathSync.native(

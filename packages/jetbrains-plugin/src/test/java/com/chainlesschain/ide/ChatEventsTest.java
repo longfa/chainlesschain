@@ -22,6 +22,7 @@ class ChatEventsTest {
                 {"CANDIDATE_EXECUTION_FAILED", "spy-required", "The spy assertion received an ordinary function."},
                 {"CANDIDATE_EXECUTION_FAILED", "spy-target-missing", "The object has no property matching the spy target."},
                 {"CANDIDATE_EXECUTION_FAILED", "read-only-property", "The fixture assigned to a getter-only property."},
+                {"CANDIDATE_EXECUTION_FAILED", "method-not-callable", "Check that the fixture implements the methods called by the source."},
                 {"CANDIDATE_EXECUTION_FAILED", "authenticated-dispatch-required", "The dispatch requires an authenticated composition."},
                 {"CANDIDATE_ASSERTION_FAILED", "spy-required", ""},
                 {"TEST_LOAD_FAILED", "unexpected-resolution", ""},

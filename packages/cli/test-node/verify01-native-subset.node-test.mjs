@@ -233,6 +233,51 @@ test("workflow validates a single matching host and entry before subset dispatch
     0,
   );
   assert.notEqual(run({ PACKAGE_SET_SELECTION: "unknown" }).status, 0);
+  const comparison = {
+    NATIVE_PROVIDER: "lk",
+    NATIVE_PACKAGE_SET_FILE:
+      "docs/research/cli/verify01-package-sets/2026-12-12-lk-release186-task-edition-2-errata-2.json",
+    NATIVE_PROJECT_REVISION_FILE:
+      "docs/research/cli/verify01-project-revisions/2026-12-12-lk-pricing-fix-task-edition-2-errata-2.json",
+    PACKAGE_SET_SELECTION: "prerelease",
+    LK_CREDENTIAL_PRESENT: "true",
+    DELIVERY_RUN: "",
+    DELIVERY_COMMIT: "",
+    HOST_SELECTION: "linux",
+    ENTRY_SELECTION: "vscode",
+    SAMPLE_SELECTION: "first-run-darwin-vscode",
+    SUBSTITUTE_MACOS: "true",
+  };
+  const substitute = run(comparison);
+  assert.equal(substitute.status, 0, substitute.stderr);
+  const substituteMatrix = fs
+    .readFileSync(output, "utf8")
+    .trim()
+    .split("\n")
+    .filter((line) => line.startsWith("matrix="))
+    .at(-1);
+  assert.deepEqual(
+    JSON.parse(substituteMatrix.slice("matrix=".length)).include,
+    [
+      {
+        group: "linux-vscode",
+        os: "ubuntu-24.04",
+        entry: "vscode",
+        cell_id: "linux-vscode-for-darwin-first-run-darwin-vscode",
+        substitute_platform: "linux",
+        sample_ids: "first-run-darwin-vscode",
+        sample_count: 1,
+      },
+    ],
+  );
+  assert.notEqual(
+    run({ ...comparison, SAMPLE_SELECTION: "verify-05" }).status,
+    0,
+  );
+  assert.notEqual(
+    run({ ...comparison, NATIVE_PROJECT_REVISION_FILE: "" }).status,
+    0,
+  );
   assert.notEqual(
     run({
       PACKAGE_SET_SELECTION: "frozen",

@@ -31,6 +31,10 @@ const PREFLIGHT_EXECUTION_REASONS = new Map([
   ["spy-target-missing", "The object has no property matching the spy target."],
   ["read-only-property", "The fixture assigned to a getter-only property."],
   [
+    "method-not-callable",
+    "Check that the fixture implements the methods called by the source.",
+  ],
+  [
     "authenticated-dispatch-required",
     "The dispatch requires an authenticated composition.",
   ],
