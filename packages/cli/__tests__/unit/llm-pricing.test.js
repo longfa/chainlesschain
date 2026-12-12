@@ -273,6 +273,46 @@ describe("llm-pricing — lookupRate", () => {
     });
   });
 
+  it("keeps Ark third-party IDs out of built-in Doubao rates", () => {
+    for (const model of [
+      "deepseek-v5-pro",
+      "deepseek-v5-lite",
+      "other-v2-pro",
+      "other-seed",
+    ]) {
+      expect(lookupRate("volcengine", model)).toBeNull();
+    }
+    for (const provider of ["deepseek", "volcengine"]) {
+      expect(
+        lookupRate(provider, "DeepSeek/DeepSeek-V4-Pro-260425")?.pattern,
+      ).toBe("deepseek-v4-pro");
+      expect(lookupRate(provider, "deepseek-v4-prototype")).toBeNull();
+      expect(lookupRate(provider, "deepseek-v5-chat")).toBeNull();
+    }
+    expect(lookupRate("volcengine", "pro-32k")?.pattern).toBe("pro");
+    expect(
+      lookupRate("volcengine", "doubao-seed-2-0-lite-260215")?.pattern,
+    ).toBe("seed-2-0-lite");
+    const overrides = mergePricing({
+      volcengine: [{ match: "deepseek-v5-pro", in: 1, out: 2 }],
+    });
+    expect(
+      lookupRate("volcengine", "deepseek-v5-pro", overrides),
+    ).toMatchObject({ in: 1, out: 2 });
+    const usage = {
+      provider: "volcengine",
+      model: "deepseek-v5-pro",
+      inputTokens: 1e6,
+      outputTokens: 1e6,
+      totalTokens: 2e6,
+    };
+    const report = priceRollup({ byModel: [usage] });
+    expect(report.cost).toMatchObject({ totalCost: 0, unpricedCount: 1 });
+    expect(report.unpriced).toMatchObject([
+      { model: usage.model, totalTokens: 2e6 },
+    ]);
+  });
+
   it("returns null for an unknown provider or model", () => {
     expect(lookupRate("mystery", "x")).toBeNull();
     expect(lookupRate("openai", "totally-unknown")).toBeNull();

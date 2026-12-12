@@ -115,7 +115,7 @@ export const PRICE_TABLE = Object.freeze({
   volcengine: [
     // Third-party DeepSeek V4 ids exposed by Ark use the same token-accounting
     // shape. Pricing them explicitly is required by USD-capped Agent/Team runs;
-    // falling through to the Doubao patterns would fail closed as unpriced.
+    // unlisted third-party IDs must never inherit a Doubao tier's price.
     { match: "deepseek-v4-pro", in: 0.435, out: 0.87 },
     { match: "deepseek-v4-flash", in: 0.14, out: 0.28 },
     // Doubao Seed 2.0 family (2026, e.g. doubao-seed-2-0-lite-260215) is
@@ -305,6 +305,10 @@ export function lookupRate(provider, model, table = PRICE_TABLE) {
   }
   const entries = (table || PRICE_TABLE)[p];
   if (!entries) return null;
+  const modelId = m.slice(m.lastIndexOf("/") + 1);
+  const deepSeekVersioned =
+    (p === "volcengine" || p === "deepseek") && /^deepseek-v\d/u.test(modelId);
+  const doubaoFamily = /^(?:doubao|seed|pro|lite)(?:-|$)/u;
   const openAiMinorGeneration =
     p === "openai" ? /gpt-5\.\d+/u.exec(m)?.[0] : undefined;
   const haikuVersion =
@@ -319,6 +323,20 @@ export function lookupRate(provider, model, table = PRICE_TABLE) {
     if (e.exact ? m === e.match : m.includes(e.match)) {
       // An unrecognized new generation must not inherit an older family price.
       // Explicit operator overrides remain authoritative.
+      if (!e.explicitOverride) {
+        if (
+          deepSeekVersioned &&
+          (!e.match.startsWith("deepseek-v") ||
+            !(modelId === e.match || modelId.startsWith(e.match + "-")))
+        )
+          continue;
+        if (
+          p === "volcengine" &&
+          doubaoFamily.test(e.match) &&
+          !doubaoFamily.test(modelId)
+        )
+          continue;
+      }
       if (
         openAiMinorGeneration &&
         !e.exact &&
