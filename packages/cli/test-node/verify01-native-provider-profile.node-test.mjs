@@ -7,7 +7,6 @@ import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { runInNewContext } from "node:vm";
-import yaml from "js-yaml";
 import {
   nativeProviderProfile,
   assertNativeProviderIdentity,
@@ -402,24 +401,36 @@ test("acceptance rejects a different provider, source, policy or package identit
 
 test("LK workflow dispatch selects the registered project and requires an explicit prerelease manifest", (t) => {
   const repository = fileURLToPath(new URL("../../../", import.meta.url));
-  const workflow = yaml.load(
-    fs.readFileSync(
-      path.join(
-        repository,
-        ".github/workflows/verify01-native-task-campaign.yml",
-      ),
-      "utf8",
+  const workflow = fs.readFileSync(
+    path.join(
+      repository,
+      ".github/workflows/verify01-native-task-campaign.yml",
+    ),
+    "utf8",
+  );
+  // The hosted workflow runs these Node tests with only the operator's
+  // production workspaces installed. Read the folded expressions and their
+  // dispatch defaults directly so the test needs no YAML dev dependency.
+  const inputBlock = workflow.match(
+    /^    inputs:\r?\n((?: +[^\n]*\r?\n|\r?\n)+)/mu,
+  )?.[1];
+  assert.ok(inputBlock, "workflow dispatch inputs exist");
+  const defaults = Object.fromEntries(
+    [...inputBlock.matchAll(/^      (\w+):\r?\n((?: {8}[^\n]*\r?\n)+)/gmu)].map(
+      ([, key, definition]) => {
+        const value = definition.match(/^        default: (\S+)\s*$/mu)?.[1];
+        return [key, value === '""' ? "" : value];
+      },
     ),
   );
-  const defaults = Object.fromEntries(
-    Object.entries(workflow.on.workflow_dispatch.inputs).map(([key, input]) => [
-      key,
-      input.default,
-    ]),
-  );
-  const selector = workflow.jobs.validate.steps
-    .find((step) => step.id === "select")
-    .run.match(/<<'NODE'\n([\s\S]+?)\nNODE/u)[1];
+  assert.equal(defaults.package_set, "latest");
+  assert.equal(defaults.package_set_file, "");
+  assert.equal(defaults.project_revision_file, "");
+  assert.equal(defaults.accept_existing_run, "");
+  const selector = workflow.match(
+    /^        id: select\r?\n[\s\S]*?<<'NODE'\r?\n([\s\S]+?)^          NODE\s*$/mu,
+  )?.[1];
+  assert.ok(selector, "execute the exact workflow selection step");
   const folder = fs.mkdtempSync(
     path.join(os.tmpdir(), "cc-lk-workflow-selection-"),
   );
@@ -428,6 +439,7 @@ test("LK workflow dispatch selects the registered project and requires an explic
   const publicFile =
     packageDir + "2026-12-12-lk-public185-task-edition-2-errata-2.json";
   const candidateFile = publicFile.replace("public185", "candidate185");
+  const releaseFile = publicFile.replace("public185", "release186");
   const olderPublic = publicFile.replace("errata-2", "errata-1");
   const olderCandidate = candidateFile.replace("errata-2", "errata-1");
   const baseLatest = packageDir + "2026-10-18-latest.json";
@@ -438,9 +450,13 @@ test("LK workflow dispatch selects the registered project and requires an explic
     const inputs = { ...defaults, provider: "lk", ...choices };
     // These two GitHub expressions use string inputs, comparisons, && and ||.
     function evaluate(key) {
-      const expression = workflow.env[key].match(
-        /^\$\{\{\s*([\s\S]*?)\s*\}\}$/u,
-      )[1];
+      const lines = workflow.match(
+        new RegExp(`^  ${key}: >-\\r?\\n((?: {4}[^\\n]+\\r?\\n)+)`, "mu"),
+      )?.[1];
+      const expression = lines
+        ?.trim()
+        .match(/^\$\{\{\s*([\s\S]*?)\s*\}\}$/u)?.[1];
+      assert.ok(expression, `expected a folded workflow expression for ${key}`);
       return runInNewContext(expression, { inputs });
     }
     const packageFile = evaluate("NATIVE_PACKAGE_SET_FILE");
@@ -483,6 +499,15 @@ test("LK workflow dispatch selects the registered project and requires an explic
     { package_set: "prerelease", package_set_file: candidateFile },
     candidateFile,
     projectFor(candidateFile),
+  );
+  check(
+    {
+      package_set: "prerelease",
+      package_set_file: releaseFile,
+      project_revision_file: projectFor(releaseFile),
+    },
+    releaseFile,
+    projectFor(releaseFile),
   );
   for (const file of [
     olderPublic,
