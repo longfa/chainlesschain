@@ -4,9 +4,9 @@
 
 CLI **0.166.185**、Open VSX **0.37.221** 和 JetBrains **0.4.235** 已公开并完成下载核验。运行 `npm i -g chainlesschain@0.166.185 --registry https://registry.npmjs.org`，重启宿主后执行 `cc doctor`。CLI 现在会报告后台命令失败，两个 IDE 插件会显示退出信息和关键输出。 [npm](https://www.npmjs.com/package/chainlesschain/v/0.166.185) · [Open VSX](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.221) · [JetBrains](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1235884) · [用户升级指南](docs-site/docs/chainlesschain/cli-ide-update-2026-12-12-185.md) · [运行时设计](docs/design/release-runtime-update-2026-12-12-185.md)
 
-使用 LK 时，CLI Agent 可在模型不可用时自动尝试同系列候补，例如从 `gpt-6.2-sol` 尝试 `gpt-6.1-sol`。发布提交通过 Linux 和 Windows 的 CLI CI 和 Strict Sandbox，npm 门禁回执记录了因容量延后的 macOS 检查。发布状态为 **NOT_PAID_READY / NOT_ADMITTED / HOLD**。 [npm 回读](https://github.com/longfa/chainlesschain/actions/runs/48621284916)
+使用 LK 时，CLI Agent 可在模型不可用时自动尝试同系列候补，例如从 `gpt-6.2-sol` 尝试 `gpt-6.1-sol`。发布提交通过 Linux 和 Windows 的 CLI CI 和 Strict Sandbox，npm 门禁回执记录了因容量延后的 macOS 检查。发布状态为 **NOT_PAID_READY / NOT_ADMITTED / HOLD**。 [npm 回读](https://github.com/longfa/chainlesschain/actions/runs/48895043949)
 
-CLI **0.166.182** 的 VERIFY01 合并替代宿主补跑后通过 **27/45**，正式任务 **24/36**，首次运行 **3/9**。下一轮 LK 配置可选择 60 个模型轮次和 72 次实际请求。 [逐项结果与失败原因](docs/research/cli/verify01-lk-public182-20261209/failure-summary.md)
+最近一轮完整 VERIFY01 实测使用 CLI **0.166.184**，严格通过 **28/45**，其中维护任务 **25/36**、独立首次安装 **3/9**。CLI **0.166.185** 的全量实测待完成。 [逐项结果](docs/research/cli/verify01-lk-public184-20261211/README.md) · [失败复验](docs/research/cli/verify01-lk-public184-20261211/repair-20261212.md)
 
 ## CLI 0.166.170 的公开配对
 
