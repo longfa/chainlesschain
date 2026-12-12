@@ -41,15 +41,24 @@ function fixture(t, stage) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "cc-verified-repair-"));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const source = "e".repeat(40),
-    group = "darwin-jetbrains",
-    taskId = "verify-09",
-    sampleId = "first-run-darwin-jetbrains";
-  const file = "packages/cli/__tests__/candidate.test.js",
-    text = "it('follows the origin', () => {});";
+    group = stage === "document" ? "darwin-cli" : "darwin-jetbrains",
+    taskId = stage === "document" ? "verify-34" : "verify-09",
+    sampleId = stage === "document" ? taskId : "first-run-darwin-jetbrains";
+  const file =
+      stage === "document"
+        ? "docs/development/verify-followup-34.md"
+        : "packages/cli/__tests__/candidate.test.js",
+    text = stage === "document" ? "" : "it('follows the origin', () => {});";
   const options = {
     source,
     group,
-    task: { id: taskId, expectedFiles: [file] },
+    task: {
+      id: taskId,
+      expectedFiles: [file],
+      ...(stage === "document"
+        ? { taskEdition: "native-maintenance-36plus9/v2" }
+        : {}),
+    },
     sample: { id: sampleId },
     packageSetDigest: hash("packages"),
     projectCommit: "d".repeat(40),
@@ -92,12 +101,21 @@ function fixture(t, stage) {
   const code =
     stage === "mutation"
       ? "MUTANT_NOT_REJECTED_BY_ASSERTION"
-      : "CANDIDATE_REGRESSION";
+      : stage === "document"
+        ? "RUNBOOK_REQUIREMENTS_MISSING"
+        : "CANDIDATE_REGRESSION";
   const failure = {
     stage,
     code,
     outcome:
-      stage === "mutation" ? "behavior_change_survived" : "assertion_failure",
+      stage === "mutation"
+        ? "behavior_change_survived"
+        : stage === "document"
+          ? "document_rejected"
+          : "assertion_failure",
+    ...(stage === "document"
+      ? { messages: ["Provide the fingerprint command."] }
+      : {}),
     failedTests: [{ messages: ["fixture mismatch"] }],
   };
   const receiptPath = "pack/evidence.json",
@@ -141,7 +159,7 @@ function fixture(t, stage) {
     },
   };
 }
-for (const stage of ["candidate", "mutation"])
+for (const stage of ["candidate", "mutation", "document"])
   test(`same-entry repair verifies ${stage} receipts and draft bytes`, (t) => {
     const { root, options, row, candidate, cell } = fixture(t, stage);
     assert.deepEqual(repairMatrix([cell], root, "first", options.source), {
@@ -158,7 +176,11 @@ for (const stage of ["candidate", "mutation"])
     const { evidence } = testedDraft(options);
     assert.deepEqual(
       evidence.messages,
-      stage === "candidate" ? ["fixture mismatch"] : [],
+      stage === "candidate"
+        ? ["fixture mismatch"]
+        : stage === "document"
+          ? ["Provide the fingerprint command."]
+          : [],
     );
     assert.doesNotMatch(JSON.stringify(evidence), /private-control/);
     assert.throws(() => testedDraft({ ...options, group: "win32-cli" }));
@@ -196,43 +218,44 @@ test("a corrected result must be bound to its failed first-pass receipt", () => 
     }),
   );
 });
-test("a second correction loads only the independently rejected first correction and stops at two", (t) => {
-  const { options, row } = fixture(t, "candidate");
-  assert.throws(() => testedDraft({ ...options, repairRound: 2 }));
-  const firstPass = testedDraft(options).evidence;
-  const read = (dir) =>
-    JSON.parse(fs.readFileSync(path.join(dir, "summary.json")));
-  const write = (dir, name, value) =>
-    fs.writeFileSync(path.join(dir, name), JSON.stringify(value));
-  const delivery = read(options.deliveryDir),
-    acceptance = read(options.acceptanceDir);
-  delivery.verifiedRepair = acceptance.verifiedRepair = true;
-  firstPass.checkReceiptDigest = hash("earlier rejection");
-  delivery.samples[0].verifiedRepair = firstPass;
-  row.verifiedRepair = firstPass;
-  acceptance.samples = [row];
-  write(options.acceptanceDir, `${row.sampleId}/result.json`, row);
-  function bind() {
-    write(options.deliveryDir, "summary.json", delivery);
-    acceptance.sourceSummaryDigest = hash(JSON.stringify(delivery));
-    write(options.acceptanceDir, "summary.json", acceptance);
-  }
-  bind();
-  assert.throws(() => testedDraft(options), /first-pass/);
-  const { evidence } = testedDraft({ ...options, repairRound: 2 });
-  assert.equal(
-    evidence.firstPassCheckReceiptDigest,
-    firstPass.checkReceiptDigest,
-  );
-  assert.equal(evidence.checkReceiptDigest, row.check.receiptDigest);
-  assert.throws(() => testedDraft({ ...options, repairRound: 3 }));
-  delivery.repairRound = 2;
-  bind();
-  assert.throws(
-    () => testedDraft({ ...options, repairRound: 2 }),
-    /requires a first correction/,
-  );
-});
+for (const stage of ["candidate", "document"])
+  test(`a second ${stage} correction loads only the independently rejected first correction and stops at two`, (t) => {
+    const { options, row } = fixture(t, stage);
+    assert.throws(() => testedDraft({ ...options, repairRound: 2 }));
+    const firstPass = testedDraft(options).evidence;
+    const read = (dir) =>
+      JSON.parse(fs.readFileSync(path.join(dir, "summary.json")));
+    const write = (dir, name, value) =>
+      fs.writeFileSync(path.join(dir, name), JSON.stringify(value));
+    const delivery = read(options.deliveryDir),
+      acceptance = read(options.acceptanceDir);
+    delivery.verifiedRepair = acceptance.verifiedRepair = true;
+    firstPass.checkReceiptDigest = hash("earlier rejection");
+    delivery.samples[0].verifiedRepair = firstPass;
+    row.verifiedRepair = firstPass;
+    acceptance.samples = [row];
+    write(options.acceptanceDir, `${row.sampleId}/result.json`, row);
+    function bind() {
+      write(options.deliveryDir, "summary.json", delivery);
+      acceptance.sourceSummaryDigest = hash(JSON.stringify(delivery));
+      write(options.acceptanceDir, "summary.json", acceptance);
+    }
+    bind();
+    assert.throws(() => testedDraft(options), /first-pass/);
+    const { evidence } = testedDraft({ ...options, repairRound: 2 });
+    assert.equal(
+      evidence.firstPassCheckReceiptDigest,
+      firstPass.checkReceiptDigest,
+    );
+    assert.equal(evidence.checkReceiptDigest, row.check.receiptDigest);
+    assert.throws(() => testedDraft({ ...options, repairRound: 3 }));
+    delivery.repairRound = 2;
+    bind();
+    assert.throws(
+      () => testedDraft({ ...options, repairRound: 2 }),
+      /requires a first correction/,
+    );
+  });
 test("two-round results preserve first pass, bind consecutive checks and reject corrections after a pass", () => {
   const sampleId = "verify-04",
     initial = hash("first"),

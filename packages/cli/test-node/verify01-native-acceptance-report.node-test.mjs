@@ -10,7 +10,7 @@ import {
 } from "../scripts/verify01-native-acceptance-report.mjs";
 import { outcomeDigest } from "../src/lib/eval/outcomes.js";
 
-function fixture(t) {
+function fixture(t, id = "verify-01") {
   const inputDir = fs.mkdtempSync(
     path.join(os.tmpdir(), "cc-acceptance-report-"),
   );
@@ -22,12 +22,13 @@ function fixture(t) {
     packageSetDigest: `sha256:${"b".repeat(64)}`,
   };
   const sample = {
-    id: "verify-01",
-    taskId: "verify-01",
-    stratum: "win32-cli-volcengine",
+    id,
+    taskId: id,
+    stratum:
+      id === "verify-34" ? "darwin-cli-volcengine" : "win32-cli-volcengine",
   };
   const plan = { commitSha: "c".repeat(40), samples: [sample] };
-  fs.mkdirSync(path.join(root, "verify-01"), { recursive: true });
+  fs.mkdirSync(path.join(root, id), { recursive: true });
   fs.mkdirSync(path.join(root, "pack"));
   const stage = (name) => {
     const bytes = JSON.stringify({
@@ -63,17 +64,14 @@ function fixture(t) {
     planDigest: outcomeDigest(plan),
     ...packages,
     acceptanceHost: "linux-docker",
-    group: "win32-cli",
+    group: sample.stratum.replace(/-volcengine$/u, ""),
     selectedSampleIds: [sample.id],
     samples: [row],
     finishedAt: row.finishedAt,
   };
   const save = () => {
     fs.writeFileSync(path.join(root, "summary.json"), JSON.stringify(summary));
-    fs.writeFileSync(
-      path.join(root, "verify-01/result.json"),
-      JSON.stringify(row),
-    );
+    fs.writeFileSync(path.join(root, id, "result.json"), JSON.stringify(row));
   };
   save();
   return {
@@ -128,6 +126,64 @@ test("missing evidence remains planned and outside the scored denominator", (t) 
   f.row.generationPassed = false;
   f.save();
   assert.throws(() => collectNativeAcceptance(f.options));
+});
+
+test("scoring separates an attributable runbook rejection, an interrupted probe and inconclusive semantics", (t) => {
+  const f = fixture(t, "verify-34");
+  Object.assign(f.row, {
+    passed: false,
+    candidateAcceptancePassed: false,
+    sourceScopePassed: true,
+  });
+  for (const [stage, code, outcome, score] of [
+    ["document", "RUNBOOK_REQUIREMENTS_MISSING", "document_rejected", "failed"],
+    ["infrastructure", "RUNBOOK_CHECKER_INTERRUPTED", "external", "external"],
+    [
+      "document_review",
+      "RUNBOOK_INTERPRETATION_UNRESOLVED",
+      "requires_review",
+      "unresolved",
+    ],
+    ["checker", "RUNBOOK_SCRIPT_CONTRACT_CHANGED", "unresolved", "unresolved"],
+  ]) {
+    const failure = { stage, code, outcome };
+    const bytes = JSON.stringify({
+      taskId: "verify-34",
+      stage: "check",
+      pass: false,
+      failure,
+    });
+    fs.writeFileSync(path.join(f.root, f.row.check.receiptPath), bytes);
+    Object.assign(f.row.check, {
+      pass: false,
+      failure,
+      receiptDigest:
+        "sha256:" + createHash("sha256").update(bytes).digest("hex"),
+    });
+    f.save();
+    const report = collectNativeAcceptance(f.options);
+    assert.equal(report.samples[0].outcome, score);
+    assert.equal(report.scoring.scored, score === "failed" ? 1 : 0);
+  }
+});
+
+test("edition reports require the matching independent review specification", (t) => {
+  const f = fixture(t);
+  const revisionBinding = {
+    taskEdition: "native-maintenance-36plus9/v2",
+    taskReviewDigest: `sha256:${"e".repeat(64)}`,
+  };
+  f.summary.projectRevision = revisionBinding;
+  f.summary.taskEdition = revisionBinding.taskEdition;
+  const options = { ...f.options, revisionBinding };
+  f.save();
+  assert.throws(() => collectNativeAcceptance(options));
+  f.summary.specsDigest = revisionBinding.taskReviewDigest;
+  f.save();
+  assert.equal(
+    collectNativeAcceptance(options).specsDigest,
+    revisionBinding.taskReviewDigest,
+  );
 });
 
 test("an explicit macOS substitute binds the original task and actual host", (t) => {

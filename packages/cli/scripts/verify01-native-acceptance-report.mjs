@@ -18,6 +18,11 @@ const read = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
 
 function roundOutcome(row, stage, providerFailure) {
   if (row.passed) return "passed";
+  if (
+    row.check?.failure?.code === "RUNBOOK_CHECKER_INTERRUPTED" &&
+    row.check.failure.stage === "infrastructure"
+  )
+    return "external";
   const http = row.brokerStatus?.failedHttpStatus;
   if (
     (stage === "host_preparation" &&
@@ -117,6 +122,10 @@ export function collectNativeAcceptance({
     assert.equal(summary.projectCommit, plan.commitSha);
     assert.equal(summary.planDigest, outcomeDigest(plan));
     assert.deepEqual(summary.projectRevision ?? null, revisionBinding);
+    if (revisionBinding?.taskEdition) {
+      assert.equal(summary.taskEdition, revisionBinding.taskEdition);
+      assert.equal(summary.specsDigest, revisionBinding.taskReviewDigest);
+    }
     assert.equal(summary.packageSetDigest, packages.packageSetDigest);
     assert.deepEqual(summary.versions, packages.versions);
     assert.equal(summary.acceptanceHost, "linux-docker");
@@ -233,6 +242,13 @@ export function collectNativeAcceptance({
     artifacts.every((a) => a.finishedAt);
   return {
     schema: "chainlesschain.native-acceptance-report/v1",
+    ...(revisionBinding?.taskEdition
+      ? {
+          taskEdition: revisionBinding.taskEdition,
+          specsDigest: revisionBinding.taskReviewDigest,
+          planDigest: outcomeDigest(plan),
+        }
+      : {}),
     source,
     projectCommit: plan.commitSha,
     packageSetDigest: packages.packageSetDigest,

@@ -33,12 +33,24 @@ export function repairableCandidate(row) {
       ].includes(failure.code)) ||
       (failure?.stage === "mutation" &&
         failure.outcome === "behavior_change_survived" &&
-        failure.code === "MUTANT_NOT_REJECTED_BY_ASSERTION"))
+        failure.code === "MUTANT_NOT_REJECTED_BY_ASSERTION") ||
+      (row.taskId === "verify-34" &&
+        failure?.stage === "document" &&
+        failure.code === "RUNBOOK_REQUIREMENTS_MISSING" &&
+        failure.outcome === "document_rejected"))
   );
 }
 
 /** Keep public assertion sites visible even below a long Vitest/Chai stack. */
 export function candidateFailureMessages(failure, paths) {
+  if (
+    failure.stage === "document" &&
+    failure.code === "RUNBOOK_REQUIREMENTS_MISSING"
+  )
+    return (failure.messages ?? [])
+      .filter((message) => typeof message === "string")
+      .slice(0, 8)
+      .map((message) => stripVTControlCharacters(message).slice(0, 480));
   if (failure.stage !== "candidate") return [];
   const messages = new Set();
   for (const { message, difference } of [
@@ -152,6 +164,8 @@ export function testedDraft({
   assert.equal(receipt.pass, false);
   assert.equal(receipt.failure.code, row.check.failure.code);
   assert.equal(receipt.failure.stage, row.check.failure.stage);
+  if (receipt.failure.stage === "document")
+    assert.deepEqual(receipt.failure, row.check.failure);
   const before = JSON.parse(read(deliveryDir, `${sample.id}/tree-before.json`));
   const files = validateNativeCandidate(
     deliveryDir,

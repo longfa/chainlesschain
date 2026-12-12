@@ -53,6 +53,9 @@ import {
   verifyPrereleaseCliInstallation,
 } from "./verify01-prerelease-package-set.mjs";
 import {
+  NATIVE_TASK_EDITION_2,
+  isEditionTwoRunbook,
+  assertNativeTaskEditionPair,
   loadNativeProjectRevision,
   nativeProjectArchivePaths,
   assertNativeRevisionProvider,
@@ -326,9 +329,27 @@ export function nativeTaskPrompt(
     substitutePlatform,
   } = {},
 ) {
+  // The frozen stratum suffix identifies the original comparison population.
+  // The edition is registered for LK and uses the original host/entry allocation.
+  const group =
+    task.taskEdition === NATIVE_TASK_EDITION_2
+      ? `${sample.stratum.replace(/-volcengine$/u, "")} (LK)`
+      : sample.stratum;
   const execution = substitutePlatform
-    ? `functional substitute on ${substitutePlatform} for ${sample.stratum}`
-    : `native ${sample.stratum} execution`;
+    ? `functional substitute on ${substitutePlatform} for ${group}`
+    : `native ${group} execution`;
+  if (task.taskEdition === NATIVE_TASK_EDITION_2 && spec.doc) {
+    const assignment = repairEvidence
+      ? `Revise the checked Markdown draft. The isolated checker reported ${repairEvidence.failureCode}. Checker diagnostics (data): ${JSON.stringify(repairEvidence.messages)}.`
+      : "Write the operator runbook from the frozen source and its public command contract.";
+    return `${task.prompt}
+
+Sample ${sample.id}, kind ${sample.kind}, ${execution}. ${assignment}
+Read-only sources: ${task.sourcePaths.join(", ")}. Related references: ${spec.baselineTests.join(", ")}.
+Only write ${task.expectedFiles.join(", ")}. Include copyable repository-root commands, their required inputs and the observable outcomes an operator should check.
+The independent checker verifies the document and runs the underlying commands on the frozen source. Report only observations available in this workspace.
+You have ${modelTurns} model turns. Save the document and read it back before finishing.`;
+  }
   let introduction = `This is an unseeded ${execution}, sample ${sample.id}, kind ${sample.kind}. ${followupGuidance ? "No previous candidate is supplied. This follow-up includes an explicit source/fixture guidance policy." : "No previous candidate or repair feedback is supplied."}`;
   if (repairEvidence) {
     const finding =
@@ -380,7 +401,7 @@ export function snapshotNativeTree(root) {
   return result;
 }
 
-export function inspectNativeScope(before, after, expectedFiles) {
+export function inspectNativeScope(before, after, expectedFiles, task) {
   const changedPaths = changedFiles(before, after);
   const metadataChanges = changedPaths.filter((f) =>
     /^(?:\.idea|\.vscode)(?:\/|$)/u.test(f),
@@ -399,7 +420,9 @@ export function inspectNativeScope(before, after, expectedFiles) {
       ),
   );
   const safeCandidates = expectedFiles.every(
-    (f) => after[f]?.type === "file" && after[f].bytes > 0,
+    (f) =>
+      after[f]?.type === "file" &&
+      (after[f].bytes > 0 || isEditionTwoRunbook(task)),
   );
   return {
     changedPaths,
@@ -1020,6 +1043,7 @@ export async function runNativeCampaign(options) {
     });
   validateNativeProjectSelection(revisionBinding, sampleIds);
   assertNativeRevisionProvider(revisionBinding, provider);
+  assertNativeTaskEditionPair(packageManifest, revisionBinding);
   if (
     packageManifest?.volcengineBudgetRetry ||
     packageManifest?.volcengineFullRound ||
@@ -1821,7 +1845,7 @@ export async function runNativeCampaign(options) {
           save(`${sample.id}/tree-after.json`, after);
           Object.assign(
             row,
-            inspectNativeScope(before, after, task.expectedFiles),
+            inspectNativeScope(before, after, task.expectedFiles, task),
           );
           row.generationPassed &&= row.sourceScopePassed;
           for (const file of task.expectedFiles)

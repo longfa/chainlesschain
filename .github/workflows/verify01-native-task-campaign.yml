@@ -114,8 +114,18 @@ permissions:
 env:
   NATIVE_PROVIDER: ${{ inputs.provider || 'volcengine' }}
   NATIVE_PACKAGE_SET: ${{ inputs.package_set || 'latest' }}
-  NATIVE_PACKAGE_SET_FILE: ${{ inputs.package_set_file || (inputs.provider == 'lk' && inputs.package_set == 'latest' && inputs.accept_existing_run == '' && 'docs/research/cli/verify01-package-sets/2026-12-12-lk-public184-verified-repair.json') || 'docs/research/cli/verify01-package-sets/2026-10-18-latest.json' }}
-  NATIVE_PROJECT_REVISION_FILE: ${{ inputs.project_revision_file || (inputs.provider == 'lk' && inputs.package_set == 'latest' && inputs.accept_existing_run == '' && (inputs.package_set_file == '' || inputs.package_set_file == 'docs/research/cli/verify01-package-sets/2026-12-12-lk-public184-verified-repair.json') && 'docs/research/cli/verify01-project-revisions/2026-12-11-lk-public184.json') || '' }}
+  NATIVE_PACKAGE_SET_FILE: >-
+    ${{ inputs.package_set_file ||
+    (inputs.provider == 'lk' && inputs.package_set == 'latest' && inputs.accept_existing_run == '' &&
+    'docs/research/cli/verify01-package-sets/2026-12-12-lk-public185-task-edition-2.json') ||
+    'docs/research/cli/verify01-package-sets/2026-10-18-latest.json' }}
+  NATIVE_PROJECT_REVISION_FILE: >-
+    ${{ inputs.project_revision_file ||
+    (inputs.provider == 'lk' && inputs.package_set == 'latest' && inputs.accept_existing_run == '' &&
+    ((inputs.package_set_file == '' || inputs.package_set_file == 'docs/research/cli/verify01-package-sets/2026-12-12-lk-public185-task-edition-2.json')
+    && 'docs/research/cli/verify01-project-revisions/2026-12-12-lk-pricing-fix-task-edition-2.json' ||
+    inputs.package_set_file == 'docs/research/cli/verify01-package-sets/2026-12-12-lk-public184-verified-repair.json'
+    && 'docs/research/cli/verify01-project-revisions/2026-12-11-lk-public184.json')) || '' }}
 
 jobs:
   validate:
@@ -215,7 +225,7 @@ jobs:
           node --input-type=module <<'NODE'
             import fs from "node:fs";
             import {nativePublicPlanningContext, nativeSamplePlatform, parseNativeSampleIds, selectNativeSamples, validateNativeProjectSelection} from "./packages/cli/scripts/verify01-native-task-campaign.mjs";
-            import {loadNativeProjectRevision} from "./packages/cli/scripts/verify01-project-revision.mjs";
+            import {assertNativeTaskEditionPair, loadNativeProjectRevision} from "./packages/cli/scripts/verify01-project-revision.mjs";
             import {DIAGNOSTIC} from "./packages/cli/scripts/verify01-volcengine-task-diagnostic.mjs";
             import {validateNativePackageSetFile, assertUnfinishedNativeSamples} from "./packages/cli/scripts/verify01-native-retest-plan.mjs";
             import {nativeProviderCells} from "./packages/cli/scripts/verify01-native-round-matrix.mjs";
@@ -244,6 +254,7 @@ jobs:
               baseProjectCommit: DIAGNOSTIC.projectCommit, basePlanDigest: DIAGNOSTIC.planDigest,
             });
             validateNativeProjectSelection(project.revisionBinding, parseNativeSampleIds(process.env.SAMPLE_SELECTION));
+            assertNativeTaskEditionPair(packageBinding ? JSON.parse(packageBinding.bytes.toString("utf8")) : null, project.revisionBinding);
             const freshVolcengineRound = process.env.FRESH_VOLCENGINE_ROUND === "true";
             let budgetRetry = null;
             if (freshVolcengineRound) {

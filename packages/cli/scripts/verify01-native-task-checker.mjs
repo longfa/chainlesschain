@@ -33,6 +33,7 @@ import {
 } from "./verify01-native-task-campaign.mjs";
 import {
   loadNativeProjectRevision,
+  assertNativeTaskEditionPair,
   nativeProjectArchivePaths,
 } from "./verify01-project-revision.mjs";
 import { runCaptured } from "./verify01-first-run-cli-diagnostic.mjs";
@@ -445,6 +446,7 @@ export async function checkNativeCampaign({
   const packageManifest = manifestBytes
     ? JSON.parse(manifestBytes.toString("utf8"))
     : null;
+  assertNativeTaskEditionPair(packageManifest, revisionBinding);
   const requireRecovery = usesNativeDeliveryRecovery(
     packageManifest,
     source.entry,
@@ -569,6 +571,9 @@ export async function checkNativeCampaign({
     acceptanceHost: "linux-docker",
     imageId,
     reviewDigest: pack.reviewDigest,
+    ...(pack.taskEdition
+      ? { taskEdition: pack.taskEdition, specsDigest: pack.specsDigest }
+      : {}),
     sourceSummaryDigest: hash(
       fs.readFileSync(path.join(input, "summary.json")),
     ),
@@ -650,7 +655,7 @@ export async function checkNativeCampaign({
           };
         }
       }
-      const scope = inspectNativeScope(before, after, task.expectedFiles);
+      const scope = inspectNativeScope(before, after, task.expectedFiles, task);
       assert.deepEqual(native.changedPaths, scope.changedPaths);
       assert.equal(native.sourceScopePassed, scope.sourceScopePassed);
       row.sourceScopePassed = scope.sourceScopePassed;

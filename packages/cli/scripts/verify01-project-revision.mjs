@@ -6,6 +6,15 @@ import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { createEvalComparison } from "../src/lib/eval/evidence.js";
 import { outcomeDigest } from "../src/lib/eval/outcomes.js";
+import {
+  NATIVE_TASK_EDITION_2,
+  reviewSpecsForTaskEdition,
+} from "./verify01-review-specs.mjs";
+export { NATIVE_TASK_EDITION_2 };
+
+export function isEditionTwoRunbook(task) {
+  return task?.id === "verify-34" && task.taskEdition === NATIVE_TASK_EDITION_2;
+}
 
 const repository = fileURLToPath(new URL("../../../", import.meta.url));
 const PROJECTION_POLICY =
@@ -33,6 +42,95 @@ const FOLLOWUP_EXCLUSIONS_DIGEST = outcomeDigest(
 const FOLLOWUP_PROJECTION_POLICY =
   "chainlesschain.verify01-repaired-source-projection/v2";
 
+// Source paths are read references. The native candidate may write only its
+// declared deliverable. Keep historical catalogs and their comparisons intact.
+const additionalSourcePaths = {
+  "verify-01": ["packages/cli/src/lib/model-capabilities.js"],
+  "verify-02": ["packages/cli/src/lib/model-context-catalog.js"],
+  "verify-03": ["packages/cli/src/lib/model-context-catalog.js"],
+  "verify-06": ["packages/cli/src/lib/orchestrator.js"],
+  "verify-16": ["packages/cli/src/lib/settings-permission-authority.cjs"],
+  "verify-19": ["packages/cli/src/runtime/headless-stream.js"],
+  "verify-31": [
+    "packages/vscode-extension/src/chat/image-attachments.js",
+    "packages/vscode-extension/src/chat/draft-store.js",
+  ],
+};
+const revisedRequirements = {
+  "verify-01":
+    "用同一提供方和模型分别查询官方 endpoint 与自定义网关。只给官方身份授予目录认证。对未经验证的窗口区分提供方的规划估算、已记录的限制和运行时验证。",
+  "verify-02":
+    "在固定快照的官方 OpenAI endpoint 下，从精确目录为 Astra、Sol、Luna 各选一个有记录的完整模型 ID。分别验证公开能力查询结果，并用同一 ID 加上未登记后缀验证不会继承认证。以快照内的记录为准，无需联网。",
+  "verify-03":
+    "分别验证冻结快照中的精确模型目录和计价。用目录中真实的精确模型独立核对费率，另选一个靠家族或日期模式计价的受支持别名。对 Anthropic 的 Opus、Sonnet、Haiku，OpenAI 的数字小版本及火山引擎的 Seed 版本，构造可能误中旧价格模式的虚构数字代际。另验证 Ark 转发的未登记第三方模型即使名称含有 Doubao 的档位词，也不能继承 Doubao 价格。核对反例没有适用的显式价格或受支持的别名，验证公开查价和费用估算分别报告无价格和未匹配。精确目录缺少一个键本身不足以证明不能计价。所有用例均可在快照内离线完成。",
+  "verify-04":
+    "使用冻结快照内含长上下文阶梯的模型，按该模型的计价合同验证两组总用量相等、逐请求分布不同的费用。单独覆盖缓存输入使单次请求越过阶梯边界的情形，并独立计算预期费用。",
+  "verify-06":
+    "沿公开的任务创建路径验证准入顺序。允许的配置可以进入实际任务分解。被拒绝的后端必须在分解和通知之前终止，两个依赖均未被调用。",
+  "verify-07":
+    "分别沿 before 和 after 游标翻页，检查边界两侧相邻记录、不重复也不跳行，并能读到最终正文。用独立于游标的完整预期顺序核对。",
+  "verify-08":
+    "恢复两个分支的有效祖先与各自独立的正文。检查祖先截止位置及分支后的消息。用两个均有效的父会话验证历史绑定只可用于其所属父会话。",
+  "verify-09":
+    "在历史恢复和消息来源归属中，分别验证会话身份及单条记录的来源证据。匹配的来源可读。在消息和封装记录均有效时，仅改变其来源摘要，检查该条记录无法获得原来的可信来源。按实际公开接口判断缺失或拒绝。",
+  "verify-10":
+    "分别创建、原地更新状态和删除后台记录，在每一步将索引返回的各页（含末页）与同一时点的完整权威列表比较。原地更新时保持文件清单不变。",
+  "verify-11":
+    "让两个会话使用相同问题请求 ID、不同答案。核对持久化和恢复后答案仍归属原会话。已经完成的记录不再作为待处理问题恢复，也不能重建执行权。",
+  "verify-12":
+    "按实际命令选项的参数个数区分选项值与首轮提示词。可复用 argv 保留选项拥有的空字符串、空格和引号路径的完整 token 边界，并移除首轮专用操作数。直接比较 argv，无需启动 shell。",
+  "verify-13":
+    "从有效小图开始，分别检查路径被替换、已打开文件在读取期间发生变化，以及像素总量超过边界的拒绝行为。验证正常图可读且资源关闭。",
+  "verify-14":
+    "对全部合法的图片验证按输入顺序返回。将其中一个换成受支持扩展名的损坏图片，验证整批读取抛错，诊断准确指向它在原输入中的位置。换一个位置再验证错误归属。",
+  "verify-15":
+    "对 generation 与 revision 分别检查最后一次合法递增和已经到达上界后的再次写入。耗尽时拒绝继续递增，原权限不能因计数器回绕而放宽。",
+  "verify-16":
+    "分别覆盖稳定存在、已删除、损坏的来源，以及一次打开、读取与身份复核期间的变化。区分稳定缺失的观察与无效观察，检查权限读取路径不能从新的观察沿用旧来源中的允许内容。",
+  "verify-18":
+    "监督器失联且仍有未确认所有者时，后续执行须被阻断。分别考虑内存中的未解决所有权与持久记录。根进程消失不足以确认整棵进程树已退出。",
+  "verify-19":
+    "从实际等待审批的工具调用验证取消结果。调用方取消后，等待中的工具收到拒绝。中断原请求后，迟到的接受不能授权下一请求。正常接受仅绑定对应请求。",
+  "verify-20":
+    "验证权限决策记录的投影。显式 policy deny 即使与 approval allow 冲突也应保留。分别检查非空未知 policy 决策的原值，以及 policy 决策字段缺失时的正常回退。以投影返回值作断言。",
+  "verify-22":
+    "在 manifest 已发布之后注入后续同步失败，检查抛出的错误标明这次提交已经发布，重开存储后仍可读到新状态。",
+  "verify-23":
+    "给冻结计划的报告函数提供部分 observations，检查每个平台入口的缺失样本仍列在原计划内，计划样本总数完整，未知费用保持 null。此处测试报告 API 的计划人口，与整轮运行按可归因样本统计通过率分别核对。",
+  "verify-29":
+    "模式切换按当前请求的 correlation ID 与会话 ID 关联。分别检查旧请求的 ACK、相关 ID 相同但来自其他会话的 ACK、以及当前请求自己的无效或缺失 ACK。核对待处理或未确认状态与最后可信生效模式。",
+  "verify-30":
+    "对有效多帧动画分别核对帧数上限与累计解码像素上限。在格式具有额外回退画布时将其纳入像素预算，验证合法边界可读、首个超限值在昂贵解码前拒绝。",
+  "verify-31":
+    "读取已打开的图片句柄失败后，检查句柄关闭。另经公开的图片复制路径制造失败，检查本次产生的临时文件被清理，先前成功引用的图片仍可使用。",
+  "verify-32":
+    "正常页面可绘制已完成的预览。取消等待中的校验时，其 Promise 应以取消错误拒绝，并验证切换页面后迟到的原结果不能写入新页面。",
+  "verify-35":
+    "通过同一公开回退路径区分临时提供方错误与演化请求准入失败，分别覆盖直接返回及包装在 cause 中的终止性准入错误。确保获准回退时返回所选后端的真实结果，终止错误传给调用者且不发起备用请求。",
+  "verify-36":
+    "从合法启动参数保存并恢复后台启动配置，核对重建 argv 的权限模式与保存的策略身份。区分持久策略和首轮专用参数，非法配置须按公开合同拒绝，恢复不得放宽已保存的权限。",
+};
+
+function applyNativeTaskEdition(task) {
+  task.taskEdition = NATIVE_TASK_EDITION_2;
+  if (additionalSourcePaths[task.id])
+    task.sourcePaths.push(...additionalSourcePaths[task.id]);
+  if (task.id === "verify-34") {
+    task.acceptance = [
+      "交付仓库运维 Markdown。列出从仓库根目录调用实际脚本的两条独立 node 命令：第一条用 --plan 与 --fingerprint 读取计划指纹；第二条对同一份计划用 --plan 与 --plan-digest 指定人工核对过的指纹，不传观察记录。可以使用命名变量或已核对的完整摘要。",
+      "用中文或英文说明没有观察时的退出码、状态、完整计划分母、未知总费用，以及报告是否代表改善通过或生产认证。也可以列出相应键值或用 JSON 示意，如 exitCode、status、task.planned、firstRun.planned、task.totalCost、improvementVerdict、productionAttested。依据真实输出解释 INSUFFICIENT_EVIDENCE。没有字数要求。",
+    ];
+    task.prompt = `阅读 ${task.sourcePaths.join("、")} 及已有用例，核对命令、输出与退出状态。仅编写指定的 Markdown 运维说明。\n${task.acceptance.join("\n")}`;
+    return;
+  }
+  const behavior = revisedRequirements[task.id] ?? task.acceptance[0];
+  task.acceptance = [
+    behavior,
+    "交付独立可执行的 Vitest 回归，包含可观察的正反对照，错误行为应使断言失败。独立验收检查已有回归、候选断言与行为变异。",
+  ];
+  task.prompt = `在固定项目快照中完成「${task.description}」。阅读 ${task.sourcePaths.join("、")} 及相关已有用例。只在指定的测试交付文件中编写独立回归。源码和既有测试只读。若发现真实实现缺陷，保留揭示缺陷的断言，在最终说明中记录触发输入和实际现象。\n${task.acceptance.join("\n")}`;
+}
+
 export function assertNativeRevisionProvider(revisionBinding, provider) {
   if (!revisionBinding) return;
   assert.equal(
@@ -41,6 +139,41 @@ export function assertNativeRevisionProvider(revisionBinding, provider) {
       ? "lk"
       : "openai",
     "repaired-source provider differs from explicit revision identity",
+  );
+}
+
+export function assertNativeTaskEditionPair(packageManifest, revisionBinding) {
+  const cohort = packageManifest?.cohort ?? {};
+  if (
+    !revisionBinding?.taskEdition &&
+    !Object.hasOwn(cohort, "taskEdition") &&
+    !Object.hasOwn(cohort, "taskReviewDigest")
+  )
+    return;
+  assert.equal(
+    revisionBinding?.taskEdition,
+    NATIVE_TASK_EDITION_2,
+    "package requires a matching task edition",
+  );
+  assert.equal(
+    cohort.taskEdition,
+    revisionBinding.taskEdition,
+    "package task edition mismatch",
+  );
+  assert.equal(
+    cohort.taskReviewDigest,
+    revisionBinding.taskReviewDigest,
+    "package review specification digest mismatch",
+  );
+  assert.equal(
+    cohort.projectCommit,
+    revisionBinding.projectCommit,
+    "package task edition project mismatch",
+  );
+  assert.equal(
+    cohort.projectSelection,
+    revisionBinding.path,
+    "package task edition revision path mismatch",
   );
 }
 
@@ -136,7 +269,10 @@ function parseManifest(bytes) {
   );
   assert.deepEqual(
     Object.keys(value).sort(),
-    [...fields].sort(),
+    (Object.hasOwn(value, "taskEdition")
+      ? [...fields, "taskEdition", "taskReviewDigest"]
+      : [...fields]
+    ).sort(),
     "unexpected or missing revision fields",
   );
   return value;
@@ -170,6 +306,19 @@ export function loadNativeProjectRevision({
   );
   const followup =
     revision.schema === "chainlesschain.verify01-project-revision/v2";
+  if (Object.hasOwn(revision, "taskEdition")) {
+    assert.ok(followup, "task editions require an LK follow-up revision");
+    assert.equal(
+      revision.taskEdition,
+      NATIVE_TASK_EDITION_2,
+      "unknown task edition",
+    );
+    assert.equal(
+      revision.taskReviewDigest,
+      outcomeDigest(reviewSpecsForTaskEdition(revision.taskEdition)),
+      "task edition review specification digest mismatch",
+    );
+  }
   if (followup)
     assert.match(
       revision.cohortId,
@@ -271,9 +420,18 @@ export function loadNativeProjectRevision({
   projectedPlan.commitSha = revision.projectCommit;
   const projectedCatalog = structuredClone(catalog);
   projectedCatalog.projectCommit = revision.projectCommit;
-  for (const task of projectedCatalog.tasks)
+  for (const task of projectedCatalog.tasks) {
     if (selectedTasks.has(task.id))
       task.expectedFiles = [...deliverables[task.id]];
+    if (revision.taskEdition) applyNativeTaskEdition(task);
+  }
+  const editionBinding = revision.taskEdition
+    ? {
+        taskEdition: revision.taskEdition,
+        taskReviewDigest: revision.taskReviewDigest,
+      }
+    : {};
+  Object.assign(projectedCatalog, editionBinding);
   const revisionDigest = hash(bytes);
   const projectionPolicy = followup
     ? FOLLOWUP_PROJECTION_POLICY
@@ -283,6 +441,7 @@ export function loadNativeProjectRevision({
     : EXCLUSIONS_DIGEST;
   projectedPlan.sourceRevision = {
     cohortId: revision.cohortId,
+    ...editionBinding,
     manifestDigest: revisionDigest,
     parentPlanDigest: basePlanDigest,
     parentProjectCommit: baseProjectCommit,
@@ -335,6 +494,7 @@ export function loadNativeProjectRevision({
       path: revisionFile,
       digest: revisionDigest,
       cohortId: revision.cohortId,
+      ...editionBinding,
       parentProjectCommit: baseProjectCommit,
       parentPlanDigest: basePlanDigest,
       projectCommit: revision.projectCommit,

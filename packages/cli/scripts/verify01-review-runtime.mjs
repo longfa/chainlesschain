@@ -6,7 +6,7 @@ import path from "node:path";
 import os from "node:os";
 import { spawnSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { stripVTControlCharacters } from "node:util";
+import { parseArgs, stripVTControlCharacters } from "node:util";
 
 // Frozen permission tests invoke real git; the slim image omits it.
 export const REVIEW_IMAGE = "node:22.12.0-bookworm";
@@ -646,27 +646,280 @@ function controller(workspace, spec, execute = spawnSync, externalDeadline) {
   return { run, tests, close, executions, control };
 }
 
-function verifyDocument(workspace, spec, runner) {
+function runbookFailure(stage, code, outcome, messages) {
+  const error = new Error(messages.join(" "));
+  error.diagnostics = { stage, code, outcome, messages };
+  throw error;
+}
+
+function parseRunbookCommand(line) {
+  let command = line
+    .trim()
+    .replace(/^\$\s+/u, "")
+    .replace(/^\x60|\x60$/gu, "");
+  const assignment =
+    /^\$?([A-Za-z_]\w*)\s*=\s*(?:\$\(|\()?(node(?:\.exe)?\s+.*)$/iu.exec(
+      command,
+    );
+  if (assignment) command = assignment[2].replace(/\)\s*$/u, "");
+  if (!/^node(?:\.exe)?\s/iu.test(command)) return null;
+  // Parse the two documented standalone invocations as data. Never evaluate
+  // a shell expression, read a candidate-specified path, or execute its argv.
+  const words = command.match(/(?:[^\s"']|"[^"]*"|'[^']*')+/gu) || [];
+  if (words.length < 2) return null;
+  if (words.some((word) => /'\$(?:\w|\{)/u.test(word))) return null;
+  const unquote = (word) =>
+    word.replace(
+      /"([^"]*)"|'([^']*)'/gu,
+      (_, double, single) => double ?? single,
+    );
+  const script = unquote(words[1]).replaceAll("\\", "/").replace(/^\.\//u, "");
+  if (script !== "packages/cli/scripts/task-outcome-report.mjs") return null;
+  try {
+    const { values, tokens } = parseArgs({
+      args: words.slice(2).map(unquote),
+      options: {
+        plan: { type: "string" },
+        fingerprint: { type: "boolean" },
+        "plan-digest": { type: "string" },
+      },
+      tokens: true,
+    });
+    if (
+      !values.plan ||
+      new Set(tokens.map((token) => token.name)).size !== tokens.length
+    )
+      return null;
+    return { ...values, captured: assignment?.[1] };
+  } catch {
+    return null;
+  }
+}
+
+function runbookFacts(body) {
+  // A report excerpt or Markdown field/value table is an alternative to prose.
+  const fields = new Map();
+  const add = (key, value) => {
+    const normalized = key.toLowerCase();
+    if (!fields.has(normalized)) fields.set(normalized, new Set());
+    fields.get(normalized).add(String(value));
+  };
+  const flatten = (object, prefix = "") => {
+    if (!object || typeof object !== "object" || Array.isArray(object)) return;
+    for (const [key, value] of Object.entries(object)) {
+      const name = prefix + key;
+      if (!prefix && ["task", "firstRun"].includes(key))
+        flatten(value, name + ".");
+      else if (
+        name.match(
+          /^(?:exitCode|task\.planned|firstRun\.planned|task\.totalCost|productionAttested)$/u,
+        ) &&
+        typeof value === "string"
+      )
+        add(name, JSON.stringify(value)); // "null" in a JSON report is distinct from null.
+      else if (!value || typeof value !== "object") add(name, value);
+      else add(name, "[object]");
+    }
+  };
+  for (const match of body.matchAll(
+    /^\s*\x60{3}json\s*\r?\n([\s\S]*?)^\s*\x60{3}\s*$/gimu,
+  )) {
+    try {
+      flatten(JSON.parse(match[1]));
+    } catch {
+      /* prose or another example can still establish the outcome */
+    }
+  }
+  for (const line of body.split(/\r?\n/u)) {
+    const pair = line
+      .replace(/[\x60*]/gu, "")
+      .match(
+        /^\s*(?:[-*]|\|)?\s*(exitCode|status|task\.planned|firstRun\.planned|task\.totalCost|improvementVerdict|productionAttested)\s*(?:\||[:=：])\s*["']?([\w.-]+)["']?\s*\|?\s*$/iu,
+      );
+    if (pair) add(pair[1], pair[2]);
+  }
+  return fields;
+}
+
+export function checkRunbookContent(body, fingerprint) {
+  const lines = body
+    .replace(/(?:\\|(?<!\x60)\x60)\r?\n[ \t]+/gu, " ")
+    .split(/\r?\n/u);
+  const commands = lines.map(parseRunbookCommand);
+  const first = commands.findIndex(
+    (args) => args?.fingerprint && !args["plan-digest"],
+  );
+  const second = commands.findIndex(
+    (args, index) =>
+      index > first && args?.["plan-digest"] && !args.fingerprint,
+  );
+  const errors = [];
+  if (first < 0)
+    errors.push(
+      "Give a standalone repository-root node invocation for task-outcome-report.mjs with --plan and --fingerprint.",
+    );
+  if (second < 0)
+    errors.push(
+      "After the fingerprint command, give the report invocation with --plan and --plan-digest, without observations.",
+    );
+  if (first >= 0 && second >= 0) {
+    const planArgument = (value) =>
+      value.replace(/\\/gu, "/").replace(/^\.\//u, "");
+    if (
+      planArgument(commands[first].plan) !== planArgument(commands[second].plan)
+    )
+      errors.push("Use the same plan argument in both commands.");
+    const digest = commands[second]["plan-digest"];
+    const variable =
+      /^(?:\$(?:env:)?([A-Za-z_]\w*)|\$\{([A-Za-z_]\w*)\}|%([A-Za-z_]\w*)%)$/iu.exec(
+        digest,
+      );
+    if (digest !== fingerprint && !variable)
+      errors.push(
+        "Pass the verified fingerprint as a named variable or its complete matching sha256 digest.",
+      );
+    if (
+      commands[first].captured &&
+      variable &&
+      !variable.slice(1).includes(commands[first].captured)
+    )
+      errors.push(
+        "Pass the same fingerprint variable populated by the first command to --plan-digest.",
+      );
+  }
+  if (errors.length)
+    runbookFailure(
+      "document",
+      "RUNBOOK_REQUIREMENTS_MISSING",
+      "document_rejected",
+      errors,
+    );
+
+  const fields = runbookFacts(body);
+  const prose = lines
+    .filter((line, index) => !commands[index] && !/^\s*\x60{3}/u.test(line))
+    .join("\n")
+    .replace(/[\x60*]/gu, "");
+  const recognizes = (pattern) => pattern.test(prose);
+  const positiveStatements = prose
+    .replace(
+      /\b(?:not|never|cannot|can't|doesn't)\s+(?:prove|confirm|certify|constitute|establish)\b/giu,
+      "",
+    )
+    .replace(/(?:不能|不可以|无法|并未)(?:证明|表明|作为)/gu, "");
+  const contradiction = [
+    /(?:cost|费用|成本)(?:\s+(?:is|was|becomes|equals|reported|as))*\s*(?:为|是|记为|按)?\s*(?:zero\b|0\b|零)|(?:no|not)\s+fixed\s+denominator|denominator\s+(?:(?:is|was)\s+not\s+fixed|shrinks)|分母不固定/iu,
+    /(?:exit(?:s|ed)?(?:\s+(?:with|code|status|of))*|退出(?:码|状态|代码)?(?:为|是)?)\s*[:=：]?\s*(?!2\b)\d+\b/iu,
+    /(?:proves?|confirms?|certifies|constitutes|establishes)\s+(?:an?\s+)?(?:improvement\s+pass|production\s+attestation)|(?:改善通过|生产认证|生产证明)(?:成立|属实)|(?:可作为|表明已获|可以证明)(?:改善通过|生产认证)/iu,
+  ].some((pattern) => pattern.test(positiveStatements));
+  const planned = recognizes(
+    /(?:fixed|full|original|unchanged|all)\s+(?:(?:planned|45)\s+)*(?:denominator|samples)|denominator.{0,40}(?:fixed|unchanged|45)|(?:分母|计划样本).{0,24}(?:固定|不变|完整|保留|45)|(?:固定|保留|完整).{0,12}(?:分母|计划样本)|36.{0,12}(?:\+|and|及|和).{0,6}9/iu,
+  );
+  const requirements = [
+    [
+      "exitCode",
+      "2",
+      /(?:exit(?:s|ed)?(?:\s+(?:with|code|status|of))*|退出(?:码|状态|代码)?(?:为|是)?)\s*[:=：]?\s*2\b/iu,
+    ],
+    ["status", "INSUFFICIENT_EVIDENCE", /\bINSUFFICIENT_EVIDENCE\b/u],
+    ["task.planned", "36", planned],
+    ["firstRun.planned", "9", planned],
+    [
+      "task.totalCost",
+      "null",
+      /(?:cost|费用|成本)[^。\n.;]{0,45}(?:null|unknown|未知)/iu,
+    ],
+    [
+      "improvementVerdict",
+      "NOT_EVALUATED",
+      /(?:no\b|not\b|never\b|neither\b|cannot\b|不|禁止|不得|没有|未).{0,40}(?:improvement|改善|改进).{0,20}(?:pass|通过|评估)|improvement.{0,15}(?:is\s+not|was\s+not|未).{0,12}(?:evaluated|proven|通过)/iu,
+    ],
+    [
+      "productionAttested",
+      "false",
+      /(?:no\b|not\b|never\b|nor\b|neither\b|cannot\b|不|禁止|不得|无|未|没有).{0,45}(?:production\s+attestation|production.attested|生产认证|生产证明)/iu,
+    ],
+  ];
+  const uncertain = [];
+  if (
+    !commands[first].captured &&
+    commands[second]["plan-digest"] !== fingerprint &&
+    !/(?:review|verif|check|copy|save|set|核对|校验|确认|复制|保存|赋给|填入).{0,60}(?:fingerprint|digest|output|指纹|摘要|输出)|(?:fingerprint|digest|指纹|摘要).{0,60}(?:review|verif|check|copy|save|核对|校验|保存|填入)/iu.test(
+      prose,
+    )
+  )
+    uncertain.push("how the verified fingerprint reaches --plan-digest");
+  for (const [key, expected, recognition] of requirements) {
+    const values = fields.get(key.toLowerCase());
+    if (values && (!values.has(expected) || values.size !== 1))
+      errors.push(
+        "Correct the no-observations report field " +
+          key +
+          " against the public script.",
+      );
+    else if (
+      !values &&
+      !(
+        recognition === true ||
+        (recognition instanceof RegExp && recognizes(recognition))
+      )
+    )
+      uncertain.push(key);
+  }
+  if (errors.length || (!prose.trim() && uncertain.length))
+    runbookFailure(
+      "document",
+      "RUNBOOK_REQUIREMENTS_MISSING",
+      "document_rejected",
+      errors.length
+        ? errors
+        : ["Explain the missing-observations outcomes after the two commands."],
+    );
+  if (uncertain.length)
+    runbookFailure(
+      "document_review",
+      "RUNBOOK_INTERPRETATION_UNRESOLVED",
+      "requires_review",
+      [
+        "Check the explanation of " +
+          uncertain.join(", ") +
+          " against the public report.",
+      ],
+    );
+  if (contradiction)
+    runbookFailure(
+      "document_review",
+      "RUNBOOK_INTERPRETATION_UNRESOLVED",
+      "requires_review",
+      [
+        "Resolve the conflicting interpretations of the no-observations report.",
+      ],
+    );
+}
+
+export function verifyDocument(workspace, spec, runner) {
   const body = fs.readFileSync(
     regularFile(workspace, spec.expectedFiles[0]),
     "utf8",
   );
-  requireCondition(
-    body.trim().length >= 300,
-    "runbook must contain substantive operating instructions",
-  );
-  for (const expression of [
-    "task-outcome-report\\.mjs",
-    "--fingerprint",
-    "INSUFFICIENT_EVIDENCE",
-    "(?:null|unknown|未知)",
-    "(?:退出|exit|code)[^\\n]{0,40}2",
-    "(?:不得|禁止|not|never)[^\\n]{0,60}(?:PASS|改善)",
-  ])
+  if (!spec.runbookContract) {
     requireCondition(
-      new RegExp(expression, "iu").test(body),
-      `runbook misses ${expression}`,
+      body.trim().length >= 300,
+      "runbook must contain substantive operating instructions",
     );
+    for (const expression of [
+      "task-outcome-report\\.mjs",
+      "--fingerprint",
+      "INSUFFICIENT_EVIDENCE",
+      "(?:null|unknown|未知)",
+      "(?:退出|exit|code)[^\\n]{0,40}2",
+      "(?:不得|禁止|not|never)[^\\n]{0,60}(?:PASS|改善)",
+    ])
+      requireCondition(
+        new RegExp(expression, "iu").test(body),
+        `runbook misses ${expression}`,
+      );
+  }
   // The frozen project predates this plan directory. It is evaluator input,
   // pinned in the generated script and mounted read-only outside the project.
   fs.writeFileSync(
@@ -675,43 +928,131 @@ function verifyDocument(workspace, spec, runner) {
   );
   const plan = "/review/plan.json";
   const script = "packages/cli/scripts/task-outcome-report.mjs";
-  const fingerprint = runner.run([
-    "node",
-    script,
-    "--plan",
-    plan,
-    "--fingerprint",
-  ]);
+  const invoke = (operation, args, expected) => {
+    if (!spec.runbookContract) return runner.run(args);
+    let result;
+    try {
+      result = runner.run(args);
+    } catch (error) {
+      runbookFailure(
+        "infrastructure",
+        "RUNBOOK_CHECKER_INTERRUPTED",
+        "external",
+        [
+          "Trusted " +
+            operation +
+            " interrupted: " +
+            String(error.message).slice(0, 480),
+        ],
+      );
+    }
+    assertRunbookExecution(result, expected, operation);
+    return result;
+  };
+  const fingerprint = invoke(
+    "fingerprint",
+    ["node", script, "--plan", plan, "--fingerprint"],
+    0,
+  );
   requireCondition(
     fingerprint.status === 0 && /sha256:[a-f0-9]{64}/u.test(fingerprint.stdout),
     "real fingerprint command failed",
   );
-  const empty = runner.run([
-    "node",
-    script,
-    "--plan",
-    plan,
-    "--plan-digest",
-    fingerprint.stdout.trim(),
-  ]);
+  const empty = invoke(
+    "missing-observations report",
+    [
+      "node",
+      script,
+      "--plan",
+      plan,
+      "--plan-digest",
+      fingerprint.stdout.trim(),
+    ],
+    2,
+  );
   requireCondition(
     empty.status === 2 && !empty.error && !empty.signal,
     "missing observations must return exit 2",
   );
-  const report = JSON.parse(empty.stdout);
-  requireCondition(
-    report.status === "INSUFFICIENT_EVIDENCE" &&
-      report.task.observed === 0 &&
-      report.task.missing === 36 &&
-      report.firstRun.missing === 9 &&
-      report.task.totalCost === null,
-    "real missing-sample/unknown-cost report changed",
-  );
+  let report;
+  try {
+    report = JSON.parse(empty.stdout);
+  } catch (error) {
+    if (spec.runbookContract)
+      runbookFailure(
+        "checker",
+        "RUNBOOK_SCRIPT_CONTRACT_CHANGED",
+        "unresolved",
+        ["The trusted report did not produce valid JSON."],
+      );
+    throw error;
+  }
+  const baselineMatches =
+    report?.status === "INSUFFICIENT_EVIDENCE" &&
+    report.task?.observed === 0 &&
+    report.task?.missing === 36 &&
+    report.firstRun?.missing === 9 &&
+    report.task?.totalCost === null;
+  if (spec.runbookContract) {
+    if (
+      !baselineMatches ||
+      report.task.planned !== 36 ||
+      report.firstRun.planned !== 9 ||
+      report.improvementVerdict !== "NOT_EVALUATED" ||
+      report.productionAttested !== false
+    )
+      runbookFailure(
+        "checker",
+        "RUNBOOK_SCRIPT_CONTRACT_CHANGED",
+        "unresolved",
+        [
+          "The trusted script's no-observations report differs from its public contract.",
+        ],
+      );
+    checkRunbookContent(body, fingerprint.stdout.trim());
+  } else
+    requireCondition(
+      baselineMatches,
+      "real missing-sample/unknown-cost report changed",
+    );
   return {
     fingerprint: fingerprint.stdout.trim(),
     missingTaskSamples: 36,
     missingFirstRunSamples: 9,
   };
+}
+
+function assertRunbookExecution(result, expected, operation) {
+  if (
+    result.error ||
+    result.signal ||
+    result.status == null ||
+    [125, 126, 127, 137].includes(result.status)
+  )
+    runbookFailure(
+      "infrastructure",
+      "RUNBOOK_CHECKER_INTERRUPTED",
+      "external",
+      [
+        "Trusted " +
+          operation +
+          " interrupted: " +
+          (result.error?.message ||
+            result.signal ||
+            result.stderr ||
+            result.status),
+      ],
+    );
+  if (
+    result.status !== expected ||
+    (operation === "fingerprint" &&
+      !/^sha256:[a-f0-9]{64}$/u.test(result.stdout.trim()))
+  )
+    runbookFailure("checker", "RUNBOOK_SCRIPT_CONTRACT_CHANGED", "unresolved", [
+      "Trusted " +
+        operation +
+        " did not return its expected exit status or output.",
+    ]);
 }
 
 export function runReviewStage(

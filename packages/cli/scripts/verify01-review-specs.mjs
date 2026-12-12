@@ -3,6 +3,8 @@
 // applied one at a time to disposable copies; the frozen plan is unchanged.
 // sourcePath may name the behavior owner behind a catalog sourcePaths entry.
 // Such a mutation-only mapping never expands task allowedChangedPaths.
+export const NATIVE_TASK_EDITION_2 = "native-maintenance-36plus9/v2";
+
 export const VERIFY01_REVIEW_SPECS = [
   {
     taskId: "verify-01",
@@ -590,3 +592,60 @@ export const VERIFY01_REVIEW_SPECS = [
     ],
   },
 ];
+
+export function reviewSpecsForTaskEdition(edition) {
+  if (edition === undefined) return VERIFY01_REVIEW_SPECS;
+  if (edition !== NATIVE_TASK_EDITION_2)
+    throw new Error("unknown review task edition");
+  const matchBranch = "if (e.exact ? m === e.match : m.includes(e.match)) {";
+  const additionalPricingMutants = [
+    ...["sonnet", "haiku"].map((family) => ({
+      name: `unknown-${family}-inherits-legacy-price`,
+      find: matchBranch,
+      replace: `${matchBranch}\n      if (p === "anthropic" && e.match === "${family}") return { in: e.in, out: e.out, pattern: e.match };`,
+    })),
+    {
+      name: "unlisted-openai-minor-inherits-shorter-pattern",
+      find: "openAiMinorGeneration &&\n        !e.exact &&",
+      replace: "false &&\n        !e.exact &&",
+    },
+    {
+      name: "unlisted-seed-version-inherits-shorter-pattern",
+      find: String.raw`/(?:^|[-./])seed-\d/u.test(m) &&`,
+      replace: "false &&",
+    },
+    {
+      name: "unlisted-ark-third-party-inherits-doubao-price",
+      find: "if (!e.explicitOverride) {",
+      replace: 'if (!e.explicitOverride && p !== "volcengine") {',
+    },
+    {
+      name: "published-exact-price-has-wrong-input-rate",
+      find: "in: e.in,",
+      replace: "in: e.exact ? e.in + 1 : e.in,",
+    },
+    {
+      name: "supported-billing-alias-requires-literal-key",
+      find: matchBranch,
+      replace: "if (m === e.match) {",
+    },
+    {
+      name: "unknown-usage-reported-as-priced",
+      find: "matched: false,\n      free: false,\n      rate: null,",
+      replace: "matched: !rate,\n      free: false,\n      rate: null,",
+    },
+  ];
+  return VERIFY01_REVIEW_SPECS.map((spec) => {
+    if (spec.taskId === "verify-03")
+      return {
+        ...spec,
+        mutants: [...spec.mutants, ...additionalPricingMutants],
+      };
+    if (spec.taskId === "verify-34")
+      return {
+        ...spec,
+        runbookContract: "frozen-report-commands-and-outcomes/v2",
+      };
+    return spec;
+  });
+}

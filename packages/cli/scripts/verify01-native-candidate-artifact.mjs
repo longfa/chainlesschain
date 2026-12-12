@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { isEditionTwoRunbook } from "./verify01-project-revision.mjs";
 
 export function artifactFile(root, relative) {
   assert.ok(
@@ -53,7 +54,8 @@ export function validateNativeCandidate(
         `candidate unchanged from initial workspace: ${file}`,
       );
     assert.ok(
-      bytes.length > 0 && bytes.length <= 1024 * 1024,
+      (isEditionTwoRunbook(task) || bytes.length > 0) &&
+        bytes.length <= 1024 * 1024,
       "invalid candidate size",
     );
     return { file, bytes, digest: candidate.digest };

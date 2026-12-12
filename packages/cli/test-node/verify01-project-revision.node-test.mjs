@@ -2,14 +2,33 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   loadNativeProjectRevision,
   nativeProjectArchivePaths,
   assertNativeRevisionProvider,
+  assertNativeTaskEditionPair,
+  NATIVE_TASK_EDITION_2,
 } from "../scripts/verify01-project-revision.mjs";
-import { createLkProjectRevision } from "../scripts/verify01-lk-followup.mjs";
-import { validateNativeProjectSelection } from "../scripts/verify01-native-task-campaign.mjs";
+import {
+  createLkProjectRevision,
+  lkFollowupGuidance,
+} from "../scripts/verify01-lk-followup.mjs";
+import {
+  nativeTaskPrompt,
+  selectNativeSamples,
+  validateNativeProjectSelection,
+} from "../scripts/verify01-native-task-campaign.mjs";
+import {
+  reviewSpecsForTaskEdition,
+  VERIFY01_REVIEW_SPECS,
+} from "../scripts/verify01-review-specs.mjs";
+import {
+  applyReviewMutation,
+  checkRunbookContent,
+  verifyDocument,
+} from "../scripts/verify01-review-runtime.mjs";
 import { outcomeDigest } from "../src/lib/eval/outcomes.js";
 import { validateVerify01Bundle } from "../src/lib/eval/verify01-contracts.js";
 
@@ -104,6 +123,7 @@ test("LK repaired source projects all 45 fresh deliverables and excludes old fai
     "c".repeat(40),
     original.plan,
     original.catalog,
+    null,
   );
   fs.writeFileSync(f.file, JSON.stringify(revision));
   const result = loadNativeProjectRevision({
@@ -142,6 +162,487 @@ test("LK repaired source projects all 45 fresh deliverables and excludes old fai
   assert.ok(
     paths.includes(":(exclude)packages/cli/test-node/fixtures/verify01-*"),
   );
+});
+
+test("registered task edition rebinds all 36 tasks and nine native first runs", (t) => {
+  const root = "docs/research/cli";
+  const read = (relative) =>
+    JSON.parse(fs.readFileSync(path.join(repository, root, relative)));
+  const base = "verify01-plan-2026-10-13-volcengine";
+  const plan = read(`${base}/plan.json`);
+  const options = {
+    plan,
+    catalog: read(`${base}/tasks.json`),
+    bindings: read(`${base}/comparison-bindings.json`),
+    baseProjectCommit: plan.commitSha,
+    basePlanDigest: outcomeDigest(plan),
+  };
+  const revisionDir = `${root}/verify01-project-revisions`;
+  const previous = loadNativeProjectRevision({
+    ...options,
+    revisionFile: `${revisionDir}/2026-12-12-lk-public185.json`,
+  });
+  assert.equal(
+    previous.planDigest,
+    "sha256:b2da8540eef71234f32b28c337beacfa8080574f678af0e7104ed6435ba9df2f",
+  );
+  assert.equal(
+    outcomeDigest(previous.catalog),
+    "sha256:e874d4ad5cf7d36b0e1f7449388baae06687c1c34e4b7c0615d998b5319a6330",
+  );
+  const registeredFile = `${revisionDir}/2026-12-12-lk-pricing-fix-task-edition-2.json`;
+  const revised = loadNativeProjectRevision({
+    ...options,
+    revisionFile: registeredFile,
+  });
+  assert.deepEqual(
+    createLkProjectRevision(revised.projectCommit, plan, options.catalog),
+    JSON.parse(fs.readFileSync(path.join(repository, registeredFile))),
+  );
+  const profile = read(
+    "verify01-package-sets/2026-12-12-lk-public185-task-edition-2.json",
+  );
+  assertNativeTaskEditionPair(profile, revised.revisionBinding);
+  assert.throws(() =>
+    assertNativeTaskEditionPair(profile, previous.revisionBinding),
+  );
+  const legacyProfile = read(
+    "verify01-package-sets/2026-12-12-lk-public185-verified-repair.json",
+  );
+  assertNativeTaskEditionPair(legacyProfile, previous.revisionBinding);
+  assert.throws(() =>
+    assertNativeTaskEditionPair(legacyProfile, revised.revisionBinding),
+  );
+  for (const field of [
+    "projectCommit",
+    "projectSelection",
+    "taskEdition",
+    "taskReviewDigest",
+  ]) {
+    const changed = structuredClone(profile);
+    changed.cohort[field] = "different";
+    assert.throws(() =>
+      assertNativeTaskEditionPair(changed, revised.revisionBinding),
+    );
+  }
+  const sameProject = fixture(t);
+  const oldManifest = JSON.parse(
+    fs.readFileSync(path.join(repository, previous.revisionBinding.path)),
+  );
+  fs.writeFileSync(
+    sameProject.file,
+    JSON.stringify({
+      ...oldManifest,
+      taskEdition: revised.revisionBinding.taskEdition,
+      taskReviewDigest: revised.revisionBinding.taskReviewDigest,
+    }),
+  );
+  const isolated = loadNativeProjectRevision({
+    ...options,
+    revisionFile: sameProject.relative,
+  });
+  assert.equal(isolated.projectCommit, previous.projectCommit);
+  assert.notEqual(
+    outcomeDigest(isolated.catalog),
+    outcomeDigest(previous.catalog),
+  );
+  assert.notEqual(isolated.planDigest, previous.planDigest);
+  for (const [i, sample] of isolated.plan.samples.entries()) {
+    assert.equal(sample.id, previous.plan.samples[i].id);
+    assert.notEqual(
+      sample.comparisonDigest,
+      previous.plan.samples[i].comparisonDigest,
+    );
+  }
+  validateVerify01Bundle({
+    ...revised,
+    expectedPlanDigest: revised.planDigest,
+  });
+  const covered = [];
+  for (const platform of ["win32", "linux", "darwin"]) {
+    for (const entry of ["cli", "vscode", "jetbrains"]) {
+      const samples = selectNativeSamples(revised.plan, platform, entry);
+      assert.equal(samples[0].kind, "first-run");
+      assert.equal(samples[0].taskId, samples[1].taskId);
+      assert.notEqual(samples[0].id, samples[1].id);
+      for (const sample of samples) {
+        covered.push(sample.id);
+        const task = revised.catalog.tasks.find(
+          (task) => task.id === sample.taskId,
+        );
+        const spec = VERIFY01_REVIEW_SPECS.find(
+          (spec) => spec.taskId === task.id,
+        );
+        assert.ok(task.sourcePaths.includes(spec.sourcePath), task.id);
+        assert.equal(task.taskEdition, "native-maintenance-36plus9/v2");
+        const prompt = nativeTaskPrompt(task, spec, sample, {
+          repairedSource: true,
+          followupGuidance: lkFollowupGuidance(
+            profile,
+            "lk",
+            task.id,
+            sample.kind,
+          ),
+        });
+        assert.ok(prompt.includes(task.prompt));
+        assert.ok(prompt.includes(sample.id));
+        assert.ok(prompt.includes(task.expectedFiles[0]));
+        assert.doesNotMatch(prompt, /最小修复实现|提交补丁和实际验证记录/);
+        if (spec.doc) {
+          assert.match(prompt, /Markdown/);
+          assert.match(prompt, /INSUFFICIENT_EVIDENCE/);
+          assert.doesNotMatch(
+            prompt,
+            /Vitest|mock the external|candidate tests|write.*tests/i,
+          );
+        } else {
+          assert.match(prompt, /源码和既有测试只读/);
+          assert.match(prompt, /independent Vitest regression tests/);
+        }
+        if (task.id === "verify-03") {
+          assert.match(prompt, /Opus、Sonnet、Haiku/);
+          assert.match(prompt, /虚构数字代际/);
+          assert.doesNotMatch(
+            prompt,
+            /claude-sonnet-4-6|unknown-opus-inherits-legacy-price/,
+          );
+        }
+      }
+    }
+  }
+  assert.deepEqual(
+    covered.sort(),
+    [...revised.revisionBinding.selectedSampleIds].sort(),
+  );
+  assert.equal(new Set(covered).size, 45);
+  assert.throws(() => {
+    fs.writeFileSync(
+      sameProject.file,
+      JSON.stringify({
+        ...oldManifest,
+        taskEdition: "unexpected",
+        taskReviewDigest: revised.revisionBinding.taskReviewDigest,
+      }),
+    );
+    loadNativeProjectRevision({
+      ...options,
+      revisionFile: sameProject.relative,
+    });
+  }, /unknown task edition/);
+  fs.writeFileSync(
+    sameProject.file,
+    JSON.stringify({
+      ...oldManifest,
+      taskEdition: NATIVE_TASK_EDITION_2,
+      taskReviewDigest: basePlanDigest,
+    }),
+  );
+  assert.throws(
+    () =>
+      loadNativeProjectRevision({
+        ...options,
+        revisionFile: sameProject.relative,
+      }),
+    /review specification digest mismatch/,
+  );
+});
+
+test("edition two pricing controls exercise distinct public results on disposable copies", async (t) => {
+  const { root } = fixture(t);
+  const source = fs.readFileSync(
+    new URL("../src/lib/llm-pricing.js", import.meta.url),
+    "utf8",
+  );
+  fs.writeFileSync(path.join(root, "package.json"), '{"type":"module"}');
+  fs.copyFileSync(
+    new URL("../src/lib/model-context-catalog.js", import.meta.url),
+    path.join(root, "model-context-catalog.js"),
+  );
+  const { DOCUMENTED_ANTHROPIC_MODELS } = await import(
+    pathToFileURL(path.join(root, "model-context-catalog.js"))
+  );
+  const exact = "claude-opus-5-5";
+  const controls = {
+    "unknown-opus-inherits-legacy-price": [
+      "anthropic",
+      "claude-opus-987-2",
+      null,
+    ],
+    "unknown-sonnet-inherits-legacy-price": [
+      "anthropic",
+      "claude-sonnet-987-2",
+      null,
+    ],
+    "unknown-haiku-inherits-legacy-price": [
+      "anthropic",
+      "claude-haiku-987-2",
+      null,
+    ],
+    "unlisted-openai-minor-inherits-shorter-pattern": [
+      "openai",
+      "gpt-5.987",
+      null,
+    ],
+    "unlisted-seed-version-inherits-shorter-pattern": [
+      "volcengine",
+      "doubao-seed-987-2-pro",
+      null,
+    ],
+    "unlisted-ark-third-party-inherits-doubao-price": [
+      "volcengine",
+      "fictional-v987-pro",
+      null,
+    ],
+    "published-exact-price-has-wrong-input-rate": [
+      "anthropic",
+      exact,
+      DOCUMENTED_ANTHROPIC_MODELS[exact].pricing.in,
+    ],
+    "supported-billing-alias-requires-literal-key": [
+      "anthropic",
+      "claude-opus-4-5-20251101",
+      5,
+    ],
+  };
+  const legacy = reviewSpecsForTaskEdition();
+  assert.equal(legacy, VERIFY01_REVIEW_SPECS);
+  const edition = reviewSpecsForTaskEdition(NATIVE_TASK_EDITION_2);
+  assert.equal(
+    legacy.find((spec) => spec.taskId === "verify-03").mutants.length,
+    1,
+  );
+  const pricing = edition.find((spec) => spec.taskId === "verify-03");
+  const usageControl = "unknown-usage-reported-as-priced";
+  assert.deepEqual(
+    pricing.mutants.map((mutant) => mutant.name).sort(),
+    [...Object.keys(controls), usageControl].sort(),
+  );
+  assert.ok(
+    edition.every(
+      (spec, index) =>
+        spec === legacy[index] ||
+        spec === pricing ||
+        (spec.taskId === "verify-34" && spec.runbookContract),
+    ),
+  );
+  const original = await import("../src/lib/llm-pricing.js");
+  for (const mutant of pricing.mutants) {
+    const file = path.join(root, `${mutant.name}.mjs`);
+    fs.writeFileSync(file, applyReviewMutation(source, mutant));
+    const changed = await import(pathToFileURL(file));
+    if (mutant.name === usageControl) {
+      const usage = {
+        provider: "anthropic",
+        model: "claude-opus-987-2",
+        inputTokens: 100,
+      };
+      assert.equal(original.estimateCost(usage).matched, false);
+      assert.equal(changed.estimateCost(usage).matched, true);
+    } else {
+      const [provider, model, expected] = controls[mutant.name];
+      assert.equal(
+        original.lookupRate(provider, model)?.in ?? null,
+        expected,
+        mutant.name,
+      );
+      assert.notEqual(
+        changed.lookupRate(provider, model)?.in ?? null,
+        expected,
+        mutant.name,
+      );
+    }
+  }
+});
+
+test("runbook accepts concise English, Chinese and report excerpts, and attributes clear document errors", () => {
+  const fingerprint = "sha256:" + "a".repeat(64);
+  const first =
+    "node packages/cli/scripts/task-outcome-report.mjs --plan p.json --fingerprint";
+  const second =
+    "node packages/cli/scripts/task-outcome-report.mjs --plan p.json --plan-digest $D";
+  const commands = first + "\n" + second + "\n";
+  const zh =
+    "核对指纹，存入 D。没有观察时退出码为 2，状态 INSUFFICIENT_EVIDENCE。分母固定，费用未知。基线不能证明改善通过或生产认证。";
+  const en =
+    "Put the reviewed fingerprint in D. With no observations the script exits with 2 and reports INSUFFICIENT_EVIDENCE. All 45 planned samples remain. Total cost is unknown. This is neither an improvement PASS nor production attestation.";
+  assert.ok((commands + zh).length < 300);
+  checkRunbookContent(commands + zh, fingerprint);
+  checkRunbookContent(commands + en, fingerprint);
+  checkRunbookContent(
+    commands +
+      en.replace(
+        "is neither an improvement PASS nor",
+        "does not prove an improvement PASS or",
+      ),
+    fingerprint,
+  );
+  const fields = {
+    exitCode: 2,
+    status: "INSUFFICIENT_EVIDENCE",
+    task: { planned: 36, totalCost: null },
+    firstRun: { planned: 9 },
+    improvementVerdict: "NOT_EVALUATED",
+    productionAttested: false,
+  };
+  const json = (data) =>
+    "\x60\x60\x60json\n" + JSON.stringify(data) + "\n\x60\x60\x60";
+  checkRunbookContent(
+    commands + "Copy the verified fingerprint into D.\n" + json(fields),
+    fingerprint,
+  );
+  checkRunbookContent(
+    commands.replace("$D", fingerprint) + json(fields),
+    fingerprint,
+  );
+  const rejected = (doc) =>
+    assert.throws(
+      () => checkRunbookContent(doc, fingerprint),
+      (error) =>
+        error.diagnostics?.code === "RUNBOOK_REQUIREMENTS_MISSING" &&
+        !!error.diagnostics.messages[0],
+    );
+  rejected("");
+  rejected(first + "\n" + zh);
+  rejected(first + "\n" + second.replace("p.json", "other.json") + "\n" + zh);
+  rejected(commands.replace("--plan-digest", "--fingerprint") + zh);
+  rejected(commands.replace("$D", "sha256:" + "b".repeat(64)) + zh);
+  rejected(commands.replace("$D", "'$D'") + zh);
+  rejected("OTHER=$(" + first + ")\n" + second + "\n" + zh);
+  rejected(commands + json({ ...fields, productionAttested: true }));
+  rejected(
+    commands + json({ ...fields, task: { planned: 36, totalCost: "null" } }),
+  );
+  rejected(commands + en + "\n" + json({ ...fields, exitCode: 0 }));
+  for (const conflict of [
+    "Total cost is zero.",
+    "The denominator is not fixed.",
+    "Exit code 0.",
+    "This report proves an improvement PASS.",
+  ]) {
+    assert.throws(
+      () => checkRunbookContent(commands + en + "\n" + conflict, fingerprint),
+      (error) => error.diagnostics?.stage === "document_review",
+    );
+    assert.throws(
+      () =>
+        checkRunbookContent(
+          commands.replace("$D", fingerprint) + json(fields) + "\n" + conflict,
+          fingerprint,
+        ),
+      (error) => error.diagnostics?.stage === "document_review",
+    );
+  }
+  assert.throws(
+    () =>
+      checkRunbookContent(
+        commands + "See the operator's conclusions elsewhere.",
+        fingerprint,
+      ),
+    (error) => error.diagnostics?.stage === "document_review",
+  );
+});
+
+test("runbook checker runs only trusted argv and keeps interruptions distinct from script drift", (t) => {
+  const { root } = fixture(t);
+  const file = "runbook.md",
+    fingerprint = "sha256:" + "a".repeat(64);
+  fs.writeFileSync(path.join(root, file), "node arbitrary-candidate.mjs");
+  const spec = {
+    expectedFiles: [file],
+    frozenPlan: {},
+    runbookContract: "frozen-report-commands-and-outcomes/v2",
+  };
+  const report = {
+    status: "INSUFFICIENT_EVIDENCE",
+    task: { observed: 0, planned: 36, missing: 36, totalCost: null },
+    firstRun: { planned: 9, missing: 9 },
+    improvementVerdict: "NOT_EVALUATED",
+    productionAttested: false,
+  };
+  const commands = [];
+  const runner = {
+    control: root,
+    run(argv) {
+      commands.push(argv);
+      return argv.includes("--fingerprint")
+        ? { status: 0, stdout: fingerprint }
+        : { status: 2, stdout: JSON.stringify(report) };
+    },
+  };
+  assert.throws(
+    () => verifyDocument(root, spec, runner),
+    (e) => e.diagnostics?.stage === "document",
+  );
+  assert.deepEqual(commands, [
+    [
+      "node",
+      "packages/cli/scripts/task-outcome-report.mjs",
+      "--plan",
+      "/review/plan.json",
+      "--fingerprint",
+    ],
+    [
+      "node",
+      "packages/cli/scripts/task-outcome-report.mjs",
+      "--plan",
+      "/review/plan.json",
+      "--plan-digest",
+      fingerprint,
+    ],
+  ]);
+  runner.run = () => ({ status: null, signal: "SIGTERM", stdout: "" });
+  assert.throws(
+    () => verifyDocument(root, spec, runner),
+    (e) => e.diagnostics?.code === "RUNBOOK_CHECKER_INTERRUPTED",
+  );
+  runner.run = () => ({ status: 1, stdout: "" });
+  assert.throws(
+    () => verifyDocument(root, spec, runner),
+    (e) => e.diagnostics?.code === "RUNBOOK_SCRIPT_CONTRACT_CHANGED",
+  );
+  assert.throws(
+    () => verifyDocument(root, { ...spec, runbookContract: undefined }, runner),
+    /substantive operating instructions/,
+  );
+  spec.frozenPlan = JSON.parse(
+    fs.readFileSync(
+      path.join(
+        repository,
+        "docs/research/cli/verify01-plan-2026-10-13-volcengine/plan.json",
+      ),
+    ),
+  );
+  const trustedScript = "packages/cli/scripts/task-outcome-report.mjs";
+  fs.writeFileSync(
+    path.join(root, file),
+    [
+      "node " + trustedScript + " --plan p.json --fingerprint",
+      "node " + trustedScript + " --plan p.json --plan-digest $D",
+      "核对指纹存入 D。缺少观察时退出码为 2，状态 INSUFFICIENT_EVIDENCE。分母固定，费用未知。这不构成改善通过或生产认证。",
+    ].join("\n"),
+  );
+  const exits = [];
+  runner.run = ([cmd, script, ...args]) => {
+    assert.equal(cmd, "node");
+    assert.equal(script, trustedScript);
+    const result = spawnSync(
+      process.execPath,
+      [
+        path.join(repository, trustedScript),
+        ...args.map((arg) =>
+          arg === "/review/plan.json" ? path.join(root, "plan.json") : arg,
+        ),
+      ],
+      { encoding: "utf8" },
+    );
+    exits.push(result.status);
+    return result;
+  };
+  assert.equal(
+    verifyDocument(root, spec, runner).fingerprint,
+    outcomeDigest(spec.frozenPlan),
+  );
+  assert.deepEqual(exits, [0, 2]);
 });
 
 test("projects source and selected task deliverables without rewriting allocation or contracts", (t) => {

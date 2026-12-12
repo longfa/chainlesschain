@@ -5,6 +5,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { outcomeDigest } from "../src/lib/eval/outcomes.js";
+import {
+  NATIVE_TASK_EDITION_2,
+  reviewSpecsForTaskEdition,
+} from "./verify01-review-specs.mjs";
 
 export const LK_FOLLOWUP_ID = "lk-sol62-36plus9-recovery-20261130";
 const ORIGINAL_PROMPT_POLICY = "source-verified-behavioral-controls-v1";
@@ -503,13 +507,32 @@ Candidate readback before delivery:
 - Give each negative control one deliberate change from a working fixture and assert the observable rejection or resulting state. An unrelated exception does not establish the behavior.${fixtureReadback}${firstRun}`;
 }
 
-export function createLkProjectRevision(projectCommit, plan, catalog) {
+export function createLkProjectRevision(
+  projectCommit,
+  plan,
+  catalog,
+  taskEdition = NATIVE_TASK_EDITION_2,
+) {
   assert.match(projectCommit, /^[a-f0-9]{40}$/u);
   assert.notEqual(projectCommit, plan.commitSha);
   assert.equal(plan.samples.length, 45);
+  assert.ok(
+    taskEdition === null || taskEdition === NATIVE_TASK_EDITION_2,
+    "unknown task edition",
+  );
   return {
     schema: "chainlesschain.verify01-project-revision/v2",
-    cohortId: "repaired-source-followup-lk-20261130",
+    cohortId: taskEdition
+      ? `repaired-source-followup-lk-task-edition-2-${projectCommit.slice(0, 12)}`
+      : "repaired-source-followup-lk-20261130",
+    ...(taskEdition
+      ? {
+          taskEdition,
+          taskReviewDigest: outcomeDigest(
+            reviewSpecsForTaskEdition(taskEdition),
+          ),
+        }
+      : {}),
     parentProjectCommit: plan.commitSha,
     parentPlanDigest: outcomeDigest(plan),
     projectCommit,
@@ -525,8 +548,9 @@ export function createLkProjectRevision(projectCommit, plan, catalog) {
         ],
       ]),
     ),
-    reason:
-      "Fresh 36+9 LK follow-up on repaired source, including unknown Seed family pricing. Historical scores, task behaviors, assertions and mutation requirements stay unchanged. Prior candidates and diagnostic fixtures are excluded from the source archive.",
+    reason: taskEdition
+      ? "Run the second native task edition on the selected repaired project. All 36 maintenance tasks and nine independent first installations use the revised catalog and independent acceptance specifications."
+      : "Fresh 36+9 LK follow-up on repaired source, including unknown Seed family pricing. Historical scores, task behaviors, assertions and mutation requirements stay unchanged. Prior candidates and diagnostic fixtures are excluded from the source archive.",
   };
 }
 
@@ -538,6 +562,7 @@ if (
     options: {
       "project-commit": { type: "string" },
       "output-file": { type: "string" },
+      "legacy-task-edition": { type: "boolean", default: false },
     },
   });
   const base = new URL(
@@ -549,6 +574,7 @@ if (
     values["project-commit"],
     read("plan.json"),
     read("tasks.json"),
+    values["legacy-task-edition"] ? null : NATIVE_TASK_EDITION_2,
   );
   fs.mkdirSync(path.dirname(values["output-file"]), { recursive: true });
   fs.writeFileSync(
