@@ -186,6 +186,65 @@ test("edition reports require the matching independent review specification", (t
   );
 });
 
+test("an exhausted model budget scores a bound draft rejected in candidate execution", (t) => {
+  const f = fixture(t, "verify-06");
+  const file = "packages/cli/__tests__/verify-followup-06.test.js";
+  const digest = `sha256:${"a".repeat(64)}`;
+  const failure = {
+    stage: "candidate",
+    code: "CANDIDATE_REGRESSION",
+    outcome: "non_assertion_failure",
+  };
+  Object.assign(f.row, {
+    generationPassed: false,
+    candidateAcceptancePassed: false,
+    passed: false,
+    sourceScopePassed: true,
+    brokerStatus: { passed: true },
+    host: {
+      failureStage: "task_execution",
+      failureCode: "budget-exhausted-without-checkpoint",
+      candidateCheckpoint: { files: [{ file, digest, bytes: 2195 }] },
+    },
+    candidateDelivery: {
+      passed: true,
+      files: [{ file, candidateDigest: digest, bytes: 2195 }],
+    },
+  });
+  function score(executions) {
+    const receipt = JSON.stringify({
+      taskId: f.row.taskId,
+      stage: "check",
+      pass: false,
+      failure,
+      executions,
+    });
+    fs.writeFileSync(path.join(f.root, f.row.check.receiptPath), receipt);
+    Object.assign(f.row.check, {
+      pass: false,
+      failure,
+      receiptDigest:
+        "sha256:" + createHash("sha256").update(receipt).digest("hex"),
+    });
+    f.save();
+    return collectNativeAcceptance(f.options).samples[0].outcome;
+  }
+  const execution = (name) => ({
+    setup: false,
+    exitCode: 1,
+    stdout: JSON.stringify({ testResults: [{ name, status: "failed" }] }),
+  });
+  const rejected = [execution(`/workspace/${file}`)];
+  assert.equal(score(rejected), "failed");
+  assert.equal(score([]), "unresolved");
+  assert.equal(score([execution("/workspace/baseline.test.js")]), "unresolved");
+  f.row.host.candidateCheckpoint.files[0].digest = `sha256:${"b".repeat(64)}`;
+  assert.equal(score(rejected), "unresolved");
+  f.row.host.failureCode = "gradle-classpath-http-429";
+  f.row.host.failureStage = "host_preparation";
+  assert.equal(score(rejected), "external");
+});
+
 test("an explicit macOS substitute binds the original task and actual host", (t) => {
   const f = fixture(t);
   f.options.plan.samples[0].stratum = "darwin-cli-volcengine";

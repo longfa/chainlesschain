@@ -16,7 +16,57 @@ const digest = (bytes) =>
   "sha256:" + createHash("sha256").update(bytes).digest("hex");
 const read = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
 
-function roundOutcome(row, stage, providerFailure) {
+function rejectedBudgetCheckpoint(row, receipt) {
+  if (
+    row.host?.failureCode !== "budget-exhausted-without-checkpoint" ||
+    row.host.failureStage !== "task_execution" ||
+    row.brokerStatus?.passed !== true ||
+    row.sourceScopePassed !== true ||
+    row.setup?.pass !== true ||
+    row.candidateDelivery?.passed !== true ||
+    row.check?.cleanupFailure ||
+    receipt?.pass !== false ||
+    receipt.failure?.stage !== "candidate" ||
+    receipt.failure.code !== "CANDIDATE_REGRESSION"
+  )
+    return false;
+  const files = row.candidateDelivery.files;
+  const checkpoint = row.host.candidateCheckpoint?.files;
+  if (
+    !Array.isArray(files) ||
+    !files.length ||
+    !Array.isArray(checkpoint) ||
+    checkpoint.length !== files.length ||
+    !files.every(
+      ({ file, candidateDigest, bytes }) =>
+        /^sha256:[a-f0-9]{64}$/u.test(candidateDigest) &&
+        checkpoint.some(
+          (entry) =>
+            entry.file === file &&
+            entry.digest === candidateDigest &&
+            entry.bytes === bytes,
+        ),
+    )
+  )
+    return false;
+  // The checker records baseline and candidate commands in the same receipt.
+  // Attribute a saved draft only when the failed run names a delivered file.
+  return receipt.executions?.some((run) => {
+    if (run.setup || run.exitCode !== 1 || run.signal || run.error)
+      return false;
+    try {
+      return JSON.parse(run.stdout).testResults?.some(
+        (suite) =>
+          suite.status === "failed" &&
+          files.some(({ file }) => suite.name === `/workspace/${file}`),
+      );
+    } catch {
+      return false;
+    }
+  });
+}
+
+function roundOutcome(row, stage, providerFailure, checkReceipt) {
   if (row.passed) return "passed";
   if (
     row.check?.failure?.code === "RUNBOOK_CHECKER_INTERRUPTED" &&
@@ -33,7 +83,8 @@ function roundOutcome(row, stage, providerFailure) {
         (http >= 500 && http <= 599)))
   )
     return "external";
-  if (repairableCandidate(row)) return "failed";
+  if (repairableCandidate(row) || rejectedBudgetCheckpoint(row, checkReceipt))
+    return "failed";
   if (
     row.host?.passed &&
     row.brokerStatus?.passed &&
@@ -163,6 +214,7 @@ export function collectNativeAcceptance({
         row.passed,
         row.generationPassed === true && row.candidateAcceptancePassed === true,
       );
+      let checkReceipt;
       for (const stage of ["setup", "check"]) {
         if (!row[stage]) continue;
         const evidence = fs.readFileSync(
@@ -178,6 +230,7 @@ export function collectNativeAcceptance({
         assert.equal(receipt.stage, stage);
         assert.equal(receipt.pass, row[stage].pass);
         if (stage === "check" && !receipt.pass) {
+          checkReceipt = receipt;
           assert.deepEqual(row.check.failure ?? null, receipt.failure ?? null);
           assert.deepEqual(
             row.check.cleanupFailure ?? null,
@@ -202,7 +255,7 @@ export function collectNativeAcceptance({
         generationPassed: row.generationPassed,
         candidateAcceptancePassed: row.candidateAcceptancePassed,
         passed: row.passed,
-        outcome: roundOutcome(row, failureStage, brokerFailure),
+        outcome: roundOutcome(row, failureStage, brokerFailure, checkReceipt),
         generationFailure:
           (row.host?.failureStage === "host_preparation" &&
             row.host.failureCode) ||
