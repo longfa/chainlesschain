@@ -141,8 +141,8 @@ while IFS=$'\t' read -r site sha html files; do
   test "$(find "$stage" -type f -name '*.html' | wc -l)" -eq "$html"
   test "$(find "$stage" -type f | wc -l)" -eq "$files"
   case "$site" in
-    docs) required="$stage/chainlesschain/cli-update-2026-12-24-198.html"; test -f "$stage/chainlesschain/agent-input-and-recovery.html" ;;
-    design) required="$stage/release-runtime-update-2026-12-24-198.html" ;;
+    docs) required="$stage/chainlesschain/cli-update-2026-12-26-199.html"; test -f "$stage/chainlesschain/agent-input-and-recovery.html" ;;
+    design) required="$stage/release-runtime-update-2026-12-26-199.html" ;;
     www)
       required="$stage/index.html"
       grep -Fq 'v5.0.3.148' "$required"
@@ -155,7 +155,7 @@ while IFS=$'\t' read -r site sha html files; do
       grep -Fq '80K+' "$stage/en/index.html"
       ;;
   esac
-  for value in 0.166.198 0.37.234 0.4.248 VERIFY01 NOT_PAID_READY; do
+  for value in 0.166.199 0.37.235 0.4.248 VERIFY01 NOT_PAID_READY; do
     grep -Fq "$value" "$required"
   done
   # Keep operational files, old pages, and hashed assets still used by cached HTML.
@@ -190,11 +190,11 @@ for site in "${staged[@]}"; do
   test -f "$live/index.html"
   echo "LIVE $site; rollback directory: $backup"
 done
-curl --resolve docs.chainlesschain.com:443:127.0.0.1 -fsSL --max-time 30 https://docs.chainlesschain.com/chainlesschain/cli-update-2026-12-24-198.html -o "$prefix-origin-docs.html"
-curl --resolve design.chainlesschain.com:443:127.0.0.1 -fsSL --max-time 30 https://design.chainlesschain.com/release-runtime-update-2026-12-24-198.html -o "$prefix-origin-design.html"
+curl --resolve docs.chainlesschain.com:443:127.0.0.1 -fsSL --max-time 30 https://docs.chainlesschain.com/chainlesschain/cli-update-2026-12-26-199.html -o "$prefix-origin-docs.html"
+curl --resolve design.chainlesschain.com:443:127.0.0.1 -fsSL --max-time 30 https://design.chainlesschain.com/release-runtime-update-2026-12-26-199.html -o "$prefix-origin-design.html"
 curl --resolve www.chainlesschain.com:443:127.0.0.1 -fsSL --max-time 30 https://www.chainlesschain.com/ -o "$prefix-origin-www.html"
 for site in docs design www; do
-  for value in 0.166.198 0.37.234 0.4.248 VERIFY01 NOT_PAID_READY; do
+  for value in 0.166.199 0.37.235 0.4.248 VERIFY01 NOT_PAID_READY; do
     grep -Fq "$value" "$prefix-origin-$site.html"
   done
 done
