@@ -21,12 +21,12 @@ printf 'Deployment stamp: %s\nSource commit: %s\nLocal evidence: %s\n' "$stamp" 
 
 for site in docs design www; do
   case "$site" in
-    docs) dist="$repo_root/docs-site/docs/.vitepress/dist"; minimum=600; required="chainlesschain/cli-update-2026-12-24-198.html" ;;
-    design) dist="$repo_root/docs-site-design/docs/.vitepress/dist"; minimum=250; required="release-runtime-update-2026-12-24-198.html" ;;
+    docs) dist="$repo_root/docs-site/docs/.vitepress/dist"; minimum=600; required="chainlesschain/cli-update-2026-12-26-199.html" ;;
+    design) dist="$repo_root/docs-site-design/docs/.vitepress/dist"; minimum=250; required="release-runtime-update-2026-12-26-199.html" ;;
     www) dist="$repo_root/docs-website-v2/dist"; minimum=18; required="index.html" ;;
   esac
   test -f "$dist/index.html" && test -f "$dist/$required"
-  for value in 0.166.198 0.37.234 0.4.248 VERIFY01 NOT_PAID_READY; do
+  for value in 0.166.199 0.37.235 0.4.248 VERIFY01 NOT_PAID_READY; do
     grep -Fq "$value" "$dist/$required"
   done
   case "$site" in
