@@ -1,5 +1,11 @@
 # ChainlessChain - Personal Mobile AI Management System Based on USB Key and SIMKey
 
+## CLI and IDE validation on 2026-12-26
+
+CLI **0.166.199**, VS Code **0.37.235** and JetBrains **0.4.249** are release candidates. The CLI separates command results from target file coverage. Both IDEs support paged usage with `/requests 2`, local task history with `/mcp-tasks` and explicit confirmation of verified single-line fixes.
+
+[Validation record](docs/research/cli-ide/implementation/cli-ide-codex-claude-progress-2026-12-26.md) · [User guide](docs-site/docs/chainlesschain/cli-update-2026-12-26-199.md) · [Design notes](docs/design/release-runtime-update-2026-12-26-199.md)
+
 ## CLI 0.166.198
 
 CLI **0.166.198** is available through GitHub Actions OIDC. With Node.js 22.12.0 or later, run `npm i -g chainlesschain@0.166.198 --registry https://registry.npmjs.org`, then `cc --version` and `cc doctor`.

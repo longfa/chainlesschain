@@ -1,5 +1,11 @@
 # ChainlessChain 文档网站
 
+## 源码候选版本（2026-12-26）
+
+源码候选版本为 CLI **0.166.199**、VS Code **0.37.235** 和 JetBrains **0.4.249**，正在进行发布验证。保存测试时分开显示命令结果和目标文件归属。两个插件支持 `/requests 2` 查看逐请求用量、`/mcp-tasks` 查看本地任务状态，审阅时可预览已验证的单行修改并确认应用。
+
+[用户指南](https://docs.chainlesschain.com/chainlesschain/cli-update-2026-12-26-199.html) · [运行时设计](https://design.chainlesschain.com/release-runtime-update-2026-12-26-199.html)
+
 ## 当前公开版本（2026-12-25）
 
 CLI **0.166.198** 已在 npm 发布。[Open VSX **0.37.234**](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.234) 推荐 CLI **0.166.198**。[JetBrains **0.4.248**](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1241632) 推荐 CLI **0.166.198**。两个 IDE 的公开安装包均已核验。[JetBrains 发行记录](https://github.com/chainlesschain/chainlesschain/actions/runs/51638539667) Microsoft Marketplace 本次未发布。 CLI CI 和 CLI Strict Sandbox 均通过发行提交的 Linux 与 Windows 门禁，npm 门禁回执记录 macOS 容量延后检查。

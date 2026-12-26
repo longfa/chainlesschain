@@ -1,5 +1,11 @@
 # ChainlessChain - 基于U盘和SIMKey的个人移动AI管理系统
 
+## CLI 与 IDE 验证进展（2026-12-26）
+
+源码候选版本为 CLI **0.166.199**、VS Code **0.37.235** 和 JetBrains **0.4.249**，正在进行发布验证。保存测试时分开显示命令结果和目标文件归属。两个插件支持 `/requests 2` 查看逐请求用量、`/mcp-tasks` 查看本地任务状态，审阅时可预览已验证的单行修改并确认应用。
+
+[本轮任务与验证记录](docs/research/cli-ide/implementation/cli-ide-codex-claude-progress-2026-12-26.md) · [使用说明](docs-site/docs/chainlesschain/cli-update-2026-12-26-199.md) · [设计记录](docs/design/release-runtime-update-2026-12-26-199.md)
+
 ## CLI 0.166.198
 
 CLI **0.166.198** 已通过 GitHub Actions OIDC 发布。使用 Node.js 22.12.0 或更新版本，运行 `npm i -g chainlesschain@0.166.198 --registry https://registry.npmjs.org`，再用 `cc --version` 和 `cc doctor` 检查安装。

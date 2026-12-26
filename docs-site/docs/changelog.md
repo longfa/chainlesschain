@@ -1,5 +1,9 @@
 # 更新日志
 
+## 2026-12-26 CLI 0.166.199 候选版本
+
+源码候选版本为 CLI **0.166.199**、VS Code **0.37.235** 和 JetBrains **0.4.249**，正在进行发布验证。保存测试时分开显示命令结果和目标文件归属。两个插件支持 `/requests 2` 查看逐请求用量、`/mcp-tasks` 查看本地任务状态，审阅时可预览已验证的单行修改并确认应用。 [详细说明](./chainlesschain/cli-update-2026-12-26-199)
+
 ## 2026-12-25 CLI 0.166.198
 
 最后一轮失败任务揭示普通有界回读被截断及草稿复检反馈不足。CLI 允许完成同版本、已送达且可安全投递的精确余页；源码容器无法在剩余范围内投递时提示被阻塞的行段。预检明确指导验证正例实际到达目标实现和负例的可观察结果，两个 IDE 同步显示该说明。 [Open VSX **0.37.234**](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.234) 推荐 CLI **0.166.198**。[JetBrains **0.4.248**](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1241632) 推荐 CLI **0.166.198**。两个 IDE 的公开安装包均已核验。[JetBrains 发行记录](https://github.com/chainlesschain/chainlesschain/actions/runs/51638539667) Microsoft Marketplace 本次未发布。 [升级指南](./chainlesschain/cli-update-2026-12-24-198) · [发行工作流](https://github.com/chainlesschain/chainlesschain/actions/runs/51634811392)
