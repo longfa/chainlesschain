@@ -27,6 +27,6 @@ Node TAP 的取消数单独计入 `execution.cancelled`。报告明确有用例�
 
 ## 发行核验
 
-CLI **0.166.199** 已发布到 npm。VS Code **0.37.235**、JetBrains **0.4.249** 的精确提交发布工作流已启动，商店回读完成后更新公开状态。[本轮验证记录](https://github.com/longfa/chainlesschain/blob/1b834e974b95620dff170ce14315e32629e5d90f/docs/research/cli-ide/implementation/cli-ide-codex-claude-progress-2026-12-26.md)与 VERIFY01 判定分别保存。自动晋级状态保持 **NOT_PAID_READY / NOT_ADMITTED / HOLD**。
+CLI **0.166.199** 已发布到 npm。VS Code **0.37.235**、JetBrains **0.4.249** 的精确提交发布工作流已启动，商店回读完成后更新公开状态，当前 JetBrains 商店公开版本为 **0.4.248**。[本轮验证记录](https://github.com/longfa/chainlesschain/blob/1b834e974b95620dff170ce14315e32629e5d90f/docs/research/cli-ide/implementation/cli-ide-codex-claude-progress-2026-12-26.md)与 VERIFY01 判定分别保存。自动晋级状态保持 **NOT_PAID_READY / NOT_ADMITTED / HOLD**。
 
 [安装与使用](https://docs.chainlesschain.com/chainlesschain/cli-update-2026-12-26-199.html)
