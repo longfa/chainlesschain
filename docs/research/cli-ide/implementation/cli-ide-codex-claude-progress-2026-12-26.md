@@ -283,3 +283,25 @@ node --test-reporter=tap -e "const t=require('node:test');t('pass',()=>{});t('ca
 [候选包清单](../../cli/verify01-package-sets/2026-12-26-lk-candidate199-errata26-v8-three-corrections.json)来自 Actions 构件 17890424411。整包摘要 `sha256:15f71a25357a731cdf4449be7696ffc5c89afeed6a7b2dc3e5a3747deebc87da`，已验证 3 个包的摘要、大小和完整性。用独立临时目录安装候选 CLI，禁用安装脚本，核对锁文件与 29 个源文件。版本为 0.166.199，`context --help` 包含 `--request-page`。这项验证不代表 npm 或商店已公开提供。
 
 候选清单使用 [第 26 次题意修订](../../cli/verify01-project-revisions/2026-12-24-lk-task-edition-2-errata-26.json)。提供方上下文上限、逐请求计量与最多三次独立验收后修正均按项目约定配置。历史 45 份首稿使用第 25 次修订，后续比较须单列已变更题目。
+
+## 36+9 实际执行回执
+
+手动授权的 36+9 工作流 51902907760 已结束，状态为 **INSUFFICIENT_EVIDENCE**，没有生成完整 45 项独立成绩。候选包和题意修订摘要与清单绑定一致。
+
+| 项目           |   结果 |
+| -------------- | -----: |
+| 总样本         |     45 |
+| 已观测         |     31 |
+| 实际计分       |     30 |
+| 当前可计分通过 |     19 |
+| 当前可计分失败 |     11 |
+| 待处理         |     15 |
+| 当前计分率     | 63.33% |
+
+逐步修正回执显示，首轮独立验收为 7/9，第一轮修正后累计 26/30，第三轮修正后累计 27/30，最终可观测计分率 90%。这些数字只针对本次已完成独立验收的 30 个样本，不能当作完整 45 项成绩。macOS 的 9 个任务因 hosted runner 长时间排队，没有纳入分母。两个 Linux 样本的交付或验收作业失败，也保留为失败与待处理证据，没有用替代结果覆盖。
+
+原始结果工件为 verify01-native-acceptance-report-1b834e974b95620dff170ce14315e32629e5d90f，下载后的 results.json 记录了 external=0、pending=15 和上述分项回执。历史分数保持不变。
+
+## JetBrains 0.4.249 发布门禁
+
+JetBrains 精确提交工作流 51906893112 的 Windows、Linux 和 IntelliJ 2024.2 宿主通过。macOS 2025.2 宿主第一次因 needs_input P95 为 2034ms 超过 2000ms SLA 失败。重跑后的产品测试通过，最终在上传构件阶段因 GitHub Actions ENOTFOUND 失败。JetBrains 0.4.249 因此仍未完成发布聚合，商店公开版本保持 0.4.248。VS Code 0.37.235 和 CLI 0.166.199 已公开，三个文档站点已部署。
