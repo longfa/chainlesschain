@@ -26,7 +26,7 @@ for site in docs design www; do
     www) dist="$repo_root/docs-website-v2/dist"; minimum=18; required="index.html" ;;
   esac
   test -f "$dist/index.html" && test -f "$dist/$required"
-  for value in 0.166.199 0.37.235 0.4.248 VERIFY01 NOT_PAID_READY; do
+  for value in 0.166.199 0.37.235 0.4.248 0.4.249 VERIFY01 NOT_PAID_READY; do
     grep -Fq "$value" "$dist/$required"
   done
   case "$site" in
@@ -155,7 +155,7 @@ while IFS=$'\t' read -r site sha html files; do
       grep -Fq '80K+' "$stage/en/index.html"
       ;;
   esac
-  for value in 0.166.199 0.37.235 0.4.248 VERIFY01 NOT_PAID_READY; do
+  for value in 0.166.199 0.37.235 0.4.248 0.4.249 VERIFY01 NOT_PAID_READY; do
     grep -Fq "$value" "$required"
   done
   # Keep operational files, old pages, and hashed assets still used by cached HTML.
