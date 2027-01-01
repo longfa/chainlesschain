@@ -59,5 +59,9 @@ CLI 0.166.203 的代码固定在 `fb5a2bd9a6`。它包含能力清单和项目�
 ## 商店和网站
 
 - VS Code 0.37.240 仍需发布账号持有人确认 Open VSX 发布者协议，公开版为 0.37.238。
-- JetBrains 0.4.254 在 Ubuntu、Windows 和 macOS 的 2024.2 与 2025.2 六个宿主上通过验证。构建、兼容性检查和上传均通过。2027-01-01 商店回读确认等待人工审核，公开版为 0.4.252。
-- 网站提交 `7428c483e0` 保留商店公开版，提供两个经过校验的 [IDE 安装包说明](https://docs.chainlesschain.com/chainlesschain/cli-update-2027-01-01-203.html)。两款候选包与已发布 CLI 0.166.203 配套，均不含后续源码修复。
+- JetBrains 0.4.254 在 Ubuntu、Windows 和 macOS 的 2024.2 与 2025.2 六个宿主上通过验证。构建、兼容性检查和上传均通过。首次回读显示等待人工审核。2027-01-01 再次查询确认 approve 和 listed 均为 true，hidden 为 false。[商店 0.4.254](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1245164) 可直接下载。商店 ZIP 的 SHA-256 为 `cad091f4e98217eb9fb3105c29473c1c3e426838ac2687f9a2629ad992b1ea8d`。已核验插件 ID 和版本，商店版与 Actions 归档版的 ZIP 摘要不同，解压后逐项比对的两个文件完全一致。
+- 网站提交 `7428c483e0` 保留商店公开版，提供两个经过校验的 [IDE 安装包说明](https://docs.chainlesschain.com/chainlesschain/cli-update-2027-01-01-203.html)。两个 IDE 包与已发布 CLI 0.166.203 配套，均不含后续源码修复。
+
+## Open VSX 可信发布
+
+提交 `8698560bfb` 将官方仓库 `chainlesschain/chainlesschain` 的 `ide-extensions.yml` 切换至 Open VSX OIDC。只有通过制品来源和公开 CLI 复核的发布任务能够申请 ID 令牌。补发入口使用原标签运行 `53107472354` 的不可变制品 `18387918653`，不会重建 VSIX。原始 GitHub 记录、版本、字节和工作流关联已通过本机复核。发布流程测试 24 项通过，工作流语法和商店校验器自测均通过。命名空间所有者需要在 Open VSX 签署发布协议并配置可信发布者。
