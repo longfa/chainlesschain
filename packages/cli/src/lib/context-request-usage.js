@@ -1,9 +1,15 @@
+import {
+  createPreparedInputEvidence,
+  formatPreparedInput,
+} from "./prepared-input-evidence.js";
 import { safeContextEvidence } from "./context-evidence.js";
 // A projection of the existing ledger. Never emit raw IDs, paths, transcript
 // data, exception text or approximate missing provider counters as zero.
 const count = (value) =>
   Number.isSafeInteger(value) && value >= 0 ? value : null;
-export function requestUsage(events) {
+function createRequestProjection(page) {
+  const pageStart = page ? (page - 1) * 10 : 0;
+  const evidenceByRow = new Map();
   const requests = [];
   const pending = new Map();
   const byCall = new Map();
@@ -26,21 +32,45 @@ export function requestUsage(events) {
     if (evidence) row.contextEvidence = evidence;
     requests.push(row);
     if (data.callId) {
+      const previous = byCall.get(data.callId);
+      if (previous) {
+        delete requests[previous - 1].preparedInput;
+        evidenceByRow.delete(previous);
+      }
       byCall.set(data.callId, byCall.has(data.callId) ? null : row.ordinal);
       pending.set(data.callId, row);
     }
     return row;
   }
-  for (const event of events) {
+  function accept(event) {
     const data = event?.data || {};
     switch (event?.type) {
-      case "model_usage_started":
-        start(data);
+      case "model_usage_started": {
+        const row = start(data);
+        if (
+          page &&
+          row.ordinal > pageStart &&
+          row.ordinal <= pageStart + 10 &&
+          data.callId &&
+          byCall.get(data.callId) === row.ordinal
+        )
+          evidenceByRow.set(
+            row.ordinal,
+            createPreparedInputEvidence(data.callId),
+          );
         break;
+      }
+      case "model_input_diagnostic": {
+        const row = pending.get(data.usageCallId);
+        const collect = row && evidenceByRow.get(row.ordinal);
+        if (collect) row.preparedInput = collect(data);
+        break;
+      }
       case "model_usage_unknown":
       case "token_usage": {
         const row = (data.callId && pending.get(data.callId)) || start(data);
         pending.delete(data.callId);
+        evidenceByRow.delete(row.ordinal);
         if (event.type === "model_usage_unknown") {
           row.state = [
             "provider_call_failed",
@@ -87,24 +117,45 @@ export function requestUsage(events) {
         break;
     }
   }
-  return {
-    requests,
-    unknown: requests.filter((row) => row.state !== "reported").length,
-    firstWriteAfter,
-    compactionsAfter: compactions,
-    retries: retries.map(({ call, after, attempt }) => ({
-      request: byCall.get(call) ?? null,
-      after,
-      attempt,
-    })),
-  };
+  function finish() {
+    const result = {
+      requests,
+      unknown: requests.filter((row) => row.state !== "reported").length,
+      firstWriteAfter,
+      compactionsAfter: compactions,
+      retries: retries.map(({ call, after, attempt }) => ({
+        request: byCall.get(call) ?? null,
+        after,
+        attempt,
+      })),
+    };
+    return page ? pageFromUsage(result, page) : result;
+  }
+  return { accept, finish };
+}
+
+export function requestUsage(events) {
+  const projection = createRequestProjection();
+  for (const event of events) projection.accept(event);
+  return projection.finish();
+}
+
+export function createRequestPage(page) {
+  if (!Number.isSafeInteger(page) || page < 1 || page > 999999)
+    throw new Error("Request page must be between 1 and 999999");
+  return createRequestProjection(page);
 }
 
 export function requestPage(events, page) {
-  if (!Number.isSafeInteger(page) || page < 1 || page > 999999)
-    throw new Error("Request page must be between 1 and 999999");
-  const { requests, unknown, firstWriteAfter, compactionsAfter, retries } =
-    requestUsage(events);
+  const projection = createRequestPage(page);
+  for (const event of events) projection.accept(event);
+  return projection.finish();
+}
+
+function pageFromUsage(
+  { requests, unknown, firstWriteAfter, compactionsAfter, retries },
+  page,
+) {
   const size = 10,
     start = (page - 1) * size;
   const items = requests.slice(start, start + size).map((row) => ({
@@ -157,7 +208,8 @@ export function formatRequestPage({
         " retries " +
         r.retries +
         " compactions " +
-        r.compactions,
+        r.compactions +
+        formatPreparedInput(r.preparedInput),
     ),
     ...(nextPage ? ["Next: /requests " + nextPage] : []),
   ].join("\n");

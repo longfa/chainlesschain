@@ -1,4 +1,8 @@
 import { createTaskHistoryPage, formatTaskHistory } from "./task-history.js";
+import {
+  createPreparedInputEvidence,
+  formatPreparedInput,
+} from "./prepared-input-evidence.js";
 import { safeContextEvidence } from "./context-evidence.js";
 import { getDefaultHookAuditStore } from "./hook-audit-store.js";
 
@@ -14,8 +18,12 @@ export function createAgentCenterPage(
   readHooks = () => getDefaultHookAuditStore().trace(sessionId, { page }),
 ) {
   const history = createTaskHistoryPage(page, process.cwd(), true);
+  const seen = new Set();
   let header = null,
     context = null,
+    latestCall = null,
+    prepare = null,
+    preparedInput = null,
     compactions = 0,
     turns = 0;
   return {
@@ -33,8 +41,32 @@ export function createAgentCenterPage(
         };
       if (event.type === "user_message") turns++;
       if (event.type === "compact") compactions++;
-      if (event.type === "model_usage_started")
+      if (event.type === "model_usage_started") {
         context = safeContextEvidence(d.contextEvidence);
+        latestCall = d.callId ?? null;
+        prepare =
+          latestCall && !seen.has(latestCall)
+            ? createPreparedInputEvidence(latestCall)
+            : null;
+        if (latestCall) seen.add(latestCall);
+        preparedInput = null;
+      } else if (
+        event.type === "model_input_diagnostic" &&
+        prepare &&
+        d.usageCallId === latestCall
+      ) {
+        preparedInput = prepare(d);
+      } else if (
+        event.type === "token_usage" ||
+        event.type === "model_usage_unknown"
+      ) {
+        if (d.callId) seen.add(d.callId);
+        if (d.callId === latestCall) {
+          // Duplicate settlements also make the request identity ambiguous.
+          if (!prepare) preparedInput = null;
+          prepare = null;
+        }
+      }
     },
     finish() {
       const tasks = history.finish();
@@ -51,6 +83,7 @@ export function createAgentCenterPage(
         inputs: turns,
         compactions,
         context,
+        preparedInput,
         hooks,
         tasks,
         nextPage: tasks.nextPage ?? hooks?.nextPage ?? null,
@@ -74,7 +107,8 @@ export function formatAgentCenter(report) {
       " | compactions " +
       compactions +
       " | latest adapter input: " +
-      (sources || "unknown"),
+      (sources || "unknown") +
+      formatPreparedInput(report.preparedInput),
     "Recorded hooks: " + (hooks?.total ?? "unknown"),
     ...(hooks?.items || []).map(
       (row) =>

@@ -5,9 +5,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createHash } from "node:crypto";
 import http from "node:http";
 import { once } from "node:events";
+import { requestPage } from "../../src/lib/context-request-usage.js";
 import { chatWithTools } from "../helpers/test-model-egress.js";
 import {
   withModelInputDiagnostics,
+  MODEL_INPUT_USAGE_CALL,
   recordLogicalModelInput,
   recordModelInputBody,
 } from "../../src/lib/model-input-diagnostics.js";
@@ -344,14 +346,20 @@ describe("model input diagnostic correlation", () => {
     });
   });
 
-  it.each(["openai", "anthropic"])(
-    "binds %s planned input to bytes received by a real loopback server",
-    async (provider) => {
+  it.each([
+    ["openai", true],
+    ["anthropic", true],
+    ["openai", false],
+    ["anthropic", false],
+  ])(
+    "binds %s planned input to bytes received by a real loopback server (test projection without receipt=%s)",
+    async (provider, unbound) => {
       const directory = mkdtempSync(
         join(tmpdir(), "cc-model-input-diagnostic-"),
       );
       const events = [],
         bodies = [];
+      const callId = "mdl-fbe6678f-8531-436f-a92d-776a7adb76ab";
       const server = http.createServer(async (request, response) => {
         let body = "";
         for await (const chunk of request) body += chunk.toString();
@@ -386,6 +394,8 @@ describe("model input diagnostic correlation", () => {
               provider === "anthropic" ? "claude-sonnet-4-6" : "unit-model",
             baseUrl: "http://127.0.0.1:" + server.address().port + "/v1",
             apiKey: "credential-PRIVATE",
+            [MODEL_INPUT_USAGE_CALL]: callId,
+            ...(unbound ? {} : { evolutionIngress: null }),
             cwd: directory,
             contextMemoryEnv: {
               CHAINLESSCHAIN_CONTEXT_MEMORY_CLI_STAGE: "canonical_default",
@@ -411,6 +421,42 @@ describe("model input diagnostic correlation", () => {
         expect(wire.providerAcceptanceVerified).toBe(false);
         expect(JSON.stringify(events)).not.toMatch(
           /PRIVATE|credential|127\.0\.0\.1/,
+        );
+        const page = requestPage(
+          [
+            { type: "model_usage_started", data: { callId, source: "model" } },
+            ...events.map((data) => ({ type: "model_input_diagnostic", data })),
+            {
+              type: "model_usage_unknown",
+              data: { callId, code: "provider_usage_missing" },
+            },
+          ],
+          1,
+        );
+        expect(page.items[0]).toMatchObject({
+          inputTokens: null,
+          outputTokens: null,
+          cacheReadTokens: null,
+          state: "provider_usage_missing",
+          preparedInput: {
+            stage: "fetch-body",
+            bodyDigest: sha(bodies[0]),
+            bytes: Buffer.byteLength(bodies[0]),
+            selected: logical.planning.selectedCount,
+            protocol:
+              provider === "anthropic" ? "anthropic-messages" : "openai-chat",
+            mapping: unbound ? "projection_unbound" : "complete",
+            attempt: 1,
+            providerAcceptanceVerified: false,
+          },
+        });
+        if (unbound) expect(page.items[0].preparedInput.sources).toBeNull();
+        else
+          expect(
+            page.items[0].preparedInput.sources.some((s) => s.included > 0),
+          ).toBe(true);
+        expect(JSON.stringify(page)).not.toMatch(
+          /PRIVATE|credential|127\.0\.0\.1|fbe6678f|requestId|usageCallId|fragments/,
         );
         const parsed = JSON.parse(bodies[0]);
         if (provider === "anthropic") {

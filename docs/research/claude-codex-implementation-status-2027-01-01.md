@@ -65,3 +65,17 @@ CLI 0.166.203 的代码固定在 `fb5a2bd9a6`。它包含能力清单和项目�
 ## Open VSX 可信发布
 
 提交 `8698560bfb` 将官方仓库 `chainlesschain/chainlesschain` 的 `ide-extensions.yml` 切换至 Open VSX OIDC。只有通过制品来源和公开 CLI 复核的发布任务能够申请 ID 令牌。补发入口使用原标签运行 `53107472354` 的不可变制品 `18387918653`，不会重建 VSIX。原始 GitHub 记录、版本、字节和工作流关联已通过本机复核。发布流程测试 24 项通过，工作流语法和商店校验器自测均通过。命名空间所有者需要在 Open VSX 签署发布协议并配置可信发布者。
+
+[官方仓库的 OIDC 补发](https://github.com/chainlesschain/chainlesschain/actions/runs/53152386010/job/164594659966)已于 2027-01-01 14:34 UTC 实际执行。上游 CLI、原运行的宿主检查、标签和 VSIX 摘要复核均通过。Open VSX 回执为 `No trusted publisher matches the presented token.`，该回执不能区分未登记、配置字段不匹配和账号状态问题。0.37.240 的公开接口仍返回 HTTP 404，0.37.238 可下载。Microsoft Marketplace 本轮未发布。
+
+由命名空间所有者登录 [Open VSX 个人资料](https://open-vsx.org/user-settings/profile)，确认 GitHub 和 Eclipse 账号关联、发布协议状态及命名空间所有权。在[可信发布者](https://open-vsx.org/user-settings/trusted-publishers)核对扩展 `chainlesschain.chainlesschain-ide`，仓库 `chainlesschain/chainlesschain`，工作流文件名 `ide-extensions.yml`，环境名 `open-vsx`。完成后先查询目标版本，仍未上架时只重跑上述运行中的失败任务，并对照原 VSIX 复核商店下载文件。详见 [Open VSX 可信发布说明](https://github.com/eclipse-openvsx/openvsx/wiki/Trusted-Publishing)。
+
+网站提交 `37cfaa10ca` 已通过 `20270101-143434-37cfaa10ca-docs` 部署，保留部署前备份。更新了根目录中英文 README、CLI 和 IDE 的发行说明，以及 [官网](https://www.chainlesschain.com)、[用户文档](https://docs.chainlesschain.com/chainlesschain/cli-update-2027-01-01-203.html)和[设计文档](https://design.chainlesschain.com/release-runtime-update-2027-01-01-203.html)。经公网逐页校验，用户文档 28 页、设计文档 12 页、官网中英文 12 页共 52 页与构建产物一致。
+
+## 发布后源码复测
+
+### 请求证据与 Agent Center
+
+同一请求标识重复使用时，请求页拒绝归属，Agent Center 原本仍保留最近一次请求体摘要。新增回放首次 1 项失败、34 项通过。现在两处都拒绝歧义记录。投影只在相同调用和请求身份下关联逻辑输入、物理请求准备、重试和用量结算。输出仅含计数、允许的类型、阶段、原因和摘要。适配器已准备请求体并不能证明服务端已收到或计费。
+
+使用本地 OpenAI 和 Anthropic 适配器回环测试，核对摘要及有绑定和缺少绑定两条路径。没有可验证来源关联时保留 `projection_unbound` 和空值。另用临时工作区运行流式会话，写入压缩事件后，从真实 CLI 入口分别运行 `context --request-page` 和 `context --agent-center`。两个入口的摘要一致，读取不改写日志，附加伪造记录后均以错误退出且不泄露内容。定向复测 35 项、扩展回归 13 个文件 113 项均通过。未调用外部模型。

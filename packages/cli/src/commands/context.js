@@ -24,7 +24,7 @@ import {
 import { logger } from "../lib/logger.js";
 import {
   requestUsage,
-  requestPage,
+  createRequestPage,
   formatRequestPage,
 } from "../lib/context-request-usage.js";
 
@@ -162,13 +162,21 @@ export function registerContextCommand(program) {
           process.exitCode = 1;
           return;
         }
-        const report = requestPage(
-          readEvents(sessionId),
-          Number(options.requestPage),
-        );
-        console.log(
-          options.json ? JSON.stringify(report) : formatRequestPage(report),
-        );
+        try {
+          const { readVerifiedProjection } =
+            await import("../harness/jsonl-session-store.js");
+          const report = readVerifiedProjection(sessionId, () =>
+            createRequestPage(Number(options.requestPage)),
+          );
+          console.log(
+            options.json ? JSON.stringify(report) : formatRequestPage(report),
+          );
+        } catch {
+          logger.error(
+            "Request history unavailable. Verify the session transcript.",
+          );
+          process.exitCode = 1;
+        }
         return;
       }
       const messages = rebuildMessages(sessionId) || [];

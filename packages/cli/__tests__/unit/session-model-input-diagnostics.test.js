@@ -171,9 +171,11 @@ it("reads stream-input model diagnostics from the real canonical journal after e
   const {
     withModelInputDiagnostics,
     recordLogicalModelInput,
-    recordModelInputBody,
+    withModelInputAttempt,
+    MODEL_INPUT_USAGE_CALL,
   } = await import("../../src/lib/model-input-diagnostics.js");
   const id = "diagnostic-stream-journal";
+  const callId = "mdl-" + randomUUID();
   const physicalBody = JSON.stringify({
     messages: [{ role: "user", content: "synthetic-private-input" }],
     max_tokens: 37,
@@ -195,12 +197,30 @@ it("reads stream-input model diagnostics from the real canonical journal after e
       writeOut() {},
       writeErr() {},
       agentLoop: async function* (_, options) {
-        await withModelInputDiagnostics(options, async () => {
-          await recordLogicalModelInput({
-            messages: [{ role: "user", content: "synthetic-private-input" }],
-            tools: [],
-          });
-          await recordModelInputBody(physicalBody, "fetch-body");
+        options.onUsageBoundary({ type: "model-usage-started", callId });
+        await withModelInputDiagnostics(
+          { ...options, [MODEL_INPUT_USAGE_CALL]: callId },
+          async () => {
+            await recordLogicalModelInput({
+              messages: [{ role: "user", content: "synthetic-private-input" }],
+              tools: [],
+            });
+            await withModelInputAttempt(
+              { body: physicalBody },
+              false,
+              async () => {},
+            );
+          },
+        );
+        options.onUsageSettlement({
+          type: "token-usage",
+          callId,
+          usage: {
+            input_tokens: 11,
+            output_tokens: 3,
+            cache_read_input_tokens: 2,
+            cache_creation_input_tokens: 0,
+          },
         });
         yield { type: "response-complete", content: "done" };
         yield { type: "run-ended", reason: "complete" };
@@ -224,7 +244,73 @@ it("reads stream-input model diagnostics from the real canonical journal after e
   );
   expect(JSON.stringify(report)).not.toContain("synthetic-private-input");
   expect(readEvents(id)).toEqual(before);
-});
+  appendCompactEvent(id, {
+    messages: [{ role: "assistant", content: "summary" }],
+  });
+  const snapshot = readEvents(id);
+  const { spawnSync } = await import("node:child_process");
+  const { fileURLToPath } = await import("node:url");
+  const read = (query) =>
+    spawnSync(
+      process.execPath,
+      [
+        fileURLToPath(new URL("../../bin/chainlesschain.js", import.meta.url)),
+        "context",
+        id,
+        query,
+        "1",
+        "--json",
+      ],
+      {
+        cwd: workspace,
+        encoding: "utf8",
+        timeout: 20000,
+        env: {
+          ...process.env,
+          CHAINLESSCHAIN_HOME: join(root, "home"),
+          CHAINLESSCHAIN_SECURITY_ANCHOR_HOME: join(root, "security"),
+          NO_COLOR: "1",
+        },
+      },
+    );
+  const request = read("--request-page"),
+    center = read("--agent-center");
+  for (const view of [request, center]) {
+    expect(view.status, view.stderr || view.stdout).toBe(0);
+    expect(view.stdout).not.toContain(callId);
+    expect(view.stdout).not.toContain("synthetic-private-input");
+  }
+  const row = JSON.parse(request.stdout).items[0];
+  expect(row).toMatchObject({
+    state: "reported",
+    inputTokens: 11,
+    outputTokens: 3,
+    cacheReadTokens: 2,
+    cacheWriteTokens: 0,
+    preparedInput: {
+      stage: "fetch-body",
+      attempt: 1,
+      bodyDigest: report.records[1].diagnostic.bodyDigest,
+      providerAcceptanceVerified: false,
+    },
+  });
+  expect(JSON.parse(center.stdout)).toMatchObject({
+    compactions: 1,
+    preparedInput: row.preparedInput,
+  });
+  expect(readEvents(id)).toEqual(snapshot);
+  appendFileSync(
+    join(root, "home", "sessions", id + ".jsonl"),
+    '{"data":"private-tamper"}\n',
+  );
+  for (const query of ["--request-page", "--agent-center"]) {
+    const view = read(query);
+    expect(view.status).toBe(1);
+    expect(view.stdout + view.stderr).not.toMatch(
+      /private-tamper|synthetic-private-input|bodyDigest/,
+    );
+  }
+}, 90000);
 
 it("persists diagnostics from the REPL wrapper into its session ledger", async () => {
   const { agentLoop } = await import("../../src/repl/agent-repl.js");
