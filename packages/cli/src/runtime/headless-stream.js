@@ -16,6 +16,13 @@
  * not duplicate (or fork) `runAgentHeadless`'s internals.
  */
 
+import { ToolInvocations } from "./tool-invocations.js";
+import {
+  kernelReceipt,
+  planSettlement,
+  settleSideEffect,
+  streamReceipt,
+} from "./tool-outcome.cjs";
 import { createPersistedModelInputObserver } from "../lib/session-model-input-diagnostics.js";
 import { randomUUID } from "node:crypto";
 import {
@@ -1024,10 +1031,7 @@ async function runTurn(
   let stopForCompactionUsageUnknown = false;
   let compactionUsageUnknown = null;
   let responseCompleted = false;
-  // P0-2: the side-effect op currently in flight (at most one — the loop runs
-  // tools serially). Non-null only between a dangerous tool's tool-executing
-  // and its tool-result.
-  let currentSideEffectOpId = null;
+  const invocations = new ToolInvocations();
   // Precise tool telemetry is normally carried by tool-result. Keep private
   // event-boundary fallbacks keyed by call id because read-only batches can run
   // concurrently after every start boundary is persisted.
@@ -1037,6 +1041,9 @@ async function runTurn(
   );
 
   for await (const event of runLoop(messages, loopOptions)) {
+    const resultInvocation =
+      event.type === "tool-result" ? invocations.take(event) : null;
+    if (resultInvocation?.replayed) continue;
     await workspaceWrites?.observe(event);
     if (evolutionIngress !== null) {
       await evolutionIngress.ingestAgentEvent(event);
@@ -1092,12 +1099,12 @@ async function runTurn(
         // reconcilable "in flight" marker instead of a silent replay — mirrors
         // the single-prompt runner and the WS bridge. `sideEffects` is null
         // when the session doesn't persist, keeping that path byte-identical.
-        currentSideEffectOpId = null;
+        const invocation = invocations.start(event, toolCalls.at(-1));
         if (sideEffects) {
           const se = classifyToolSideEffect(event.tool, event.args);
           if (se) {
             const opId = sideEffects.nextOpId();
-            currentSideEffectOpId = opId;
+            invocation.effectId = opId;
             sideEffects.ledger
               .prepare(opId, {
                 kind: se.kind,
@@ -1127,6 +1134,8 @@ async function runTurn(
         break;
       }
       case "tool-result": {
+        const invocation = resultInvocation;
+        const receipt = kernelReceipt(event);
         const err = event.error || event.result?.error || null;
         if (isDestructiveShellDenial(event)) {
           recordDenial(destructiveDenials, {
@@ -1134,14 +1143,8 @@ async function runTurn(
             at: now(),
           });
         }
-        // No invocation started for a preflight denial. For actual results,
-        // retain the adjacency fallback only for legacy events without IDs.
-        const lastCall =
-          event.execution_started === false
-            ? null
-            : event.tool_use_id
-              ? toolCalls.find((call) => call.id === event.tool_use_id) || null
-              : toolCalls.at(-1) || null;
+        const lastCall = invocation?.call;
+        const currentSideEffectOpId = invocation?.effectId;
         // P0-2: settle the in-flight side-effect (commit on success, fail on
         // a clean error) and persist the updated ledger snapshot.
         if (sideEffects && currentSideEffectOpId && lastCall) {
@@ -1157,17 +1160,16 @@ async function runTurn(
               event.result._diffReviewAudit,
             );
           }
-          if (err)
-            sideEffects.ledger.fail(
-              currentSideEffectOpId,
-              String(err).slice(0, 200),
-            );
-          else sideEffects.ledger.commit(currentSideEffectOpId);
+          settleSideEffect(
+            sideEffects.ledger,
+            currentSideEffectOpId,
+            receipt,
+            err,
+          );
           sideEffects.persist();
-          currentSideEffectOpId = null;
         }
         if (lastCall) {
-          lastCall.is_error = Boolean(err);
+          Object.assign(lastCall, streamReceipt(receipt));
           lastCall.durationMs =
             event.result?.toolTelemetryRecord?.durationMs ??
             (toolStartedAt.get(lastCall.id) === undefined
@@ -1182,10 +1184,7 @@ async function runTurn(
         if (lastCall) toolStartedAt.delete(lastCall.id);
         const pm = loopOptions.planManager;
         const settledItem = lastCall?.planItemId
-          ? pm.settlePlanItem(lastCall.planItemId, {
-              success: !err,
-              error: err ? "Tool execution failed" : null,
-            })
+          ? pm.settlePlanItem(lastCall.planItemId, planSettlement(receipt))
           : null;
         if (settledItem?.error) throw new Error(settledItem.error);
         emit({
@@ -1198,7 +1197,7 @@ async function runTurn(
             : {}),
           ...(settledItem?.turn ? { turn: settledItem.turn } : {}),
           tool: event.tool,
-          is_error: Boolean(err),
+          ...streamReceipt(receipt),
           ...(event.execution_started === false
             ? { execution_started: false }
             : {}),
@@ -4521,7 +4520,9 @@ async function runAgentHeadlessStreamInWorkspace(
           store.appendToolCallCompact(sessionId, {
             id,
             tool: call.tool,
-            isError: Boolean(call.is_error),
+            ...(call.outcomeUnknown
+              ? { outcomeUnknown: true }
+              : { isError: call.is_error }),
             skill:
               call.skill ||
               (call.tool === "run_skill"
@@ -4556,7 +4557,7 @@ async function runAgentHeadlessStreamInWorkspace(
         persistToolEvent("settled", {
           id,
           tool: event?.tool || started?.tool || "?",
-          is_error: Boolean(event?.error || event?.result?.error),
+          ...streamReceipt(kernelReceipt(event)),
           skill: event?.attribution?.skill,
           invocationReceipt: event?.result?.invocationReceipt,
           durationMs: started

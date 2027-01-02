@@ -3302,6 +3302,7 @@ export function appendToolCallCompact(
     id,
     tool,
     isError,
+    outcomeUnknown,
     skill,
     plugin,
     pluginVersion,
@@ -3334,7 +3335,9 @@ export function appendToolCallCompact(
   appendEvent(sessionId, "tool_call", {
     ...(cleanId ? { id: cleanId } : {}),
     tool: tool || "?",
-    is_error: Boolean(isError),
+    ...(outcomeUnknown === true || typeof isError !== "boolean"
+      ? { outcomeUnknown: true }
+      : { is_error: isError }),
     ...(skill ? { skill: String(skill) } : {}),
     ...(plugin ? { plugin: String(plugin) } : {}),
     ...(pluginVersion ? { plugin_version: String(pluginVersion) } : {}),

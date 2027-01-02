@@ -16,6 +16,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { runAgentHeadless } from "../helpers/test-model-egress.js";
+import { writeReceiptReplay } from "../fixtures/tool-receipt-replay.js";
 import { settledSkillInvocationReceipt } from "../helpers/skill-invocation-receipt.js";
 
 const ATTR = {
@@ -137,6 +138,34 @@ function makeDeps() {
 }
 
 describe("headless runner usage attribution", () => {
+  it("retains the right receipt after a duplicate and a pre-execution denial", async () => {
+    const { deps, writes } = makeDeps();
+    const snapshots = [];
+    deps.appendAuthorityEvent = (_id, type, data) => {
+      if (type === "side_effect_ledger") snapshots.push(data);
+      return true;
+    };
+    deps.agentLoop = async function* () {
+      yield* writeReceiptReplay();
+    };
+    const result = await runAgentHeadless(
+      {
+        prompt: "check",
+        outputFormat: "stream-json",
+        sessionId: "s-receipts",
+        persistSession: true,
+      },
+      deps,
+    );
+    expect(result.exitCode).toBe(0);
+    expect(snapshots.at(-1).ops.map((op) => op.state)).toEqual([
+      "committed",
+      "unknown",
+    ]);
+    expect(writes.toolCalls.map(({ rec }) => rec.id)).toEqual(["a", "b"]);
+    expect(writes.toolCalls[1].rec).toMatchObject({ outcomeUnknown: true });
+  });
+
   it("envelope usage excludes attributed child spend; attributed events + tool calls persist", async () => {
     const { deps, out, writes } = makeDeps();
     const r = await runAgentHeadless(

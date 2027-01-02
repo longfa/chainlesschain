@@ -289,4 +289,31 @@ test("uncertain tool results retain the stream identity and stay unknown", () =>
   assert.equal(ui.outcomeUnknown, true);
   assert.equal(ui.sequence, 77);
   assert.equal(ui.eventId, "evt-77");
+  const unknown = mapAgentEvent(
+    { ...wire, outcomeUnknown: true, result: { success: true } },
+    createTurnState(),
+  );
+  assert.equal(unknown.outcomeUnknown, true);
+  assert.equal(unknown.sequence, 77);
+  assert.equal(unknown.eventId, "evt-77");
+  assert.equal(
+    mapAgentEvent({ ...wire, result: { success: false } }, createTurnState())
+      .isError,
+    true,
+  );
+  for (const status of ["unknown", "pending", "in_progress"]) {
+    const pending = mapAgentEvent(
+      { ...wire, result: { status, success: true, error: "user_timeout" } },
+      createTurnState(),
+    );
+    assert.equal(pending.outcomeUnknown, true);
+    assert.equal(pending.isError, false);
+    assert.equal(pending.note, null);
+  }
+  for (const error of ["user_timeout", { code: "no_message" }]) {
+    assert.equal(
+      mapAgentEvent({ ...wire, result: { error } }, createTurnState()).isError,
+      true,
+    );
+  }
 });

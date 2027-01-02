@@ -4,7 +4,7 @@ import Foundation
 public let ccAgentProtocolVersion = 1
 public let ccAgentProtocolMinimumVersion = 1
 public let ccRuntimeSchemaDigest = "sha256:18353a66e20ea17424f698c3116a2fac2e0402663372b0303d4c59be4cf17254"
-public let ccAgentProtocolSchemaDigest = "sha256:6404900816305ca95ffbdeed4f40ccd025abcee48e9df009304459c15ee0b928"
+public let ccAgentProtocolSchemaDigest = "sha256:84fcaeaebcc87aeade004af17b08d1d85a1554640d59a17711c0a9a751b3fabc"
 public indirect enum JSONValue: Codable, Sendable {
     case null
     case bool(Bool)
@@ -2073,6 +2073,9 @@ public struct AgentToolResultStreamEvent: Codable, Sendable {
     public let result: JSONValue?
     public let permission_decision_id: String?
     public let permission_decision: JSONValue?
+    public let event_id: String?
+    public let seq: Int?
+    public let outcomeUnknown: Bool?
 
     public init(
         type: AgentStreamEventType,
@@ -2084,7 +2087,10 @@ public struct AgentToolResultStreamEvent: Codable, Sendable {
         error: String? = nil,
         result: JSONValue? = nil,
         permission_decision_id: String? = nil,
-        permission_decision: JSONValue? = nil
+        permission_decision: JSONValue? = nil,
+        event_id: String? = nil,
+        seq: Int? = nil,
+        outcomeUnknown: Bool? = nil
     ) {
         self.type = type
         self.id = id
@@ -2096,6 +2102,9 @@ public struct AgentToolResultStreamEvent: Codable, Sendable {
         self.result = result
         self.permission_decision_id = permission_decision_id
         self.permission_decision = permission_decision
+        self.event_id = event_id
+        self.seq = seq
+        self.outcomeUnknown = outcomeUnknown
     }
 }
 

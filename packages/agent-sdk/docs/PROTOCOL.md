@@ -210,7 +210,7 @@ limits or a bound on filesystem latency.
 | `system` (`subtype:"end"`)                                      | `turns`                                                                                                                                                                                                                                                                                                                                                                       |
 | `stream_event`                                                  | `event.type:"content_block_delta"`, `event.delta` = `{type:"text_delta",text}` or `{type:"thinking_delta",thinking}`                                                                                                                                                                                                                                                          |
 | `tool_use`                                                      | `tool`, `args`, `id?` (`tu-<n>`, additive — see 1.2.1)                                                                                                                                                                                                                                                                                                                        |
-| `tool_result`                                                   | `tool`, `is_error`, `error?`, `result?`, `id?` (pairs with the same `tool_use`), `permission_decision_id?`, `permission_decision?` (bounded/redacted runtime verdict)                                                                                                                                                                                                         |
+| `tool_result`                                                   | `tool`, `is_error?`, `outcomeUnknown?`, `event_id?`, `seq?`, `error?`, `result?`, `id?` (pairs with the same `tool_use`), `permission_decision_id?`, `permission_decision?` (bounded/redacted runtime verdict)                                                                                                                                                                |
 | `token_usage`                                                   | `usage:{input_tokens,output_tokens,cache_read_input_tokens,cache_creation_input_tokens}`                                                                                                                                                                                                                                                                                      |
 | `approval_request`                                              | `id`, `session_id`, `tool`, `command`, `risk`, `rule`, `reason`, `binding` — tool is BLOCKED until answered; structured approval MUST echo `binding`; CLI fails closed after `CC_APPROVAL_TIMEOUT_MS` (default 120 s)                                                                                                                                                         |
 | `approval_resolved`                                             | `id`, `approved`, `decision`, `via` — canonical decision and final fail-closed outcome used to settle UI cards                                                                                                                                                                                                                                                                |
@@ -280,8 +280,15 @@ because they are missing.
 - **`tool_use.id` / `tool_result.id`**: per-session tool-call correlation
   id (`tu-<n>`, 1-based). A `tool_result` carries the id of the
   `tool_use` it settles, so UIs can pair calls without relying on
-  adjacency. Without ids, pairing stays adjacency-based (a `tool_result`
-  follows its `tool_use`), exactly as before.
+  adjacency. With no id, pair only if one pending invocation matches.
+- **`tool_result.outcomeUnknown`** is optional. A true value on the frame
+  or its result, or a status of `unknown`, `pending` or `in_progress`, takes
+  precedence over a success or transport error. Otherwise explicit failure
+  takes precedence over a false error flag. Missing confirmation remains
+  unknown. The SDK records `tool.unknown` with `ok: false` and
+  `outcomeUnknown: true`. A completed turn can contain unknown operations.
+  Check the original effect before a retry. A negotiated `event_id` and
+  `seq` identify the emitted frame independently from the tool call id.
 - **`tool_result.permission_decision`**: additive `v1` explanation when the
   runtime exposes a structured policy/approval verdict. It carries the stable
   `permission_decision_id`, tool, decision, deciding source (`via`), matched

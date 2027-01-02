@@ -11,6 +11,12 @@
  * adapter.
  */
 
+import { ToolInvocations } from "../../runtime/tool-invocations.js";
+import {
+  kernelReceipt,
+  settleSideEffect,
+  streamReceipt,
+} from "../../runtime/tool-outcome.cjs";
 import { createHash, randomUUID } from "node:crypto";
 import { agentLoop, formatToolArgs } from "../../runtime/agent-core.js";
 import { classifyToolSideEffect } from "../../lib/side-effect-ledger.js";
@@ -1634,10 +1640,9 @@ export class WSAgentHandler {
       // handleSessionResume) instead of being blindly replayed.
       sideEffectLedger = loadSideEffectLedger(session.id);
       diffReviewFollowUps = new DiffReviewFollowUpTracker(sideEffectLedger);
-      let currentSideEffectOpId = null;
-      let currentTodoWrite = null;
-      const activeToolCalls = new Map();
-      const activeToolCallOrder = [];
+      // Child telemetry callbacks do not own foreground effects or TODOs.
+      const invocations = new ToolInvocations();
+      const usageCalls = new ToolInvocations();
       const boundedToolUseId = (value) =>
         typeof value === "string" &&
         value.trim() &&
@@ -1654,7 +1659,6 @@ export class WSAgentHandler {
         const providerId = boundedToolUseId(event.tool_use_id);
         const record = {
           id: runtimeToolCallId(providerId || undefined),
-          providerId,
           tool: boundedToolName(event.tool),
           startedAt: Date.now(),
         };
@@ -1664,17 +1668,10 @@ export class WSAgentHandler {
           "tool_call_started",
           { id: record.id, tool: record.tool },
         );
-        activeToolCallOrder.push(record);
-        if (providerId) activeToolCalls.set(providerId, record);
+        usageCalls.start(event, record);
       };
       const settleToolUsage = (event) => {
-        const providerId = boundedToolUseId(event.tool_use_id);
-        const record =
-          (providerId ? activeToolCalls.get(providerId) : null) ||
-          activeToolCallOrder.find(
-            (entry) => entry.tool === boundedToolName(event.tool),
-          ) ||
-          null;
+        const record = usageCalls.take(event)?.call;
         if (!record) return;
         const durationMs =
           event.result?.toolTelemetryRecord?.durationMs ??
@@ -1682,7 +1679,7 @@ export class WSAgentHandler {
         this._callCanonicalLedgerStore("appendToolCallCompact", session.id, {
           id: record.id,
           tool: record.tool,
-          isError: Boolean(event.error || event.result?.error),
+          ...kernelReceipt(event),
           skill:
             event?.attribution?.skill ||
             (record.tool === "run_skill"
@@ -1691,9 +1688,6 @@ export class WSAgentHandler {
           durationMs,
           invocationReceipt: event.result?.invocationReceipt,
         });
-        if (record.providerId) activeToolCalls.delete(record.providerId);
-        const index = activeToolCallOrder.indexOf(record);
-        if (index >= 0) activeToolCallOrder.splice(index, 1);
       };
       if (strictUsageTelemetry) {
         loopOptions.onToolCallBoundary = beginToolUsage;
@@ -1706,6 +1700,9 @@ export class WSAgentHandler {
           session.messages,
           loopOptions,
         )) {
+          const resultInvocation =
+            event.type === "tool-result" ? invocations.take(event) : null;
+          if (resultInvocation?.replayed) continue;
           if (evolutionComposition !== null) {
             await evolutionComposition.evolutionIngress.ingestAgentEvent(event);
           }
@@ -1718,7 +1715,7 @@ export class WSAgentHandler {
               });
               break;
 
-            case "tool-executing":
+            case "tool-executing": {
               if (strictUsageTelemetry) beginToolUsage(event);
               this.interaction.emit("tool-executing", {
                 requestId,
@@ -1728,8 +1725,8 @@ export class WSAgentHandler {
                 args: event.args,
                 display: formatToolArgs(event.tool, event.args),
               });
-              currentSideEffectOpId = null;
-              currentTodoWrite =
+              const invocation = invocations.start(event);
+              invocation.todos =
                 event.tool === "todo_write" && Array.isArray(event.args?.todos)
                   ? event.args.todos.map((todo) => ({
                       id: todo.id,
@@ -1741,7 +1738,7 @@ export class WSAgentHandler {
                 const se = classifyToolSideEffect(event.tool, event.args);
                 if (se) {
                   const opId = `ws:${session.id}:${Date.now()}:${this._sideEffectSeq++}`;
-                  currentSideEffectOpId = opId;
+                  invocation.effectId = opId;
                   sideEffectLedger
                     .prepare(opId, {
                       kind: se.kind,
@@ -1766,10 +1763,15 @@ export class WSAgentHandler {
                 }
               }
               break;
+            }
 
-            case "tool-result":
+            case "tool-result": {
+              const invocation = resultInvocation;
+              const currentSideEffectOpId = invocation?.effectId;
+              const receipt = kernelReceipt(event);
               if (strictUsageTelemetry) settleToolUsage(event);
               this.interaction.emit("tool-result", {
+                ...streamReceipt(receipt),
                 requestId,
                 turn_id: event.turn_id,
                 tool_use_id: event.tool_use_id,
@@ -1795,9 +1797,8 @@ export class WSAgentHandler {
               }
               if (
                 event.tool === "todo_write" &&
-                currentTodoWrite &&
-                !event.error &&
-                !event.result?.error &&
+                invocation?.todos &&
+                receipt.isError === false &&
                 event.result?.success === true &&
                 Number.isSafeInteger(event.result.revision)
               ) {
@@ -1805,11 +1806,10 @@ export class WSAgentHandler {
                   todo: {
                     sessionId: session.id,
                     revision: event.result.revision,
-                    todos: currentTodoWrite,
+                    todos: invocation.todos,
                   },
                 });
               }
-              currentTodoWrite = null;
               if (currentSideEffectOpId) {
                 const err = event.error || event.result?.error || null;
                 if (event.permission_decision) {
@@ -1824,16 +1824,16 @@ export class WSAgentHandler {
                     event.result._diffReviewAudit,
                   );
                 }
-                if (err)
-                  sideEffectLedger.fail(
-                    currentSideEffectOpId,
-                    String(err).slice(0, 200),
-                  );
-                else sideEffectLedger.commit(currentSideEffectOpId);
+                settleSideEffect(
+                  sideEffectLedger,
+                  currentSideEffectOpId,
+                  receipt,
+                  err,
+                );
                 persistSideEffectLedger(session.id, sideEffectLedger);
-                currentSideEffectOpId = null;
               }
               break;
+            }
 
             case "compaction-degraded":
               this.interaction.emit("compaction-degraded", {

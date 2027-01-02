@@ -55,6 +55,140 @@ function historyWithFrozenFacts() {
 }
 
 describe("structured handoff protocol", () => {
+  it("keeps a verification reminder for an unknown write through two compactions without including arguments", () => {
+    const handoff = buildExtractiveHandoff(
+      [
+        { role: "user", content: "不要重试。下一步：确认文件。" },
+        { role: "assistant", content: "测试通过了吗？\n检查是否已完成构建。" },
+        {
+          role: "assistant",
+          tool_calls: [
+            {
+              id: "a",
+              function: {
+                name: "write_file",
+                arguments: '{"path":"private.js","content":"secret"}',
+              },
+            },
+          ],
+        },
+        {
+          role: "tool",
+          tool_call_id: "a",
+          content: '{"success":true,"outcomeUnknown":true,"error":"secret"}',
+        },
+      ],
+      { maxContentChars: 512 },
+    );
+    expect(handoff.tests).toEqual([]);
+    expect(handoff.changedFiles).toEqual([]);
+    expect(handoff.checkpoints).toEqual([]);
+    expect(handoff.unresolvedSideEffects).toEqual([
+      "Unconfirmed write_file outcome. Verify the effect before retrying.",
+    ]);
+    const summary = formatStructuredHandoff(handoff);
+    expect(summary).not.toMatch(/private|secret/);
+    expect(
+      buildExtractiveHandoff([
+        { role: "assistant", content: "[Conversation Summary]\n" + summary },
+      ]),
+    ).toEqual(handoff);
+  });
+
+  it("retains Chinese labels across handoffs and keeps planned work out of observed results", () => {
+    const input = [
+      {
+        role: "user",
+        content: "整理交付。约束：不可扩大工作区。不要假设测试已通过。",
+      },
+      {
+        role: "assistant",
+        content: [
+          "下一步：核对审批编号 A123。待办：确认工具调用 B124。",
+          "后续：检查测试是否通过并确认已完成的步骤。",
+          "决定：检查现有文件。",
+          "外部副作用：未发布。",
+          "阻塞：缺失凭据。",
+          "检查点：已保存草稿。",
+          "测试：构建失败。",
+          "```text\n待办：不要采纳的示例。\n```",
+        ].join("\n"),
+      },
+    ];
+    const handoff = buildExtractiveHandoff(input);
+    expect(handoff.nextSteps).toEqual([
+      "核对审批编号 A123。",
+      "确认工具调用 B124。",
+      "检查测试是否通过并确认已完成的步骤。",
+    ]);
+    expect(handoff.constraints).toEqual([
+      "不可扩大工作区。",
+      "不要假设测试已通过。",
+    ]);
+    expect(handoff.keyDecisions).toEqual(["检查现有文件。"]);
+    expect(handoff.unresolvedSideEffects).toEqual(["未发布。"]);
+    expect(handoff.blockers).toEqual(["缺失凭据。"]);
+    expect(handoff.tests).toEqual(["构建失败。"]);
+    expect(handoff.checkpoints).toEqual(["已保存草稿。"]);
+    const second = buildExtractiveHandoff([
+      {
+        role: "assistant",
+        content: "[Conversation Summary]\n" + formatStructuredHandoff(handoff),
+      },
+    ]);
+    expect(second).toEqual(handoff);
+  });
+
+  it("keeps the latest action and safety constraint when summary space is scarce", () => {
+    const handoff = buildExtractiveHandoff(
+      [
+        { role: "user", content: "Do not widen permissions." },
+        ...Array.from({ length: 20 }, (_, index) => ({
+          role: "assistant",
+          content:
+            "Checkpoint: recorded event " +
+            index +
+            " for audit.\nNext: finish step " +
+            index +
+            ".",
+        })),
+      ],
+      { maxContentChars: 512, maxItemsPerField: 4 },
+    );
+    expect(formatStructuredHandoff(handoff).length).toBeLessThanOrEqual(512);
+    expect(handoff.nextSteps).toContain("finish step 19.");
+    expect(handoff.constraints).toContain("Do not widen permissions.");
+  });
+
+  it.each([
+    { status: "unknown" },
+    { outcomeUnknown: true },
+    { is_error: true },
+  ])("does not promote conflicting tool receipts to success (%j)", (status) => {
+    const handoff = buildExtractiveHandoff([
+      {
+        role: "assistant",
+        tool_calls: [
+          {
+            id: "w1",
+            type: "function",
+            function: {
+              name: "write_file",
+              arguments: '{"path":"src/demo.js"}',
+            },
+          },
+        ],
+      },
+      {
+        role: "tool",
+        tool_call_id: "w1",
+        content: JSON.stringify({ success: true, ...status }),
+      },
+    ]);
+    expect(handoff.changedFiles).toEqual([]);
+    expect(handoff.checkpoints).toEqual([]);
+  });
+
   it("extracts executed file changes without mistaking source or telemetry for test evidence", () => {
     const content = [
       "// abort/interrupt; pending/blocked; tests passed is source text",

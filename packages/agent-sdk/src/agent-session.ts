@@ -28,6 +28,7 @@ import { spawn as nodeSpawn, spawnSync } from "node:child_process";
 import type { ChildProcess, SpawnOptions } from "node:child_process";
 
 import { createNdjsonDecoder, encodeNdjson } from "./ndjson.js";
+import { toolOutcome } from "./generated/tool-outcome.js";
 import {
   isApprovalDecision,
   type ApprovalDecision,
@@ -625,16 +626,25 @@ export class AgentSession {
     event: Extract<AgentStreamEvent, { type: "tool_result" }>,
   ): Promise<void> {
     const runId = this.runtimeRunId;
+    // Capture the receipt before any caller can mutate the emitted event.
+    const outcome = toolOutcome(event);
+    const { tool, id, event_id, seq } = event;
     return this.enqueueRuntime(async () => {
       if (!this.options.runtime || !this.runtimeTaskId) return;
       await this.options.runtime.recordTool(this.runtimeTaskId, {
-        name: event.tool,
-        ok: !event.is_error,
+        name: tool,
+        ok: outcome === "completed",
+        ...(outcome === "unknown" ? { outcomeUnknown: true } : {}),
+        ...(typeof event_id === "string" &&
+        /^[A-Za-z0-9._:-]{1,96}$/.test(event_id) &&
+        typeof seq === "number" &&
+        Number.isSafeInteger(seq) &&
+        seq > 0
+          ? { eventId: event_id, sequence: seq }
+          : {}),
         runId,
-        toolCallId: event.id,
-        idempotencyKey: event.id
-          ? JSON.stringify([runId, event.id])
-          : undefined,
+        toolCallId: id,
+        idempotencyKey: id ? JSON.stringify([runId, id]) : undefined,
       });
     });
   }

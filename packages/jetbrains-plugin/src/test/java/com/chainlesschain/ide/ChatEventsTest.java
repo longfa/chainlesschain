@@ -16,6 +16,24 @@ import org.junit.jupiter.api.Test;
 /** Real JUnit 5 coverage for the pure {@link ChatEvents} layer. */
 class ChatEventsTest {
     @Test
+    void unfinishedWritesTakePrecedenceOverSuccessAndTransportErrors() {
+        var state = new ChatEvents.TurnState();
+        for (String status : List.of("unknown", "pending", "in_progress")) {
+            var event = ChatEvents.mapAgentEvent(Map.of("type", "tool_result", "tool", "write_file",
+                    "is_error", false, "result", Map.of("success", true, "status", status,
+                    "error", "user_timeout")), state);
+            assertEquals(true, event.get("outcomeUnknown"));
+            assertEquals(false, event.get("isError"));
+            assertFalse(event.containsKey("note"));
+        }
+        for (Object error : List.of("user_timeout", Map.of("code", "no_message"))) {
+            var event = ChatEvents.mapAgentEvent(Map.of("type", "tool_result", "tool", "write_file",
+                    "is_error", false, "result", Map.of("error", error)), state);
+            assertEquals(true, event.get("isError"));
+        }
+    }
+
+    @Test
     void taskHistoryAndReceiptOutcomes() {
         assertEquals(SlashCommands.Route.LOCAL, SlashCommands.find("/agent-center").route);
         assertEquals(SlashCommands.Route.LOCAL, SlashCommands.find("/task-history").route);
@@ -26,6 +44,15 @@ class ChatEventsTest {
         assertEquals(true, uncertain.get("outcomeUnknown"));
         assertEquals("evt-77", uncertain.get("eventId"));
         assertEquals(77L, uncertain.get("sequence"));
+        var top = ChatEvents.mapAgentEvent(Map.of("type", "tool_result", "tool", "write_file",
+                "event_id", "evt-77", "seq", 77, "is_error", false,
+                "outcomeUnknown", true, "result", Map.of("success", true)), state);
+        assertEquals(true, top.get("outcomeUnknown"));
+        assertEquals("evt-77", top.get("eventId"));
+        assertEquals(77L, top.get("sequence"));
+        var failed = ChatEvents.mapAgentEvent(Map.of("type", "tool_result", "tool", "write_file",
+                "is_error", false, "result", Map.of("success", false)), state);
+        assertEquals(true, failed.get("isError"));
         var duplicate = ChatEvents.mapAgentEvent(Map.of("type","result","subtype","input_already_accepted","is_error",false), state);
         assertEquals(false, duplicate.get("isError"));
         assertTrue(duplicate.get("text").toString().contains("Nothing ran again"));
@@ -126,6 +153,7 @@ class ChatEventsTest {
                 "result", Map.of("readProgress", Map.of("nextReadPaused", true), "hint", "private",
                 "recoveryBlockedRange", Map.of("startLine", 43, "endLine", 65))), new ChatEvents.TurnState());
         assertEquals("Lines 43-65 not returned. Continuation paused. Search for a specific symbol.", read.get("note"));
+        assertEquals(true, read.get("outcomeUnknown"));
     }
 
     @Test
@@ -163,6 +191,9 @@ class ChatEventsTest {
                 ChatEvents.mapAgentEvent(event, new ChatEvents.TurnState()).get("error"));
         result.remove("code");
         assertEquals(false, ChatEvents.mapAgentEvent(event, new ChatEvents.TurnState()).get("isError"));
+        assertEquals(true, ChatEvents.mapAgentEvent(event, new ChatEvents.TurnState()).get("outcomeUnknown"));
+        result.put("success", false);
+        assertEquals(true, ChatEvents.mapAgentEvent(event, new ChatEvents.TurnState()).get("isError"));
     }
 
     @Test

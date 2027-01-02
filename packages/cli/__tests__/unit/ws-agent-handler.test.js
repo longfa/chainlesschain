@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { createTestSkillVectorAuthority } from "./helpers/skill-vector-authority.js";
 import { parallelToolEvents } from "../../../web-panel/__tests__/fixtures/parallel-tool-events.mjs";
+import { writeReceiptReplay } from "../fixtures/tool-receipt-replay.js";
 
 // Mock agent-core (canonical runtime path — Phase 6b)
 vi.mock("../../src/runtime/agent-core.js", () => ({
@@ -582,6 +583,33 @@ describe("WSAgentHandler", () => {
         role: "user",
         content: "Hello agent",
       });
+    });
+
+    it("ignores a duplicate write receipt without settling a newer write", async () => {
+      const prior = { ...sideEffectLedgerStoreDeps };
+      const snapshots = [];
+      try {
+        sideEffectLedgerStoreDeps.findLatestEvent = () => null;
+        sideEffectLedgerStoreDeps.appendEvent = (_id, _type, snapshot) =>
+          snapshots.push(snapshot);
+        agentLoop.mockReturnValue(fakeAgentLoop(writeReceiptReplay()));
+        await handler.handleMessage("check", "req-receipts");
+        expect(snapshots.at(-1).ops.map((op) => op.state)).toEqual([
+          "committed",
+          "unknown",
+        ]);
+        const emitted = interaction.emit.mock.calls.filter(
+          ([type]) => type === "tool-result",
+        );
+        expect(emitted.map(([, data]) => data.tool_use_id)).toEqual([
+          "a",
+          "denied",
+          "b",
+        ]);
+        expect(emitted.at(-1)[1]).toMatchObject({ outcomeUnknown: true });
+      } finally {
+        Object.assign(sideEffectLedgerStoreDeps, prior);
+      }
     });
 
     it("records run lifecycle and the committed TODO revision", async () => {

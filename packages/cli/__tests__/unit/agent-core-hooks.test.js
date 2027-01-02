@@ -15,6 +15,7 @@ import {
   agentLoop,
   emitToolHookLifecycle,
   emitToolBatchHookLifecycle,
+  toolResultForModel,
 } from "../helpers/test-model-egress.js";
 
 let tmp, file;
@@ -159,6 +160,35 @@ describe("PostToolUse feedback", () => {
 });
 
 describe("Hooks v2 real tool lifecycle producers", () => {
+  it("does not turn a lost acknowledgement into FileChanged or a model-visible success", () => {
+    const emit = vi.fn();
+    const result = {
+      success: true,
+      ...Object.fromEntries(
+        Array.from({ length: 42 }, (_, n) => ["field" + n, n]),
+      ),
+      content: "x".repeat(250000),
+      outcomeUnknown: true,
+    };
+    const projected = JSON.parse(toolResultForModel("write_file", result, []));
+    expect(projected.outcomeUnknown).toBe(true);
+    expect(projected.verificationHint).toContain("before retrying");
+    expect(projected.success).not.toBe(true);
+    expect(result.success).toBe(true);
+    expect(
+      emitToolHookLifecycle({
+        tool: "write_file",
+        args: { path: "a.txt" },
+        result,
+        emit,
+      }),
+    ).toBe(true);
+    expect(emit.mock.calls.map(([name]) => name)).toEqual([
+      "PostToolUseFailure",
+    ]);
+    expect(emit.mock.calls[0][1].error_code).toBe("tool_outcome_unknown");
+  });
+
   it("emits PostToolUseFailure and FileChanged from settled tool outcomes", () => {
     const emit = vi.fn();
 

@@ -252,7 +252,7 @@
                 />
                 <div v-if="expandedTools.has(i)" class="tool-detail">
                   <div v-if="msg.status === 'pending'">
-                    {{ pendingToolReason(msg) }}
+                    {{ pendingToolReason(msg, locale === "en") }}
                   </div>
                   <pre class="tool-detail__pre tool-detail__pre--input">{{
                     JSON.stringify(msg.input, null, 2)
@@ -400,6 +400,10 @@ import { useI18n } from "vue-i18n";
 import { useChatStore } from "../stores/chat.js";
 import SessionDelivery from "../components/SessionDelivery.vue";
 import ToolInvocationCard from "../components/ToolInvocationCard.vue";
+import {
+  pendingToolReason,
+  toolStatusText,
+} from "../shared/tool-status-text.mjs";
 import MarkdownRenderer from "../components/MarkdownRenderer.vue";
 import VirtualMessageList from "../components/VirtualMessageList.vue";
 import IntentConfirmationMessage from "../components/IntentConfirmationMessage.vue";
@@ -497,20 +501,10 @@ function toToolItem(msg, index) {
   };
 }
 
-function pendingToolReason(msg) {
-  const en = locale.value === "en";
-  if (msg.unpaired)
-    return en ? "No unique call for this result." : "无法确定结果对应的调用。";
-  return en
-    ? "No matching tool result received."
-    : "尚未收到可匹配的工具结果。";
-}
-
 function toolDetail(msg) {
   const en = locale.value === "en";
-  if (msg.status === "pending") return en ? "Result unconfirmed" : "结果待确认";
-  if (msg.status === "interrupted") return en ? "Interrupted" : "已中断";
-  if (msg.status === "failed") return en ? "Failed" : "执行失败";
+  if (msg.status !== "done" && msg.status !== "running")
+    return toolStatusText(msg.status, en);
   if (msg.status === "running") {
     const keys =
       msg.input && typeof msg.input === "object" ? Object.keys(msg.input) : [];

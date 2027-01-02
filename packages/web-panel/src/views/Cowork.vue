@@ -178,9 +178,18 @@
             <a-collapse ghost size="small">
               <a-collapse-panel class="tool-collapse">
                 <template #header>
-                  <ToolOutlined /> {{ msg.tool }}
-                  {{ msg.status === "running" ? "(执行中...)" : "✓" }}
+                  <ToolInvocationCard
+                    :item="{
+                      id: 'cowork-' + i,
+                      label: msg.tool,
+                      status: msg.status,
+                      detail: toolStatusText(msg.status),
+                    }"
+                  />
                 </template>
+                <div v-if="msg.status === 'pending'">
+                  {{ pendingToolReason(msg) }}
+                </div>
                 <pre class="tool-input">{{
                   JSON.stringify(msg.input, null, 2)
                 }}</pre>
@@ -340,13 +349,17 @@ import {
   DesktopOutlined,
   GlobalOutlined,
   ReadOutlined,
-  ToolOutlined,
   HistoryOutlined,
   SafetyCertificateOutlined,
 } from "@ant-design/icons-vue";
 import { useCoworkStore } from "../stores/cowork.js";
 import { useChatStore } from "../stores/chat.js";
 import SessionDelivery from "../components/SessionDelivery.vue";
+import ToolInvocationCard from "../components/ToolInvocationCard.vue";
+import {
+  pendingToolReason,
+  toolStatusText,
+} from "../shared/tool-status-text.mjs";
 import { renderMarkdown } from "../utils/markdown.js";
 
 const store = useCoworkStore();

@@ -274,6 +274,7 @@ export function useCodingAgentEvents({
       case "tool.call.started":
       case "tool-executing":
       case "tool.call.completed":
+      case "tool.call.unknown":
       case "tool-result":
       case "tool.call.failed":
       case "tool-blocked":

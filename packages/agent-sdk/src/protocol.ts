@@ -85,7 +85,8 @@ export interface StreamEventMeta {
  * `cc agent --capabilities`. It describes the binary surface. It does not
  * grant the client authority, and per-run policy is still reported separately.
  */
-export type RuntimeCapabilityManifest = import("./generated/app-protocol.js").RuntimeCapabilitiesV1;
+export type RuntimeCapabilityManifest =
+  import("./generated/app-protocol.js").RuntimeCapabilitiesV1;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Agent output events (CLI → client), one JSON object per NDJSON line
@@ -227,6 +228,8 @@ export interface ToolResultEvent extends StreamEventMeta {
   turn?: number;
   tool: string;
   is_error?: boolean;
+  /** A dispatched operation may have run. Verify the effect before retrying. */
+  outcomeUnknown?: boolean;
   error?: string | null;
   result?: unknown;
   /** Stable correlation id for a runtime permission gate, when one applied. */

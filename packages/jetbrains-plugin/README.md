@@ -2,7 +2,7 @@
 
 ## Release compatibility
 
-Plugin **0.4.254** recommends `chainlesschain@0.166.203`. Install with `npm i -g chainlesschain@0.166.203 --registry https://registry.npmjs.org`, restart the IDE and run `cc doctor`. Inspect usage with `/requests 2` and local task status with `/mcp-tasks`. Verified working-tree findings can offer one-line drafts for explicit review and application. Staged and revision snapshots remain read-only. Use `/task-history 1` to check the original outcome before retrying an interrupted turn.
+Plugin **0.4.255** recommends `chainlesschain@0.166.204`. Install with `npm i -g chainlesschain@0.166.204 --registry https://registry.npmjs.org`, restart the IDE and run `cc doctor`. Use `/agent-center 1` to see unconfirmed receipts across the session. Open the indicated `/task-history` page and check the original operation before retrying. Inspect request usage with `/requests 2` and local task status with `/mcp-tasks`.
 
 ## Marketplace availability
 

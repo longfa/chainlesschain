@@ -1,3 +1,4 @@
+import { toolOutcome } from "../runtime/tool-outcome.cjs";
 import {
   captureSessionExecutionScope,
   matchesSessionWorkspace,
@@ -82,11 +83,7 @@ function describe(type, d) {
     case "tool_call_started":
       return "tool.started";
     case "tool_call":
-      return d.is_error === true
-        ? "tool.failed"
-        : d.is_error === false
-          ? "tool.completed"
-          : "tool.unknown";
+      return "tool." + toolOutcome(d);
     case "token_usage": {
       const u = d.usage ?? d;
       return (
@@ -130,6 +127,14 @@ export function createTaskHistoryPage(
     start = (page - 1) * size,
     items = [];
   const current = captureSessionExecutionScope({ cwd });
+  // Count observations, not distinct operations. An old unknown receipt
+  // cannot tell us whether a later, separate retry eventually succeeded.
+  const toolOutcomes = {
+    completed: 0,
+    failed: 0,
+    unknown: 0,
+    firstUnknownPage: null,
+  };
   let scope = null,
     total = 0,
     position = 0,
@@ -146,6 +151,12 @@ export function createTaskHistoryPage(
       const detail = describe(event.type, event.data ?? {});
       if (!detail) return;
       total++;
+      if (event.type === "tool_call") {
+        const outcome = detail.slice("tool.".length);
+        toolOutcomes[outcome]++;
+        if (outcome === "unknown")
+          toolOutcomes.firstUnknownPage ??= Math.ceil(total / size);
+      }
       if (total > start && items.length < size)
         items.push({
           ...(includeIdentity
@@ -178,6 +189,7 @@ export function createTaskHistoryPage(
         total,
         items,
         highWatermark: position,
+        toolOutcomes: { ...toolOutcomes },
         nextPage: total > start + size ? page + 1 : null,
       };
     },
@@ -189,6 +201,7 @@ export function formatTaskHistory({
   total,
   items,
   highWatermark,
+  toolOutcomes,
   nextPage,
 }) {
   return [
@@ -198,6 +211,11 @@ export function formatTaskHistory({
       total +
       " observations | through event " +
       highWatermark,
+    ...(toolOutcomes?.unknown
+      ? [
+          `Unconfirmed tool receipts across all pages: ${toolOutcomes.unknown}. Check /task-history ${toolOutcomes.firstUnknownPage} before retrying.`,
+        ]
+      : []),
     ...items.map(
       ({ position, detail, at }) =>
         "#" + position + " " + (at ?? "unknown time") + " " + detail,

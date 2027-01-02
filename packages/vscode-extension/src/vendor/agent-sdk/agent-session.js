@@ -30,6 +30,7 @@ exports.buildAgentArgs = buildAgentArgs;
 const node_crypto_1 = require("node:crypto");
 const node_child_process_1 = require("node:child_process");
 const ndjson_js_1 = require("./ndjson.js");
+const tool_outcome_js_1 = require("./generated/tool-outcome.js");
 const app_protocol_js_1 = require("./generated/app-protocol.js");
 const protocol_js_1 = require("./protocol.js");
 function normalizeApprovalVerdict(verdict, invalidReason = "Invalid approval callback decision") {
@@ -416,17 +417,26 @@ class AgentSession {
     }
     runtimeRecordTool(event) {
         const runId = this.runtimeRunId;
+        // Capture the receipt before any caller can mutate the emitted event.
+        const outcome = (0, tool_outcome_js_1.toolOutcome)(event);
+        const { tool, id, event_id, seq } = event;
         return this.enqueueRuntime(async () => {
             if (!this.options.runtime || !this.runtimeTaskId)
                 return;
             await this.options.runtime.recordTool(this.runtimeTaskId, {
-                name: event.tool,
-                ok: !event.is_error,
+                name: tool,
+                ok: outcome === "completed",
+                ...(outcome === "unknown" ? { outcomeUnknown: true } : {}),
+                ...(typeof event_id === "string" &&
+                    /^[A-Za-z0-9._:-]{1,96}$/.test(event_id) &&
+                    typeof seq === "number" &&
+                    Number.isSafeInteger(seq) &&
+                    seq > 0
+                    ? { eventId: event_id, sequence: seq }
+                    : {}),
                 runId,
-                toolCallId: event.id,
-                idempotencyKey: event.id
-                    ? JSON.stringify([runId, event.id])
-                    : undefined,
+                toolCallId: id,
+                idempotencyKey: id ? JSON.stringify([runId, id]) : undefined,
             });
         });
     }

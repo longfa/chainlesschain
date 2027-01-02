@@ -1,3 +1,5 @@
+import { toolOutcome } from "./tool-outcome.mjs";
+
 // Web and Electron supply tool rows from a single session.
 // An event ID identifies a frame, not a tool invocation.
 export function pairToolEvent(
@@ -65,7 +67,10 @@ export function pairToolEvent(
           startEventId: eventId,
           startSequence: sequence,
           unpaired: false,
-          status: row.status === "pending" ? "completed" : row.status,
+          status:
+            row.status === "pending" && !row.outcomeUnknown
+              ? "completed"
+              : row.status,
         },
       };
     }
@@ -92,11 +97,25 @@ export function pairToolEvent(
   const result = data.result ?? data.output ?? null;
   const denied = data.permission_decision?.decision === "deny";
   const skipped = ["tool.call.skipped", "tool-skipped"].includes(event.type);
-  const failed =
-    ["tool.call.failed", "tool-blocked", "tool-error"].includes(event.type) ||
-    data.is_error ||
-    result?.success === false ||
-    denied;
+  const failedFrame = [
+    "tool.call.failed",
+    "tool-blocked",
+    "tool-error",
+  ].includes(event.type);
+  const outcome = toolOutcome(
+    {
+      ...data,
+      result,
+      is_error:
+        denied || failedFrame
+          ? true
+          : (data.is_error ??
+            (event.type === "tool.call.completed" ? false : undefined)),
+    },
+    true,
+  );
+  const unknown = event.type === "tool.call.unknown" || outcome === "unknown";
+  const failed = outcome === "failed";
   const error =
     data.error ||
     result?.error ||
@@ -113,9 +132,16 @@ export function pairToolEvent(
     resultEventId: eventId,
     resultSequence: sequence,
     resultReceived: true,
+    ...(unknown ? { outcomeUnknown: true } : {}),
     result,
     error,
-    status: skipped ? "interrupted" : error ? "failed" : "completed",
+    status: skipped
+      ? "interrupted"
+      : unknown
+        ? "pending"
+        : error
+          ? "failed"
+          : "completed",
   };
   if (pending.length === 1) return { row: pending[0], fields };
   if (settleOnly) return null;

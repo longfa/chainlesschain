@@ -21,6 +21,7 @@ exports.TASK_EVENT_TYPES = [
     "model.started",
     "model.usage",
     "tool.failed",
+    "tool.unknown",
     "turn.started",
     "tool.requested",
     "approval.required",
@@ -376,9 +377,15 @@ class TaskRuntimeStore {
             if (tool.idempotencyKey &&
                 record.evidence.tools.some((t) => t.idempotencyKey === tool.idempotencyKey))
                 return record;
-            record.evidence.tools.push(clone(redactSecrets(tool)));
-            this.appendEvent(record, tool.ok ? "tool.completed" : "tool.failed", {
-                tool: redactSecrets(tool),
+            const unknown = tool.outcomeUnknown === true || typeof tool.ok !== "boolean";
+            const receipt = redactSecrets(unknown ? { ...tool, ok: false, outcomeUnknown: true } : tool);
+            record.evidence.tools.push(clone(receipt));
+            this.appendEvent(record, unknown
+                ? "tool.unknown"
+                : receipt.ok
+                    ? "tool.completed"
+                    : "tool.failed", {
+                tool: receipt,
             });
             await this.save(record);
             return clone(record);

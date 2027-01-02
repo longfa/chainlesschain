@@ -767,6 +767,11 @@ function buildHtml({
         }
         break;
 
+      case 'tool-unknown':
+        if (msg.sessionId === currentSessionId) {
+          addSystemMsg('工具结果待确认。请先检查原会话和目标状态，再决定是否重试。');
+        }
+        break;
       case 'tool-result':
         // Silently consumed — agent will emit response-complete after
         break;

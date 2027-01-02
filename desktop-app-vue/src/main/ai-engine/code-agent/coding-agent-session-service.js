@@ -2016,8 +2016,26 @@ class CodingAgentSessionService extends EventEmitter {
       });
     }
 
-    const normalized = this._normalizeMessage(message, sessionId);
+    let normalized = this._normalizeMessage(message, sessionId);
     if (sessionId) {
+      // A policy rejection is one tool result. Keep the original call and
+      // event identity while attaching the host's decision to that result.
+      if (
+        normalized.type === CODING_AGENT_EVENT_TYPES.TOOL_CALL_FAILED ||
+        normalized.type === CODING_AGENT_EVENT_TYPES.TOOL_CALL_COMPLETED
+      ) {
+        const assessment = this.permissionGate.getToolResultAssessment(
+          normalized.payload,
+          this.sessions.get(sessionId),
+        );
+        if (assessment?.blocked) {
+          normalized = {
+            ...normalized,
+            type: CODING_AGENT_EVENT_TYPES.TOOL_CALL_FAILED,
+            payload: { ...normalized.payload, ...assessment },
+          };
+        }
+      }
       if (QUESTION_REQUEST_EVENT_TYPES.has(normalized.type)) {
         if (
           normalized.payload?.approval &&
@@ -2600,8 +2618,6 @@ class CodingAgentSessionService extends EventEmitter {
       return;
     }
 
-    const session = this.sessions.get(sessionId) || null;
-
     if (event.type === CODING_AGENT_EVENT_TYPES.PLAN_APPROVAL_REQUIRED) {
       const highRiskTools = this.permissionGate.getHighRiskToolsFromPlanItems(
         event.payload.items || [],
@@ -2645,29 +2661,7 @@ class CodingAgentSessionService extends EventEmitter {
           ),
         );
       }
-      return;
     }
-
-    if (event.type !== CODING_AGENT_EVENT_TYPES.TOOL_CALL_COMPLETED) {
-      return;
-    }
-
-    const assessment = this.permissionGate.getToolResultAssessment(
-      event.payload,
-      session,
-    );
-
-    if (!assessment?.blocked) {
-      return;
-    }
-
-    this._storeEvent(
-      sessionId,
-      this._createEvent(CODING_AGENT_EVENT_TYPES.TOOL_CALL_FAILED, assessment, {
-        sessionId,
-        requestId: event.requestId,
-      }),
-    );
   }
 
   async _handleHostToolCall(message = {}) {

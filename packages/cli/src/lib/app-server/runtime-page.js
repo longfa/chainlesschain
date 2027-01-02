@@ -1,3 +1,4 @@
+import { toolOutcome } from "../../runtime/tool-outcome.cjs";
 import { createHash } from "node:crypto";
 import { JsonRpcError, JSON_RPC_ERROR } from "./protocol.js";
 
@@ -92,15 +93,7 @@ export function readRuntimePage(
         type: aliases.get(r.event_type) ?? r.event_type,
         ...(r.event_type === "tool.result"
           ? {
-              outcome:
-                r.payload?.isError === true
-                  ? "failed"
-                  : r.payload?.isError !== false ||
-                      r.payload?.outcomeUnknown === true ||
-                      r.payload?.result?.status === "unknown" ||
-                      r.payload?.result?.outcomeUnknown === true
-                    ? "unknown"
-                    : "completed",
+              outcome: toolOutcome(r.payload),
             }
           : {}),
         toolUseId: r.tool_use_id,

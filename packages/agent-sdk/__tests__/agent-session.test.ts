@@ -143,6 +143,70 @@ describe("buildSpawnCommand", () => {
 });
 
 describe("AgentSession", () => {
+  it("retains unconfirmed receipts without promoting them to completed tools", async () => {
+    const runtime = new TaskRuntimeStore();
+    const { session, push } = startSession({
+      runtime,
+      taskId: "receipt-replay",
+    });
+    push({ type: "system", subtype: "init", session_id: "s", model: "m" });
+    const cases = [
+      {},
+      { is_error: false, outcomeUnknown: true, result: { success: true } },
+      {
+        is_error: true,
+        result: { status: "pending", error: "not for evidence" },
+      },
+      { is_error: false, result: { success: false } },
+      { is_error: false },
+    ];
+    for (const [n, fields] of cases.entries()) {
+      const id = "op-" + n;
+      push({ type: "tool_use", tool: "write_file", id });
+      const frame = {
+        type: "tool_result",
+        tool: "write_file",
+        id,
+        ...fields,
+        event_id: "evt-" + n,
+        seq: n + 1,
+      };
+      push(frame);
+      push(frame);
+    }
+    await flush();
+    await session.flushRuntime();
+    const task = await runtime.getTask("receipt-replay");
+    expect(
+      task?.events
+        .filter(
+          (e) => e.type.startsWith("tool.") && e.type !== "tool.requested",
+        )
+        .map((e) => e.type),
+    ).toEqual([
+      "tool.unknown",
+      "tool.unknown",
+      "tool.unknown",
+      "tool.failed",
+      "tool.completed",
+    ]);
+    expect(task?.evidence.tools.map((t) => t.ok)).toEqual([
+      false,
+      false,
+      false,
+      false,
+      true,
+    ]);
+    expect(task?.evidence.tools[1]).toMatchObject({
+      toolCallId: "op-1",
+      eventId: "evt-1",
+      sequence: 2,
+      outcomeUnknown: true,
+    });
+    expect(JSON.stringify(task)).not.toContain("not for evidence");
+    session.kill();
+  });
+
   it("projects stream events into the shared task runtime", async () => {
     const runtime = new TaskRuntimeStore({
       now: () => "2026-12-29T00:00:00.000Z",

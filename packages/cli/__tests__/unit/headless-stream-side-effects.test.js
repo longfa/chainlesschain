@@ -18,6 +18,7 @@ import { describe, it, expect, vi } from "vitest";
 import { runAgentHeadlessStream } from "../../src/runtime/headless-stream.js";
 import { executeTool } from "../helpers/test-model-egress.js";
 import { SideEffectLedger } from "../../src/lib/side-effect-ledger.js";
+import { writeReceiptReplay } from "../fixtures/tool-receipt-replay.js";
 import { MCP_CALL_LEDGER_EVENT } from "../../src/lib/mcp-call-ledger-store.js";
 
 function verifiedResume(messages, sessionId = "chat-abc") {
@@ -391,6 +392,34 @@ describe("stream side-effect ledger — resume reconcile + recovery notice", () 
 });
 
 describe("stream side-effect ledger — turn-time recording", () => {
+  it("never lets a replay for A or a denied call commit B", async () => {
+    const ledger = new SideEffectLedger();
+    const save = vi.fn();
+    const h = harness({
+      options: { sessionId: "chat-replayed-write" },
+      over: {
+        loadSideEffectLedger: () => ledger,
+        persistSideEffectLedger: vi.fn(),
+        appendToolCallCompact: save,
+      },
+      loop: async function* () {
+        yield* writeReceiptReplay();
+      },
+    });
+    await h.run();
+    expect(ledger.list().map((op) => op.state)).toEqual([
+      "committed",
+      "unknown",
+    ]);
+    expect(save.mock.calls.map(([, call]) => call.id)).toEqual(["a", "b"]);
+    expect(
+      h
+        .events()
+        .filter((e) => e.type === "tool_result")
+        .map((e) => e.id),
+    ).toEqual(["a", "denied", "b"]);
+  });
+
   it("keeps the stream host lease through the side-effect prewrite and cleanup", async () => {
     const order = [];
     const controller = new AbortController();
@@ -817,4 +846,51 @@ describe("stream side-effect ledger — turn-time recording", () => {
     await hB.run();
     expect(persistB).not.toHaveBeenCalled();
   });
+});
+
+it.each([
+  [{ result: { success: true, status: "unknown" } }, "unknown"],
+  [{ result: { success: true }, outcomeUnknown: true }, "unknown"],
+  [{ result: { error: "timeout", outcomeUnknown: true } }, "unknown"],
+  [{ result: { success: false } }, "failed"],
+])("never commits inconclusive or failed writes %j", async (fields, state) => {
+  const ledger = new SideEffectLedger();
+  const save = vi.fn();
+  const h = harness({
+    options: { sessionId: "chat-uncertain" },
+    over: {
+      loadSideEffectLedger: () => ledger,
+      persistSideEffectLedger: vi.fn(),
+      appendToolCallCompact: save,
+    },
+    loop: async function* () {
+      yield {
+        type: "tool-executing",
+        tool: "write_file",
+        args: { path: "unknown.txt", content: "body" },
+        tool_use_id: "op-77",
+      };
+      yield {
+        type: "tool-result",
+        tool: "write_file",
+        tool_use_id: "op-77",
+        ...fields,
+      };
+      yield { type: "response-complete", content: "done" };
+      yield { type: "run-ended", reason: "complete" };
+    },
+  });
+  await h.run();
+  expect(ledger.list().map((x) => x.state)).toEqual([state]);
+  const receipt = h.events().find((e) => e.type === "tool_result");
+  expect(receipt.id).toBe("op-77");
+  expect(receipt).toMatchObject(
+    state === "unknown" ? { outcomeUnknown: true } : { is_error: true },
+  );
+  expect(save).toHaveBeenCalledWith(
+    "chat-uncertain",
+    expect.objectContaining(
+      state === "unknown" ? { outcomeUnknown: true } : { isError: true },
+    ),
+  );
 });

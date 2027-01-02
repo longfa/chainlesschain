@@ -3,6 +3,7 @@
  * parent-to-child agent context. The field order is part of the wire format.
  */
 
+import { toolOutcome } from "../runtime/tool-outcome.cjs";
 import { createHash } from "node:crypto";
 import { projectCanonicalResumeMessages } from "../lib/session-message-provenance.js";
 
@@ -215,7 +216,7 @@ function selectBoundedSources(messages, maxChars) {
 
 function fragments(text) {
   return text
-    .split(/\n+|(?<=[.!?。！？])\s+/u)
+    .split(/\n+|(?<=[.!?])\s+|(?<=[。！？])\s*/u)
     .map((part) => normalizeText(part).replace(/^(?:[-*+]\s+|\d+[.)]\s+)/, ""))
     .filter(Boolean);
 }
@@ -290,8 +291,31 @@ function toolFacts(message, call) {
   if (!result || typeof result !== "object" || Array.isArray(result))
     return facts;
   const name = call?.name || message.name;
-  const failed =
-    !!result.error || result.success === false || result.isError === true;
+  // A conflicting success flag must not turn a pending or unknown side
+  // effect into a completed edit or test in the next model request.
+  const outcome = toolOutcome({ ...message, result }, true);
+  if (outcome === "unknown") {
+    // The tool's arguments and result can contain source, credentials or
+    // instructions. Only carry a fixed verification reminder across turns.
+    if (
+      [
+        "write_file",
+        "edit_file",
+        "edit_file_hashed",
+        "apply_patch",
+        "delete_file",
+        "move_file",
+        "run_shell",
+        "run_code",
+        "notebook_edit",
+      ].includes(name)
+    )
+      facts.unresolvedSideEffects.push(
+        `Unconfirmed ${name} outcome. Verify the effect before retrying.`,
+      );
+    return facts;
+  }
+  const failed = outcome === "failed";
   const file = typeof result.path === "string" ? result.path : args?.path;
   if (
     ["write_file", "edit_file", "edit_file_hashed"].includes(name) &&
@@ -316,7 +340,8 @@ function toolFacts(message, call) {
   }
   if (
     ["run_shell", "run_code"].includes(name) &&
-    Number.isInteger(result.exitCode)
+    Number.isInteger(result.exitCode) &&
+    (!failed || result.exitCode !== 0)
   ) {
     const command =
       name === "run_shell" && typeof args?.command === "string"
@@ -376,11 +401,20 @@ function fitToContentLimit(handoff, maxContentChars) {
       else value[longest.field][longest.index] = next;
       continue;
     }
-    const removable = [...ARRAY_FIELDS]
-      .reverse()
-      .find((field) => value[field].length > 0);
+    // Remove older observations before outstanding work and constraints.
+    const removable = [
+      "checkpoints",
+      "tests",
+      "changedFiles",
+      "keyDecisions",
+      "blockers",
+      "unresolvedSideEffects",
+      "nextSteps",
+      "constraints",
+    ].find((field) => value[field].length > 0);
     if (removable) {
-      value[removable].pop();
+      if (removable === "constraints") value[removable].pop();
+      else value[removable].shift();
       continue;
     }
     value.objective = truncateText(
@@ -446,9 +480,20 @@ export function buildExtractiveHandoff(messages, options = {}) {
       "",
     );
     for (const fragment of fragments(prose)) {
+      // JavaScript word boundaries do not separate Han text from punctuation.
+      // Classify directives before looking for any observed outcomes.
+      const next =
+        /^(?:(?:next steps?|next|todo|remaining|then)\b|(?:下一步|待办(?:事项)?|后续)(?=\s|[:：-]|$|\p{Script=Han}))/iu.test(
+          fragment,
+        );
       const statusNarrative =
         source.role !== "user" &&
-        !/^(?:must|must not|do not|don't|only|next|todo|remaining|then|we will|will|need to)\b/iu.test(
+        !next &&
+        !/[?？]$/u.test(fragment) &&
+        !/^(?:约束|必须|不要|只能|仅限|需要|计划|建议|请|禁止|不得|要求|应当|务必|如果|确认是否|是否|检查是否|待确认|尚未|还未)/u.test(
+          fragment,
+        ) &&
+        !/^(?:must|do not|don't|only|we will|will|need to|check whether|verify whether|if|requirements?|constraints?)\b/iu.test(
           fragment,
         );
       if (
@@ -459,7 +504,7 @@ export function buildExtractiveHandoff(messages, options = {}) {
       )
         candidates.changedFiles.push(...pathsFrom(fragment));
       if (
-        /^(?:constraint|constraints|requirement|requirements|must|must not|do not|don't|only|约束|必须|不要|只能|仅限)\b/iu.test(
+        /^(?:(?:constraints?|requirements?|must|do not|don't|only)\b|约束|必须|不要|只能|仅限|禁止|不得)/iu.test(
           fragment,
         ) ||
         /\bwithout\s+(?:widening|changing|removing|losing)\b/iu.test(fragment)
@@ -469,7 +514,7 @@ export function buildExtractiveHandoff(messages, options = {}) {
         );
       }
       if (
-        /^(?:key decision|decision|decided|approach|we will|选择|决定|方案)\b/iu.test(
+        /^(?:(?:key decision|decision|decided|approach|we will)\b|选择|决定|方案)/iu.test(
           fragment,
         )
       ) {
@@ -482,17 +527,17 @@ export function buildExtractiveHandoff(messages, options = {}) {
       }
       if (
         statusNarrative &&
-        /\b(?:test|tests|vitest|jest|pytest|playwright|lint|typecheck|build)\b/iu.test(
+        /(?:\b(?:tests?|vitest|jest|pytest|playwright|lint|typecheck|build)\b|测试|构建)/iu.test(
           fragment,
         ) &&
-        /\b(?:passed|failed|run|ran|green|verified|success|succeeded|通过|失败|运行|验证)\b/iu.test(
+        /(?:\b(?:passed|failed|run|ran|green|verified|success|succeeded)\b|通过|失败|已运行|已验证)/iu.test(
           fragment,
         )
       ) {
         candidates.tests.push(stripLabel(fragment, "test(?:s)?|测试|验证"));
       }
       if (
-        /\b(?:unresolved (?:external )?side effects?|external action|not (?:yet )?(?:published|deployed|merged|sent)|pending (?:publish|deploy|merge)|未发布|未部署|未合并|外部副作用)\b/iu.test(
+        /\b(?:unresolved (?:external )?side effects?|external action|not (?:yet )?(?:published|deployed|merged|sent)|pending (?:publish|deploy|merge))\b|未发布|未部署|未合并|外部副作用/iu.test(
           fragment,
         )
       ) {
@@ -505,7 +550,7 @@ export function buildExtractiveHandoff(messages, options = {}) {
       }
       if (
         statusNarrative &&
-        /\b(?:checkpoint|commit\s+[0-9a-f]{7,40}|implemented|completed|done|verified|checkpoint|检查点|已完成|已实现)\b/iu.test(
+        /\b(?:checkpoint|commit\s+[0-9a-f]{7,40}|implemented|completed|done|verified)\b|^检查点|^(?:已经?完成|已经?实现)/iu.test(
           fragment,
         )
       ) {
@@ -514,7 +559,7 @@ export function buildExtractiveHandoff(messages, options = {}) {
         );
       }
       if (
-        /\b(?:blocker|blocked|blocking|cannot|can't|missing|required external|阻塞|受阻|缺失)\b/iu.test(
+        /\b(?:blocker|blocked|blocking|cannot|can't|missing|required external)\b|^阻塞|受阻|缺失/iu.test(
           fragment,
         )
       ) {
@@ -522,15 +567,11 @@ export function buildExtractiveHandoff(messages, options = {}) {
           stripLabel(fragment, "blocker(?:s)?|blocked|阻塞"),
         );
       }
-      if (
-        /^(?:next steps?|next|todo|remaining|then|下一步|待办|后续)\b/iu.test(
-          fragment,
-        )
-      ) {
+      if (next) {
         candidates.nextSteps.push(
           stripLabel(
             fragment,
-            "next steps?|next|todo|remaining|then|下一步|待办|后续",
+            "next steps?|next|todo|remaining|then|下一步|待办(?:事项)?|后续",
           ),
         );
       }
@@ -538,11 +579,15 @@ export function buildExtractiveHandoff(messages, options = {}) {
   }
 
   for (const field of ARRAY_FIELDS) {
-    candidates[field] = uniqueBounded(
-      candidates[field],
+    const recent = ["nextSteps", "blockers", "unresolvedSideEffects"].includes(
+      field,
+    );
+    const entries = uniqueBounded(
+      recent ? candidates[field].toReversed() : candidates[field],
       maxItemsPerField,
       maxItemChars,
     );
+    candidates[field] = recent ? entries.reverse() : entries;
   }
   return fitToContentLimit(candidates, maxContentChars);
 }

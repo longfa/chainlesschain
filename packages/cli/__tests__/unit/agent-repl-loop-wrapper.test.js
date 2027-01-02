@@ -7,6 +7,8 @@ import "../helpers/test-model-egress.js";
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { agentLoop } from "../../src/repl/agent-repl.js";
+import { writeReceiptReplay } from "../fixtures/tool-receipt-replay.js";
+import { SideEffectLedger } from "../../src/lib/side-effect-ledger.js";
 import { SessionResourceBudget } from "../../src/lib/session-resource-budget.js";
 import {
   _deps as denialStoreDeps,
@@ -304,6 +306,28 @@ describe("agentLoop() wrapper", () => {
       code: "CC_SESSION_BUDGET_EXHAUSTED",
       budgetReason: "token-limit",
     });
+  });
+
+  it("keeps the second write unconfirmed when the first receipt is replayed", async () => {
+    const ledger = new SideEffectLedger();
+    let n = 0;
+    const save = vi.fn();
+    await agentLoop([], {
+      _coreLoop: coreLoop(writeReceiptReplay()),
+      sideEffects: { ledger, persist: vi.fn(), nextOpId: () => "op-" + ++n },
+      sessionId: "repl-receipt",
+      persistToolCalls: true,
+      _appendToolCallCompact: save,
+      _appendUsageBoundary: () => {},
+    });
+    expect(ledger.list().map((op) => op.state)).toEqual([
+      "committed",
+      "unknown",
+    ]);
+    expect(save.mock.calls.map(([, call]) => call.id)).toEqual(["a", "b"]);
+    expect(writeSpy.mock.calls.flat().join("")).toContain(
+      "Verify before retrying",
+    );
   });
 
   it("pairs interleaved tool results by provider id and preserves each latency", async () => {

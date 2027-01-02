@@ -6,6 +6,11 @@ Kotlin and Swift bindings. TypeScript and Python applications can use the
 separately published Agent SDKs when they need a transport client in addition
 to the wire contract.
 
+Protocol package **0.1.17** keeps wire version 1. Tool results may include
+`event_id`, `seq` and `outcomeUnknown`. The event ID identifies a frame.
+The tool call ID pairs a result with its invocation. A client that receives
+an unknown outcome should verify the original effect before retrying.
+
 ## Install
 
 ```bash

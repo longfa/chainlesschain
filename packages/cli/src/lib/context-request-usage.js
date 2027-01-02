@@ -1,3 +1,4 @@
+import { toolOutcome } from "../runtime/tool-outcome.cjs";
 import {
   createPreparedInputEvidence,
   formatPreparedInput,
@@ -110,7 +111,7 @@ function createRequestProjection(page) {
         break;
       case "tool_call":
         if (
-          data.is_error === false &&
+          toolOutcome(data) === "completed" &&
           ["write_file", "edit_file", "edit_file_hashed"].includes(data.tool)
         )
           firstWriteAfter ??= requests.length;

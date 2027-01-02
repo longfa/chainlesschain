@@ -9,6 +9,7 @@
  */
 
 const { randomUUID } = require("crypto");
+const { toolOutcome } = require("./tool-outcome.cjs");
 
 const CODING_AGENT_EVENT_VERSION = "1.0";
 const CODING_AGENT_EVENT_CHANNEL = "coding-agent:event";
@@ -269,15 +270,17 @@ function projectAgentStreamMessage(message) {
       type = CODING_AGENT_EVENT_TYPES.TOOL_CALL_STARTED;
       payload.toolName = message.tool;
       break;
-    case "tool_result":
+    case "tool_result": {
+      const outcome = toolOutcome(message);
       type =
-        message.is_error === true
+        outcome === "failed"
           ? CODING_AGENT_EVENT_TYPES.TOOL_CALL_FAILED
-          : message.is_error !== false || message.result?.status === "unknown" || message.result?.outcomeUnknown === true
+          : outcome === "unknown"
             ? CODING_AGENT_EVENT_TYPES.TOOL_CALL_UNKNOWN
             : CODING_AGENT_EVENT_TYPES.TOOL_CALL_COMPLETED;
       payload.toolName = message.tool;
       break;
+    }
     case "approval_request":
       type = CODING_AGENT_EVENT_TYPES.APPROVAL_REQUESTED;
       break;
@@ -396,7 +399,12 @@ function createCodingAgentEvent(type, payload = {}, context = {}) {
     throw new TypeError("createCodingAgentEvent: payload must be an object");
   }
 
-  const normalizedType = mapLegacyType(type);
+  // A legacy result can be a clean failure or a lost acknowledgement.
+  // Keep the static alias for callers which only inspect the event name.
+  const normalizedType =
+    type === "tool-result"
+      ? `tool.call.${toolOutcome(payload, true)}`
+      : mapLegacyType(type);
   const tracker = context.tracker || defaultSequenceTracker;
   const sessionId = context.sessionId || (payload && payload.sessionId) || null;
   const requestId =

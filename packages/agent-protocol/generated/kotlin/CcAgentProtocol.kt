@@ -4,7 +4,7 @@ package com.chainlesschain.agent.protocol.generated
 const val CC_AGENT_PROTOCOL_VERSION: Int = 1
 const val CC_AGENT_PROTOCOL_MIN_VERSION: Int = 1
 const val CC_RUNTIME_SCHEMA_DIGEST: String = "sha256:18353a66e20ea17424f698c3116a2fac2e0402663372b0303d4c59be4cf17254"
-const val CC_AGENT_PROTOCOL_SCHEMA_DIGEST: String = "sha256:6404900816305ca95ffbdeed4f40ccd025abcee48e9df009304459c15ee0b928"
+const val CC_AGENT_PROTOCOL_SCHEMA_DIGEST: String = "sha256:84fcaeaebcc87aeade004af17b08d1d85a1554640d59a17711c0a9a751b3fabc"
 typealias JSONValue = Any?
 
 enum class AgentStreamEventType(val wireValue: String) {
@@ -813,7 +813,10 @@ data class AgentToolResultStreamEvent(
     val error: String? = null,
     val result: JSONValue? = null,
     val permission_decision_id: String? = null,
-    val permission_decision: JSONValue? = null
+    val permission_decision: JSONValue? = null,
+    val event_id: String? = null,
+    val seq: Long? = null,
+    val outcomeUnknown: Boolean? = null
 ) : AgentStreamEventPayload
 
 data class AgentToolUseStreamEvent(

@@ -564,14 +564,32 @@ public final class ChatEvents {
             if (result == null) result = Collections.emptyMap();
             String errText = errorMessage(evt.get("error"));
             if (errText.isEmpty()) errText = errorMessage(result.get("error"));
-            boolean benign = "user_not_reachable".equals(errText) || "user_timeout".equals(errText);
+            boolean benign = "ask_user_question".equals(tool)
+                    && ("user_not_reachable".equals(errText) || "user_timeout".equals(errText));
             boolean pollFailed = "check_shell".equals(tool) && "failed".equals(result.get("status"));
             boolean partialSearch = "search_files".equals(tool)
                     && "ERR_SEARCH_INCOMPLETE".equals(result.get("code"))
                     && Boolean.TRUE.equals(result.get("truncated"));
-            boolean isError = !benign && (isTrue(evt.get("is_error")) || pollFailed || partialSearch);
-            if (!isError && !benign && (!Boolean.FALSE.equals(evt.get("is_error")) || "unknown".equals(result.get("status")) || Boolean.TRUE.equals(result.get("outcomeUnknown"))))
-                m.put("outcomeUnknown", true);
+            boolean unknown = false;
+            boolean failed = pollFailed || partialSearch;
+            boolean legacyPage = "search_files".equals(tool)
+                    && Boolean.TRUE.equals(result.get("truncated")) && str(result, "code", "").isEmpty()
+                    && result.get("error") instanceof String
+                    && !(evt.get("is_error") instanceof Boolean) && !(evt.get("isError") instanceof Boolean);
+            for (Map<String, Object> receipt : java.util.List.of(evt, result)) {
+                String status = str(receipt, "status", "");
+                unknown |= Boolean.TRUE.equals(receipt.get("outcomeUnknown"))
+                        || java.util.Set.of("unknown", "pending", "in_progress").contains(status);
+                failed |= isTrue(receipt.get("is_error")) || isTrue(receipt.get("isError"))
+                        || Boolean.FALSE.equals(receipt.get("success"))
+                        || (!errorMessage(receipt.get("error")).isEmpty() && (receipt == evt || !legacyPage))
+                        || receipt.get("error") instanceof Map<?, ?> || isTrue(receipt.get("error"))
+                        || java.util.Set.of("failed", "error", "cancelled", "canceled").contains(status);
+            }
+            boolean isError = !unknown && !benign && failed;
+            boolean uncertain = unknown || (!isError && !benign
+                    && !Boolean.FALSE.equals(evt.get("is_error")) && !Boolean.FALSE.equals(evt.get("isError")));
+            if (uncertain) m.put("outcomeUnknown", true);
             if (evt.get("event_id") instanceof String eid && eid.matches("[A-Za-z0-9._:-]{1,96}") && evt.get("seq") instanceof Number seq && isCount(seq) && seq.longValue() > 0) {
                 m.put("eventId", eid);
                 m.put("sequence", seq.longValue());
@@ -610,14 +628,12 @@ public final class ChatEvents {
                 String note = readNote(result);
                 if (note != null) m.put("note", note);
             }
-            if (benign) {
+            if (benign && !uncertain) {
                 // The panel DOES support interactive questions (question_request
                 // round-trip); this benign path is only reached when the user
                 // couldn't be reached this turn (unreachable/timeout). Wording
                 // matches the VS chat-events.js twin.
-                m.put("note", "ask_user_question".equals(tool)
-                        ? "couldn't ask interactively in the panel — proceeding autonomously"
-                        : "skipped — proceeding");
+                m.put("note", "couldn't ask interactively in the panel — proceeding autonomously");
             }
             Map<String, Object> permissionDecision =
                     asMap(evt.get("permission_decision"));

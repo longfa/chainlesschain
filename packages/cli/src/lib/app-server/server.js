@@ -1,3 +1,4 @@
+import { toolOutcome } from "../../runtime/tool-outcome.cjs";
 import { readRuntimePage } from "./runtime-page.js";
 import { createHash, randomUUID } from "node:crypto";
 import { BoundedAsyncQueue, QueueOverloadedError } from "./bounded-queue.js";
@@ -1289,6 +1290,7 @@ export class CcAppServer {
       return;
     }
     if (event?.type === "tool_result") {
+      const outcome = toolOutcome(event);
       const toolUseId = safeId(
         event.id,
         `tool:${turn.id}:${turn.revision + 1}`,
@@ -1303,10 +1305,8 @@ export class CcAppServer {
           itemId,
           toolUseId,
           tool: event.tool,
-          isError: event.is_error === true,
-          ...(typeof event.is_error !== "boolean"
-            ? { outcomeUnknown: true }
-            : {}),
+          isError: outcome === "failed",
+          ...(outcome === "unknown" ? { outcomeUnknown: true } : {}),
           error: event.error ?? null,
           result: event.result ?? null,
           permissionDecision: event.permission_decision ?? null,

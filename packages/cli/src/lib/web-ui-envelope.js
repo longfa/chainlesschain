@@ -22,6 +22,7 @@ export const UNIFIED_TO_LEGACY = Object.freeze({
   "assistant.thought-summary": "thought-summary",
   "tool.call.started": "tool-executing",
   "tool.call.completed": "tool-result",
+  "tool.call.unknown": "tool-unknown",
   "tool.call.failed": "tool-error",
   "tool.call.skipped": "tool-skipped",
   "plan.started": "plan-started",

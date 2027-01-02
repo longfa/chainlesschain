@@ -1,4 +1,5 @@
 import path from "node:path";
+import { toolOutcome } from "../runtime/tool-outcome.cjs";
 
 export const DELIVERY_UNVERIFIED = "CC_DELIVERABLE_UNVERIFIED";
 export const DELIVERY_UNVERIFIED_MESSAGE =
@@ -129,13 +130,21 @@ export function trackWorkspaceWrites(cwd, signal) {
   return {
     async observe(event) {
       if (!WORKSPACE_WRITE_TOOLS.has(event.tool) || !event.tool_use_id) return;
-      const key = `${event.turn_id || ""}:${event.tool_use_id}`;
+      const key = JSON.stringify([
+        event.turn_id || null,
+        event.tool,
+        event.tool_use_id,
+      ]);
       if (event.type === "tool-result") {
+        if (
+          event.execution_started === false ||
+          event.preExecutionDenied === true
+        )
+          return;
         const candidate = pending.get(key);
         if (
           candidate &&
-          !event.error &&
-          !event.result?.error &&
+          toolOutcome(event, true) === "completed" &&
           event.result?.success === true
         )
           candidate.saved = true;

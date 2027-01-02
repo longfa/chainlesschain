@@ -1,3 +1,4 @@
+import { toolOutcome } from "./tool-outcome.cjs";
 import {
   withModelInputDiagnostics,
   recordLogicalModelInput,
@@ -5226,8 +5227,10 @@ export async function _withPostEditDiagnostics(
   // Parsing the bytes we just wrote is safe even when starting a language
   // server is forbidden. Feed definite local import mistakes back in the same
   // tool result; a successful write still means persistence, not test success.
+  const saved =
+    result?.success === true && toolOutcome({ result }, true) === "completed";
   let enriched =
-    result?.success === true && typeof writtenContent === "string"
+    saved && typeof writtenContent === "string"
       ? {
           ...result,
           validation: {
@@ -5241,7 +5244,7 @@ export async function _withPostEditDiagnostics(
         }
       : result;
   if (
-    result?.success === true &&
+    saved &&
     typeof writtenContent === "string" &&
     /\.(?:js|mjs|cjs)$/i.test(filePath) &&
     process.env.CC_EDIT_DIAGNOSTICS !== "0"
@@ -11192,6 +11195,25 @@ export function boundedCodeOutput(value) {
 
 /** Avoid injecting the same file page twice while its original is still visible. */
 export function toolResultForModel(tool, result, messages) {
+  // A transport can fail after a write. Preserve the original receipt for
+  // audit, but never offer a contradictory success as evidence to the model.
+  if (result && typeof result === "object" && !Array.isArray(result)) {
+    const outcome = toolOutcome({ result }, true);
+    if (outcome === "unknown") {
+      const projected = safeHostToolResultForModel(tool, result);
+      return capToolResultString(
+        safeStringifyToolResult({
+          ...projected,
+          success: undefined,
+          outcomeUnknown: true,
+          verificationHint:
+            "Verify the original operation before retrying. Its effect is unconfirmed.",
+        }),
+      );
+    }
+    if (outcome === "failed" && result.success === true)
+      result = { ...result, success: false };
+  }
   const serialized = capToolResultString(
     safeStringifyToolResult(safeHostToolResultForModel(tool, result)),
   );
@@ -11324,7 +11346,8 @@ export function emitToolHookLifecycle({
   cwd = process.cwd(),
   emit = emitHooksV2Event,
 }) {
-  const failed = Boolean(error || result?.error);
+  const outcome = toolOutcome({ result, error }, true);
+  const failed = outcome !== "completed";
   const base = {
     schema_version: 1,
     session_id: sessionId,
@@ -11339,10 +11362,12 @@ export function emitToolHookLifecycle({
     ...(failed
       ? {
           error_code:
-            result?.error?.code ||
-            result?.code ||
-            (typeof error === "object" ? error?.code : null) ||
-            "tool_error",
+            outcome === "unknown"
+              ? "tool_outcome_unknown"
+              : result?.error?.code ||
+                result?.code ||
+                (typeof error === "object" ? error?.code : null) ||
+                "tool_error",
         }
       : {}),
   });
@@ -15842,9 +15867,7 @@ function isPrCloseCommand(name, args) {
 function didSucceed(result) {
   return !(
     !result ||
-    result.error ||
-    result.success === false ||
-    result.isError === true ||
+    toolOutcome({ result }, true) !== "completed" ||
     (Number.isInteger(result.exitCode) && result.exitCode !== 0) ||
     (Number.isInteger(result.exit_code) && result.exit_code !== 0) ||
     result.status === "running"
@@ -16073,7 +16096,11 @@ export async function* agentLoop(messages, options) {
     return advanced;
   };
   const observeTaskChecklist = (tool, result) => {
-    if (tool === "todo_write" && result?.success === true) {
+    if (
+      tool === "todo_write" &&
+      result?.success === true &&
+      toolOutcome({ result }, true) === "completed"
+    ) {
       const { in_progress: active, pending } = result.summary || {};
       hasUnfinishedTaskChecklist = active > 0 || pending > 0;
     }
@@ -16120,9 +16147,8 @@ export async function* agentLoop(messages, options) {
       pendingSubtreeMutations.set(key, { tool, targets });
     } else if (
       result &&
-      !result.error &&
       result.success === true &&
-      result.isError !== true &&
+      toolOutcome({ result }, true) === "completed" &&
       result.policy?.decision !== "deny" &&
       result.policy?.decision !== "deferred" &&
       result.mutationPerformed !== false
@@ -19405,7 +19431,10 @@ export async function* agentLoop(messages, options) {
           ? []
           : requestMessages,
       );
-      if (!error && !effectiveToolOptions.externalToolExecutors?.[name])
+      if (
+        toolOutcome({ result, error }, true) === "completed" &&
+        !effectiveToolOptions.externalToolExecutors?.[name]
+      )
         readTelemetry.record(call, serialized);
       return serialized;
     };
@@ -20071,10 +20100,9 @@ export async function* agentLoop(messages, options) {
                   ...(workflowBinding || {}),
                 }),
               (span, r) => {
-                span.setAttribute(
-                  "tool.is_error",
-                  !!(r && typeof r === "object" && r.error),
-                );
+                const outcome = toolOutcome({ result: r }, true);
+                span.setAttribute("tool.is_error", outcome === "failed");
+                span.setAttribute("tool.outcome", outcome);
                 // permission.decision_id (P2): a GATED tool result carries a
                 // `policy` (deny / ask-fail / host-block / sandbox); allow-path
                 // tools execute with no distinct decision. Stamp a stable id
@@ -20131,8 +20159,8 @@ export async function* agentLoop(messages, options) {
           const interrupted = signal?.aborted === true;
           const toolSucceeded =
             !interrupted &&
-            !toolError &&
-            !(toolResult && typeof toolResult === "object" && toolResult.error);
+            toolOutcome({ result: toolResult, error: toolError }, true) ===
+              "completed";
           try {
             managedCheckpointSettlementAttempted = true;
             const managedCheckpoint = settleManagedToolCheckpoint(

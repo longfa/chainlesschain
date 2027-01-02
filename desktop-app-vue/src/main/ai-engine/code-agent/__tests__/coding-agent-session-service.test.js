@@ -340,6 +340,20 @@ describe("CodingAgentSessionService", () => {
       eventId: "evt-77",
       sequence: 77,
     });
+    expect(
+      service._normalizeMessage(
+        { ...wire, outcomeUnknown: true, result: { success: true } },
+        "s",
+      ),
+    ).toMatchObject({
+      type: "tool.call.unknown",
+      eventId: "evt-77",
+      sequence: 77,
+    });
+    expect(
+      service._normalizeMessage({ ...wire, result: { success: false } }, "s")
+        .type,
+    ).toBe("tool.call.failed");
     expect(service._normalizeMessage({ ...wire, result: {} }, "s").type).toBe(
       "tool.call.completed",
     );
@@ -1882,9 +1896,17 @@ describe("CodingAgentSessionService", () => {
       },
     });
 
-    const blockedEvent = service
+    const toolEvents = service
       .getSessionEvents("session-1")
-      .events.find((event) => event.type === CodingAgentEventType.TOOL_BLOCKED);
+      .events.filter((event) =>
+        [
+          CodingAgentEventType.TOOL_BLOCKED,
+          CodingAgentEventType.TOOL_RESULT,
+        ].includes(event.type),
+      );
+    expect(toolEvents).toHaveLength(1);
+    const [blockedEvent] = toolEvents;
+    expect(blockedEvent.type).toBe(CodingAgentEventType.TOOL_BLOCKED);
 
     expect(blockedEvent?.payload).toMatchObject({
       toolName: "run_shell",

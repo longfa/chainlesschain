@@ -4,9 +4,9 @@ ChainlessChain agent workspace for VS Code-compatible editors with streaming cha
 
 ## Next release candidate
 
-Source candidate **0.37.240** recommends CLI **0.166.203**. The extension has not been published. It passed Linux, Windows and macOS host tests. Open VSX publication is blocked by the publisher agreement. CLI 0.166.203 is available on npm.
+Source candidate **0.37.241** recommends CLI **0.166.204**. The extension has not been published. Once available, install the CLI with `npm i -g chainlesschain@0.166.204 --registry https://registry.npmjs.org`, restart the editor and run `cc doctor`. See the public version below for store availability.
 
-The extension passes the conversation ID to the CLI so hosts can correlate task records across turns. See the [upgrade guide](https://docs.chainlesschain.com/chainlesschain/cli-update-2027-01-01-203.html).
+Use `/agent-center 1` to see unconfirmed receipts across the session. Open the indicated `/task-history` page and check the original operation before retrying. An unconfirmed write keeps the draft check visible.
 
 ## Git snapshot review in 0.37.232
 

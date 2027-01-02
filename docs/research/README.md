@@ -6,6 +6,8 @@
 
 跨 CLI / IDE 的计划、实施、验收和发布记录统一收录于 [CLI / IDE 联合实施与验证](./cli-ide/README.md)。
 
+[2027-01-02 Claude Code、Codex 与 ChainlessChain 改进方案](./claude-codex-chainlesschain-optimization-2027-01-02.md)记录了重复回执误结算、跨端结果不一致和中文交接缺失的触发输入、实施范围及发布验收条件。
+
 [2026-12-26 Claude Code 与 Codex 对照及实施方案](./cli-ide-codex-claude-gap-review-2026-12-26.md)复核了测试结果、双 IDE 诊断、对话导出和项目指令预算，分别统计完整 36+9 与失败题复测的修正用量，附复现代码和分期验收条件。另见[实施进度与真实模型复验](./cli-ide/implementation/cli-ide-codex-claude-progress-2026-12-26.md)。
 
 [2026-12-22 Claude Code 与 Codex 对照及实施方案](./cli-ide/plans/cli-ide-codex-claude-gap-review-2026-12-22.md)复核了审阅版本与评论定位、Claude 5.6 规格、工具事件乱序和首稿预检，附复现步骤与分批验收条件。

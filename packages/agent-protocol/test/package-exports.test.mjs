@@ -33,6 +33,28 @@ import {
   runtimeCapabilityNames,
 } from "@chainlesschain/agent-protocol/runtime-capabilities";
 
+test("tool results allow legacy, identified and unconfirmed receipts and validate optional fields", () => {
+  const check = (fields) =>
+    validateProtocolDefinition("AgentToolResultStreamEvent", {
+      type: "tool_result",
+      tool: "write_file",
+      ...fields,
+    }).ok;
+  assert.equal(check({}), true);
+  assert.equal(
+    check({ event_id: "evt-77", seq: 77, outcomeUnknown: true }),
+    true,
+  );
+  for (const bad of [
+    { event_id: "secret path" },
+    { event_id: "x".repeat(97) },
+    { seq: 0 },
+    { seq: 1.5 },
+    { outcomeUnknown: "true" },
+  ])
+    assert.equal(check(bad), false);
+});
+
 test("public root export matches the canonical schema", () => {
   assert.equal(CC_AGENT_PROTOCOL_VERSION, 1);
   assert.equal(CC_AGENT_PROTOCOL_MIN_VERSION, 1);
@@ -60,7 +82,10 @@ test("public root export matches the canonical schema", () => {
 });
 
 test("runtime capability manifest is a shared, forward-compatible read-only contract", () => {
-  assert.equal(RUNTIME_CAPABILITY_SCHEMA.$id.endsWith("/runtime-capability-manifest/v1"), true);
+  assert.equal(
+    RUNTIME_CAPABILITY_SCHEMA.$id.endsWith("/runtime-capability-manifest/v1"),
+    true,
+  );
   const manifest = normalizeRuntimeCapabilityManifest({
     schema: "chainlesschain.runtime-capabilities/v1",
     schema_version: 1,
@@ -69,7 +94,10 @@ test("runtime capability manifest is a shared, forward-compatible read-only cont
     disabled_features: ["missing-provider"],
   });
   assert.deepEqual(manifest.features, ["background", "trace_id"]);
-  assert.deepEqual(runtimeCapabilityNames(manifest), ["background", "trace_id"]);
+  assert.deepEqual(runtimeCapabilityNames(manifest), [
+    "background",
+    "trace_id",
+  ]);
   assert.equal(normalizeRuntimeCapabilityManifest({ schema_version: 1 }), null);
 });
 

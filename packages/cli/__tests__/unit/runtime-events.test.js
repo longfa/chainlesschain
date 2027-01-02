@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ToolInvocations } from "../../src/runtime/tool-invocations.js";
 
 import {
   RUNTIME_EVENTS,
@@ -18,6 +19,39 @@ import { createWorktreeRecord } from "../../src/runtime/contracts/worktree-recor
 import { createTelemetryRecord } from "../../src/runtime/contracts/telemetry-record.js";
 
 describe("runtime-events", () => {
+  it("pairs parallel calls by identity and never spends an ambiguous or denied receipt", () => {
+    const calls = new ToolInvocations();
+    const a = { tool: "write_file", tool_use_id: "a", turn_id: "1" };
+    const b = { ...a, tool_use_id: "b" };
+    const first = calls.start(a);
+    const second = calls.start(b);
+    expect(calls.take({ tool: a.tool })).toBeNull();
+    expect(calls.take({ ...a, execution_started: false })).toBeNull();
+    expect(calls.take({ ...a, tool: "read_file" })).toBeNull();
+    expect(calls.take({ ...b, turn_id: "2" })).toBeNull();
+    expect(calls.take(b)).toBe(second);
+    expect(calls.take(b)).toEqual({ replayed: true });
+    expect(calls.take({ tool: a.tool })).toBe(first);
+    const next = { ...a, turn_id: "2" };
+    expect(calls.take(next)).toBeNull();
+    const later = calls.start(next);
+    expect(calls.take(a)).toEqual({ replayed: true });
+    expect(calls.take({ ...a, turn_id: null })).toEqual({ replayed: true });
+    expect(calls.take(next)).toBe(later);
+  });
+  it.each([
+    [{ outcomeUnknown: true, result: { success: true } }, "unknown"],
+    [{ result: { status: "pending" }, is_error: true }, "unknown"],
+    [{ result: { success: false } }, "failed"],
+    [{ result: { success: true } }, "completed"],
+  ])(
+    "projects legacy tool envelopes from their actual receipts %j",
+    (payload, expected) => {
+      const event = createCodingAgentEvent("tool-result", payload);
+      expect(event.type).toBe("tool.call." + expected);
+      expect(event.payload).toEqual(payload);
+    },
+  );
   it("creates a normalized runtime event envelope", () => {
     const event = createRuntimeEvent(
       RUNTIME_EVENTS.TASK_NOTIFICATION,

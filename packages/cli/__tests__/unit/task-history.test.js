@@ -14,6 +14,45 @@ import {
   formatAgentCenter,
 } from "../../src/lib/agent-center.js";
 describe("read-only recovery", () => {
+  it("locates unconfirmed receipts outside the displayed page without disclosing their contents", () => {
+    const center = createAgentCenterPage("s", 3, () => null);
+    const history = createTaskHistoryPage(1);
+    for (const view of [center, history]) {
+      view.accept({
+        type: "session_start",
+        data: {
+          sessionExecutionScope: captureSessionExecutionScope({
+            cwd: process.cwd(),
+          }),
+        },
+      });
+      for (let n = 1; n <= 41; n++) {
+        view.accept({ type: "ignored" });
+        view.accept({
+          type: "tool_call",
+          data: {
+            is_error: n === 2,
+            outcomeUnknown: n === 21 || n === 25,
+            args: { content: "sensitive" },
+          },
+        });
+      }
+    }
+    const first = history.finish();
+    const last = center.finish();
+    expect(first.toolOutcomes).toEqual({
+      completed: 38,
+      failed: 1,
+      unknown: 2,
+      firstUnknownPage: 2,
+    });
+    expect(last.tasks.toolOutcomes).toEqual(first.toolOutcomes);
+    expect(last.tasks.items).toHaveLength(1);
+    expect(formatTaskHistory(first)).toContain("Check /task-history 2");
+    expect(formatAgentCenter(last)).toContain("Check /task-history 2");
+    expect(JSON.stringify(last)).not.toContain("sensitive");
+  });
+
   it("verifies scope before joining hook results and preserves unknown outcomes", () => {
     let called = 0;
     const page = createAgentCenterPage("s", 1, () => {
@@ -149,4 +188,33 @@ describe("read-only recovery", () => {
       });
     },
   );
+});
+
+it("keeps ambiguous and rejected receipts out of completed history after recovery", () => {
+  const page = createTaskHistoryPage(1);
+  page.accept({
+    type: "session_start",
+    data: {
+      sessionExecutionScope: captureSessionExecutionScope({
+        cwd: process.cwd(),
+      }),
+    },
+  });
+  for (const fields of [
+    { outcomeUnknown: true },
+    { status: "unknown" },
+    { result: { success: false } },
+    { result: { outcomeUnknown: true } },
+  ]) {
+    page.accept({
+      type: "tool_call",
+      data: { tool: "write_file", is_error: false, ...fields },
+    });
+  }
+  expect(page.finish().items.map((r) => r.detail)).toEqual([
+    "tool.unknown",
+    "tool.unknown",
+    "tool.failed",
+    "tool.unknown",
+  ]);
 });

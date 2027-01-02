@@ -20,6 +20,9 @@ const {
   CC_AGENT_STREAM_EVENT_TYPES,
 } = require("../vendor/agent-sdk/generated/app-protocol.js");
 const {
+  toolOutcome,
+} = require("../vendor/agent-sdk/generated/tool-outcome.js");
+const {
   budgetRecovery,
   candidateCheckNotice,
   errorDiagnostic,
@@ -325,15 +328,19 @@ function mapAgentEvent(evt, state) {
             ? evt.result.error
             : evt.error?.message || evt.result?.error?.message || null;
       const benign =
-        errText === "user_not_reachable" || errText === "user_timeout";
+        evt.tool === "ask_user_question" &&
+        (errText === "user_not_reachable" || errText === "user_timeout");
       const shellPollFailed =
         evt.tool === "check_shell" && evt.result?.status === "failed";
       const partialSearch =
         evt.tool === "search_files" &&
         evt.result?.code === "ERR_SEARCH_INCOMPLETE" &&
         evt.result.truncated === true;
-      const isError =
-        !benign && (evt.is_error === true || shellPollFailed || partialSearch);
+      const outcome = toolOutcome(
+        shellPollFailed || partialSearch ? { ...evt, is_error: true } : evt,
+      );
+      const isError = !benign && outcome === "failed";
+      const uncertain = outcome === "unknown";
       const commandFailure =
         shellPollFailed && Number.isInteger(evt.result?.exitCode)
           ? `Background command exited with code ${evt.result.exitCode}`
@@ -366,13 +373,7 @@ function mapAgentEvent(evt, state) {
           : "";
       return {
         kind: "tool_done",
-        ...(!isError &&
-        !benign &&
-        (evt.is_error !== false ||
-          evt.result?.status === "unknown" ||
-          evt.result?.outcomeUnknown === true)
-          ? { outcomeUnknown: true }
-          : {}),
+        ...(uncertain ? { outcomeUnknown: true } : {}),
         ...(typeof evt.event_id === "string" &&
         /^[A-Za-z0-9._:-]{1,96}$/.test(evt.event_id) &&
         Number.isSafeInteger(evt.seq) &&
@@ -389,13 +390,12 @@ function mapAgentEvent(evt, state) {
           ? { hint: evt.result.hint.slice(0, 1200) }
           : {}),
         ...(output ? { commandOutput: output } : {}),
-        note: benign
-          ? evt.tool === "ask_user_question"
+        note:
+          benign && !uncertain
             ? "couldn't ask interactively in the panel — proceeding autonomously"
-            : "skipped — proceeding"
-          : !isError && evt.tool === "read_file"
-            ? readNote(evt.result)
-            : null,
+            : !isError && evt.tool === "read_file"
+              ? readNote(evt.result)
+              : null,
         permissionDecision: permissionDecision(evt),
       };
     }

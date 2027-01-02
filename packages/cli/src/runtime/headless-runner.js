@@ -1,3 +1,10 @@
+import { ToolInvocations } from "./tool-invocations.js";
+import {
+  kernelReceipt,
+  planSettlement,
+  settleSideEffect,
+  streamReceipt,
+} from "./tool-outcome.cjs";
 import { initialThinkingPlan, thinkingReporter } from "./thinking-status.js";
 import { createPersistedModelInputObserver } from "../lib/session-model-input-diagnostics.js";
 /**
@@ -1864,7 +1871,6 @@ async function runAgentHeadlessInWorkspace(
   let sideEffectLedger = new SideEffectLedger({ clock: deps.now || null });
   let sideEffectLedgerLoadError = null;
   let sideEffectSeq = 0;
-  let currentSideEffectOpId = null;
   let resumeSideEffectContext = null;
   let resumeMcpCallContext = null;
   let resumeMcpRecovery = null;
@@ -3287,7 +3293,7 @@ async function runAgentHeadlessInWorkspace(
             store.appendToolCallCompact(sessionId, {
               id,
               tool: event?.tool || started?.tool || "?",
-              isError: Boolean(event?.error || event?.result?.error),
+              ...kernelReceipt(event),
               skill: event?.attribution?.skill,
               invocationReceipt: event?.result?.invocationReceipt,
               durationMs: started
@@ -3379,7 +3385,7 @@ async function runAgentHeadlessInWorkspace(
   // Keep an event-boundary fallback for denials/early throws that settle
   // before that record is produced. Read-only batches can run concurrently,
   // so timestamps and result pairing are keyed by provider tool-call id.
-  const activeToolCalls = new Map();
+  const invocations = new ToolInvocations();
   const toolStartedAt = new Map();
   // Policy denials (blocked tool calls) collected for an end-of-run summary,
   // so a non-interactive run surfaces what got blocked the way the REPL's
@@ -3898,6 +3904,9 @@ async function runAgentHeadlessInWorkspace(
         });
       }
       for await (const event of runLoop(messages, loopOptions)) {
+        const resultInvocation =
+          event.type === "tool-result" ? invocations.take(event) : null;
+        if (resultInvocation?.replayed) continue;
         await workspaceWrites.observe(event);
         if (evolutionIngress !== null) {
           await evolutionIngress.ingestAgentEvent(event);
@@ -3961,9 +3970,7 @@ async function runAgentHeadlessInWorkspace(
               telemetryToolId,
               deps.now ? deps.now() : Date.now(),
             );
-            if (event.tool_use_id) {
-              activeToolCalls.set(event.tool_use_id, toolCall);
-            }
+            const invocation = invocations.start(event, toolCall);
             if (persist) {
               persistRuntimeLedgerWrite(() =>
                 store.appendEvent(sessionId, "tool_call_started", {
@@ -3975,12 +3982,11 @@ async function runAgentHeadlessInWorkspace(
             // P0-2: record an irreversible effect as STARTED (persisted before
             // it settles) so a crash before the matching tool-result leaves a
             // reconcilable "in flight" marker instead of a silent replay.
-            currentSideEffectOpId = null;
             if (persist) {
               const se = classifyToolSideEffect(event.tool, event.args);
               if (se) {
                 const opId = `${sideEffectRunNonce}:${sideEffectSeq++}`;
-                currentSideEffectOpId = opId;
+                invocation.effectId = opId;
                 sideEffectLedger
                   .prepare(opId, {
                     kind: se.kind,
@@ -4014,22 +4020,12 @@ async function runAgentHeadlessInWorkspace(
             break;
           }
           case "tool-result": {
+            const invocation = resultInvocation;
+            const receipt = kernelReceipt(event);
             const err = event.error || event.result?.error || null;
             if (isDestructiveShellDenial(event)) destructiveShellDenied = true;
-            // A denied request has no invocation to settle. Explicit provider
-            // IDs must never fall back to a different pending invocation.
-            const settledCall =
-              event.execution_started === false
-                ? null
-                : event.tool_use_id
-                  ? activeToolCalls.get(event.tool_use_id) || null
-                  : [...toolCalls]
-                      .reverse()
-                      .find(
-                        (call) =>
-                          !call._runtimeSettled &&
-                          (!event.tool || call.tool === event.tool),
-                      ) || null;
+            const settledCall = invocation?.call;
+            const currentSideEffectOpId = invocation?.effectId;
             // P0-2: settle the in-flight side-effect (commit on success, fail on
             // a clean error) and persist the updated ledger snapshot.
             if (persist && currentSideEffectOpId && settledCall) {
@@ -4045,21 +4041,23 @@ async function runAgentHeadlessInWorkspace(
                   event.result._diffReviewAudit,
                 );
               }
-              if (err)
-                sideEffectLedger.fail(
-                  currentSideEffectOpId,
-                  String(err).slice(0, 200),
-                );
-              else sideEffectLedger.commit(currentSideEffectOpId);
+              settleSideEffect(
+                sideEffectLedger,
+                currentSideEffectOpId,
+                receipt,
+                err,
+              );
               persistSideEffectLedger();
-              currentSideEffectOpId = null;
             }
-            if (isText && err) writeErr(`  Error: ${err}\n`);
+            if (isText && receipt.outcomeUnknown)
+              writeErr("  Tool outcome unknown. Verify before retrying.\n");
+            else if (isText && receipt.isError)
+              writeErr(`  Error: ${err || "Tool execution failed"}\n`);
             emitStream({
               type: "tool_result",
               ...(event.tool_use_id ? { id: event.tool_use_id } : {}),
               tool: event.tool,
-              is_error: Boolean(err),
+              ...streamReceipt(receipt),
               ...(event.execution_started === false
                 ? { execution_started: false }
                 : {}),
@@ -4087,19 +4085,19 @@ async function runAgentHeadlessInWorkspace(
             if (settledCall) {
               const planItem = activePlanItems.get(settledCall.id);
               if (planItem) {
-                const settlement = planManager.settlePlanItem(planItem, {
-                  success: !err,
-                  error: err ? "Tool execution failed" : null,
-                });
+                const settlement = planManager.settlePlanItem(
+                  planItem,
+                  planSettlement(receipt),
+                );
                 if (settlement?.error) throw new Error(settlement.error);
                 activePlanItems.delete(settledCall.id);
               }
               await goalEvidence?.settled(
                 settledCall,
                 event.result,
-                Boolean(err),
+                receipt.isError === true || receipt.outcomeUnknown === true,
               );
-              settledCall.is_error = Boolean(err);
+              Object.assign(settledCall, streamReceipt(receipt));
               settledCall.durationMs =
                 event.result?.toolTelemetryRecord?.durationMs ??
                 (toolStartedAt.get(settledCall.id) === undefined
@@ -4113,19 +4111,14 @@ async function runAgentHeadlessInWorkspace(
                 settledCall,
                 extractPluginUsageAttribution(event.result),
               );
-              Object.defineProperty(settledCall, "_runtimeSettled", {
-                configurable: true,
-                value: true,
-              });
               toolStartedAt.delete(settledCall.id);
-              if (event.tool_use_id) activeToolCalls.delete(event.tool_use_id);
             }
             if (persist && settledCall) {
               persistRuntimeLedgerWrite(() =>
                 store.appendToolCallCompact(sessionId, {
                   id: settledCall.id || `tool-${toolCalls.length}`,
                   tool: settledCall.tool,
-                  isError: Boolean(settledCall.is_error),
+                  ...receipt,
                   skill:
                     settledCall.tool === "run_skill"
                       ? settledCall.args?.skill_name || null

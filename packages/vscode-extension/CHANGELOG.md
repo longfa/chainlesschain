@@ -1,5 +1,9 @@
 # Changelog — ChainlessChain IDE Bridge (VS Code)
 
+## [0.37.241] - 2027-01-02
+
+- Pair with CLI 0.166.204. Use `/agent-center 1` and `/task-history 1` to locate unconfirmed tool receipts before retrying. Inconclusive writes keep the draft check visible.
+
 ## [0.37.238] - 2026-12-30
 
 - Pair with CLI 0.166.202. Use `/task-history 1` to review verified local events. Show the last successful read when the CLI is unavailable and distinguish duplicate input from execution failure.

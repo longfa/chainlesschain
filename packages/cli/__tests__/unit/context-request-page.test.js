@@ -198,3 +198,25 @@ it("shows the same evidence on agent-center and request pages and clears ambiguo
     ]),
   ).toBeNull();
 });
+
+it("does not count unknown or rejected writes as the first successful write", () => {
+  for (const fields of [
+    { outcomeUnknown: true },
+    { status: "unknown" },
+    { result: { success: false } },
+    { result: { outcomeUnknown: true } },
+  ]) {
+    expect(
+      requestPage(
+        [
+          start,
+          {
+            type: "tool_call",
+            data: { tool: "write_file", is_error: false, ...fields },
+          },
+        ],
+        1,
+      ).firstWriteAfter,
+    ).toBeNull();
+  }
+});

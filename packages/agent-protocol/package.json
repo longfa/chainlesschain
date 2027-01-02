@@ -1,6 +1,6 @@
 {
   "name": "@chainlesschain/agent-protocol",
-  "version": "0.1.16",
+  "version": "0.1.17",
   "description": "Canonical versioned Agent and Graph protocol schema, compatibility checks, and generated language bindings for ChainlessChain.",
   "license": "MIT",
   "type": "module",

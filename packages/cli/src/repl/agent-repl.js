@@ -1,3 +1,9 @@
+import { ToolInvocations } from "../runtime/tool-invocations.js";
+import {
+  kernelReceipt,
+  planSettlement,
+  settleSideEffect,
+} from "../runtime/tool-outcome.cjs";
 import { formatSessionModelUsageRecoveryNotice } from "../lib/session-model-usage-recovery.js";
 import { createPersistedModelInputObserver } from "../lib/session-model-input-diagnostics.js";
 import { summarizeMcpPayload } from "../lib/mcp-call-ledger.js";
@@ -464,12 +470,11 @@ export async function runReplDirectToolWithLedger({
       await persistSettlement(sessionId, {
         id,
         tool,
-        isError: Boolean(
-          executionFailed ||
-          result?.error ||
-          result?.is_error ||
-          result?.isError,
-        ),
+        ...kernelReceipt({
+          result,
+          is_error: executionFailed,
+          outcomeUnknown: executionError?.outcomeUnknown,
+        }),
         skill: tool === "run_skill" ? args?.skill_name : undefined,
         ...extractPluginUsageAttribution(result),
         durationMs,
@@ -787,7 +792,7 @@ export async function agentLoop(messages, options) {
             persistToolCall(options.sessionId, {
               id,
               tool: event?.tool || started?.tool || "?",
-              isError: Boolean(event?.error || event?.result?.error),
+              ...kernelReceipt(event),
               skill: event?.attribution?.skill,
               invocationReceipt: event?.result?.invocationReceipt,
               durationMs: started
@@ -803,11 +808,7 @@ export async function agentLoop(messages, options) {
       : undefined);
   // Tool results carry a stable provider id. Keep every in-flight call keyed by
   // that id because read-only batches may expose all starts before any result.
-  const _activeExecs = new Map();
-  const _unsettledExecs = [];
-  // The core loop runs tools serially. A classified non-MCP side effect stays
-  // live from its yielded `tool-executing` boundary until the matching result.
-  let _currentSideEffectOpId = null;
+  const invocations = new ToolInvocations();
   for await (const event of runCoreLoop(messages, {
     ...options,
     // FORCE in-loop compaction off — the REPL runs its OWN post-turn compaction
@@ -822,6 +823,9 @@ export async function agentLoop(messages, options) {
     onModelInputDiagnostic,
     onProviderFallback,
   })) {
+    const resultInvocation =
+      event.type === "tool-result" ? invocations.take(event) : null;
+    if (resultInvocation?.replayed) continue;
     if (evolutionIngress !== null) {
       await evolutionIngress.ingestAgentEvent(event);
     }
@@ -866,14 +870,12 @@ export async function agentLoop(messages, options) {
       if (planItem?.error) throw new Error(planItem.error);
       const exec = {
         id,
-        providerId: event.tool_use_id || null,
         planItemId: planItem?.id,
         tool: event.tool,
         args: event.args,
         startedAt: options.now ? options.now() : Date.now(),
       };
-      _unsettledExecs.push(exec);
-      if (exec.providerId) _activeExecs.set(exec.providerId, exec);
+      const invocation = invocations.start(event, exec);
       if (options.persistUsageTelemetry === true && options.sessionId) {
         persistRuntimeLedger(() =>
           persistBoundary(options.sessionId, "tool_call_started", {
@@ -882,12 +884,11 @@ export async function agentLoop(messages, options) {
           }),
         );
       }
-      _currentSideEffectOpId = null;
       if (options.sideEffects) {
         const sideEffect = classifyToolSideEffect(event.tool, event.args);
         if (sideEffect) {
           const opId = options.sideEffects.nextOpId();
-          _currentSideEffectOpId = opId;
+          invocation.effectId = opId;
           options.sideEffects.ledger
             .prepare(opId, {
               kind: sideEffect.kind,
@@ -919,20 +920,10 @@ export async function agentLoop(messages, options) {
         ),
       );
     } else if (event.type === "tool-result") {
-      const exec =
-        (event.tool_use_id ? _activeExecs.get(event.tool_use_id) : null) ||
-        _unsettledExecs.find(
-          (candidate) =>
-            !candidate.settled &&
-            (!event.tool || candidate.tool === event.tool),
-        ) ||
-        null;
-      if (exec) {
-        exec.settled = true;
-        if (exec.providerId) _activeExecs.delete(exec.providerId);
-        const activeIndex = _unsettledExecs.indexOf(exec);
-        if (activeIndex >= 0) _unsettledExecs.splice(activeIndex, 1);
-      }
+      const invocation = resultInvocation;
+      const receipt = kernelReceipt(event);
+      const exec = invocation?.call;
+      const _currentSideEffectOpId = invocation?.effectId;
       if (options.sideEffects && _currentSideEffectOpId) {
         const sideEffectError = event.error || event.result?.error || null;
         if (event.permission_decision) {
@@ -940,23 +931,19 @@ export async function agentLoop(messages, options) {
             permissionDecision: event.permission_decision,
           });
         }
-        if (sideEffectError) {
-          options.sideEffects.ledger.fail(
-            _currentSideEffectOpId,
-            String(sideEffectError).slice(0, 200),
-          );
-        } else {
-          options.sideEffects.ledger.commit(_currentSideEffectOpId);
-        }
+        settleSideEffect(
+          options.sideEffects.ledger,
+          _currentSideEffectOpId,
+          receipt,
+          sideEffectError,
+        );
         options.sideEffects.persist();
-        _currentSideEffectOpId = null;
       }
       if (exec?.planItemId) {
-        const failed = Boolean(event.error || event.result?.error);
-        const settlement = options.planManager.settlePlanItem(exec.planItemId, {
-          success: !failed,
-          error: failed ? "Tool execution failed" : null,
-        });
+        const settlement = options.planManager.settlePlanItem(
+          exec.planItemId,
+          planSettlement(receipt),
+        );
         if (settlement?.error) throw new Error(settlement.error);
       }
       const durationMs =
@@ -972,12 +959,16 @@ export async function agentLoop(messages, options) {
       // so `cc session usage --by tool|mcp|plugin` and `cc insights` can
       // aggregate tool use for REPL sessions. Best-effort; opt out with
       // options.persistToolCalls === false.
-      if (options.sessionId && options.persistToolCalls !== false) {
+      if (
+        event.execution_started !== false &&
+        options.sessionId &&
+        options.persistToolCalls !== false
+      ) {
         try {
           persistToolCall(options.sessionId, {
             id: exec?.id,
             tool: event.tool,
-            isError: Boolean(event.error || event.result?.error),
+            ...receipt,
             skill:
               event.tool === "run_skill" && exec?.tool === "run_skill"
                 ? exec.args?.skill_name
@@ -996,8 +987,16 @@ export async function agentLoop(messages, options) {
           // Legacy non-JSONL persistence remains best-effort.
         }
       }
-      if (event.error || event.result?.error) {
-        writeOut(chalk.red(`  Error: ${event.error || event.result?.error}\n`));
+      if (receipt.outcomeUnknown) {
+        writeOut(
+          chalk.yellow("  Tool outcome unknown. Verify before retrying.\n"),
+        );
+      } else if (receipt.isError) {
+        writeOut(
+          chalk.red(
+            `  Error: ${event.error || event.result?.error || "tool execution failed"}\n`,
+          ),
+        );
         // Record policy denials (not plain tool failures) into the caller's
         // denial log for review via `/permissions denials` (Claude-Code 2.1.193
         // recent denials). Caller passes the session log (mirrors checkpointMarks)

@@ -21,6 +21,7 @@ export const TASK_EVENT_TYPES = [
   "model.started",
   "model.usage",
   "tool.failed",
+  "tool.unknown",
   "turn.started",
   "tool.requested",
   "approval.required",
@@ -74,6 +75,10 @@ export interface TaskEvidence {
     name: string;
     runId?: string;
     toolCallId?: string;
+    eventId?: string;
+    sequence?: number;
+    /** True when the effect must be verified before retrying. */
+    outcomeUnknown?: boolean;
     startedAt?: string;
     completedAt?: string;
     ok: boolean;
@@ -565,12 +570,23 @@ export class TaskRuntimeStore {
         )
       )
         return record;
-      record.evidence.tools.push(
-        clone(redactSecrets(tool) as TaskEvidence["tools"][number]),
+      const unknown =
+        tool.outcomeUnknown === true || typeof tool.ok !== "boolean";
+      const receipt = redactSecrets(
+        unknown ? { ...tool, ok: false, outcomeUnknown: true } : tool,
+      ) as TaskEvidence["tools"][number];
+      record.evidence.tools.push(clone(receipt));
+      this.appendEvent(
+        record,
+        unknown
+          ? "tool.unknown"
+          : receipt.ok
+            ? "tool.completed"
+            : "tool.failed",
+        {
+          tool: receipt,
+        },
       );
-      this.appendEvent(record, tool.ok ? "tool.completed" : "tool.failed", {
-        tool: redactSecrets(tool),
-      });
       await this.save(record);
       return clone(record);
     });

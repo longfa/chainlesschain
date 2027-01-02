@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { toolOutcome } from "../runtime/tool-outcome.cjs";
 import { remoteReadTarget } from "./remote-read-loop-guard.js";
 import {
   diagnosticExcerpt,
@@ -196,11 +197,10 @@ export class TaskProgressTracker {
   }
 
   record(tool, result, args = {}, owner = "root") {
+    const outcome = toolOutcome({ result }, true);
     const failed =
       !result ||
-      !!result.error ||
-      result.success === false ||
-      result.isError === true ||
+      outcome !== "completed" ||
       (Number.isInteger(result.exitCode) &&
         result.exitCode !== 0 &&
         result.predicateResult !== false) ||
@@ -310,8 +310,14 @@ export class TaskProgressTracker {
             : {}),
           ...(result?.code ? { code: boundedText(result.code, 120) } : {}),
           status:
-            result?.status ||
-            (result?.background ? "running" : failed ? "failed" : "completed"),
+            outcome === "unknown"
+              ? "unknown"
+              : result?.status ||
+                (result?.background
+                  ? "running"
+                  : failed
+                    ? "failed"
+                    : "completed"),
           outputLost:
             previous?.outputLost === true ||
             !!result?.stdout_dropped_bytes ||

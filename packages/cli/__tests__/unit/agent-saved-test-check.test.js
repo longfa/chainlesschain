@@ -4,11 +4,51 @@ import path from "node:path";
 import { expect, it } from "vitest";
 import { ApprovalGate, APPROVAL_POLICY } from "@chainlesschain/session-core";
 import { agentLoop } from "../helpers/test-model-egress.js";
-import { snapshotDelivery } from "../../src/lib/workspace-delivery-receipt.js";
+import {
+  snapshotDelivery,
+  trackWorkspaceWrites,
+} from "../../src/lib/workspace-delivery-receipt.js";
 import {
   savedTestExecutionFeedback,
   summarizeSavedTestExecution,
 } from "../../src/lib/saved-test-execution.js";
+
+it("requires a confirmed write before including an inferred delivery", async () => {
+  const tracker = trackWorkspaceWrites(process.cwd());
+  const call = {
+    tool: "write_file",
+    args: { path: "package.json" },
+    tool_use_id: "u",
+  };
+  await tracker.observe({ ...call, type: "tool-executing" });
+  await tracker.observe({
+    ...call,
+    type: "tool-result",
+    result: { success: true, outcomeUnknown: true },
+  });
+  expect(tracker.before()).toBeNull();
+  await tracker.observe({ ...call, type: "tool-executing", tool_use_id: "v" });
+  for (const mismatch of [
+    { tool: "edit_file" },
+    { preExecutionDenied: true },
+  ]) {
+    await tracker.observe({
+      ...call,
+      type: "tool-result",
+      tool_use_id: "v",
+      result: { success: true },
+      ...mismatch,
+    });
+    expect(tracker.before()).toBeNull();
+  }
+  await tracker.observe({
+    ...call,
+    type: "tool-result",
+    tool_use_id: "v",
+    result: { success: true },
+  });
+  expect(tracker.before()).toMatchObject([{ path: "package.json" }]);
+});
 
 it("reports the saved JavaScript test diagnostic before the next model request", async () => {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "cc-saved-test-"));

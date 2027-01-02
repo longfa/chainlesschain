@@ -60,6 +60,8 @@ test("partial directory search retains usable counts without printing paths", ()
     "Partial results Matches on this page: 2.",
   );
   assert.equal(map({ code: undefined }).isError, false);
+  assert.equal(map({ code: undefined }).outcomeUnknown, true);
+  assert.equal(map({ code: undefined, success: false }).isError, true);
 });
 
 test("the chat panel shows public preflight reasons for the matching failure type", () => {

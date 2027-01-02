@@ -73,6 +73,10 @@ function omitted(chars) {
 }
 
 const STATUS_KEYS = new Set([
+  "outcomeUnknown",
+  "is_error",
+  "isError",
+  "verificationHint",
   "success",
   "error",
   "exitCode",

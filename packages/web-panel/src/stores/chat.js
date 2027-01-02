@@ -99,6 +99,7 @@ const DOT_TO_LEGACY_TYPE = {
   "assistant.message": "response-complete",
   "tool.call.started": "tool-executing",
   "tool.call.completed": "tool-result",
+  "tool.call.unknown": "tool-result",
   "tool.call.failed": "tool-result",
   "tool.call.skipped": "tool-result",
   "tool-blocked": "tool-result",

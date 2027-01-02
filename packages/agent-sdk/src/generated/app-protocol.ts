@@ -2,7 +2,7 @@
 export const CC_AGENT_PROTOCOL_VERSION = 1 as const;
 export const CC_AGENT_PROTOCOL_MIN_VERSION = 1 as const;
 export const CC_RUNTIME_SCHEMA_DIGEST = "sha256:18353a66e20ea17424f698c3116a2fac2e0402663372b0303d4c59be4cf17254" as const;
-export const CC_AGENT_PROTOCOL_SCHEMA_DIGEST = "sha256:6404900816305ca95ffbdeed4f40ccd025abcee48e9df009304459c15ee0b928" as const;
+export const CC_AGENT_PROTOCOL_SCHEMA_DIGEST = "sha256:84fcaeaebcc87aeade004af17b08d1d85a1554640d59a17711c0a9a751b3fabc" as const;
 export const CC_AGENT_PROTOCOL_FEATURES = ["thread_turn_item","structured_approval","bound_approvals_v1","typed_graph","causal_messages","durable_human_task","bounded_transport","graph_effect_receipts","deterministic_trace","agent_stream_events","agent_stream_payloads","unified_policy_decision","deferred_questions","turn_steering","context_memory_kernel"] as const;
 export const CC_AGENT_PROTOCOL_SCHEMA = {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -3424,6 +3424,19 @@ export const CC_AGENT_PROTOCOL_SCHEMA = {
         },
         "permission_decision": {
           "$ref": "#/$defs/JsonValue"
+        },
+        "event_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 96,
+          "pattern": "^[A-Za-z0-9._:-]+$"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "outcomeUnknown": {
+          "type": "boolean"
         }
       }
     },
@@ -6390,7 +6403,7 @@ export type AgentSystemStreamEvent = { "type": "system"; "subtype": string; "ses
 
 export type AgentTokenUsageStreamEvent = { "type": "token_usage"; "usage"?: JsonValue; };
 
-export type AgentToolResultStreamEvent = { "type": "tool_result"; "id"?: string; "plan_item_id"?: string; "turn"?: number; "tool": string; "is_error"?: boolean; "error"?: string | null; "result"?: JsonValue; "permission_decision_id"?: string | null; "permission_decision"?: JsonValue; };
+export type AgentToolResultStreamEvent = { "type": "tool_result"; "id"?: string; "plan_item_id"?: string; "turn"?: number; "tool": string; "is_error"?: boolean; "error"?: string | null; "result"?: JsonValue; "permission_decision_id"?: string | null; "permission_decision"?: JsonValue; "event_id"?: string; "seq"?: number; "outcomeUnknown"?: boolean; };
 
 export type AgentToolUseStreamEvent = { "type": "tool_use"; "id"?: string; "plan_item_id"?: string; "turn"?: number; "tool": string; "args"?: JsonValue; };
 

@@ -1263,3 +1263,54 @@ describe("CC App Server", () => {
     await server.close();
   });
 });
+
+it("propagates conflicting top-level and nested outcomes from kernel to replay", async () => {
+  const store = new MemoryRolloutStore();
+  const messages = [];
+  const server = new CcAppServer({
+    store,
+    kernel: { cwd: process.cwd(), close: vi.fn() },
+    send: async (m) => messages.push(m),
+  });
+  try {
+    await server.receive(initialize(1, ["thread_turn_item"]));
+    const threadId = "uncertain-thread";
+    store.start({ threadId });
+    const turn = {
+      threadId,
+      id: "turn",
+      status: "running",
+      legacyItemIds: new Map(),
+    };
+    for (const [id, fields] of [
+      ["a", { outcomeUnknown: true, result: { success: true } }],
+      ["b", { result: { status: "unknown" } }],
+      ["c", { result: { success: false } }],
+    ]) {
+      await server._emitKernelEvent(turn, {
+        id,
+        type: "tool_result",
+        tool: "write_file",
+        is_error: false,
+        ...fields,
+      });
+    }
+    const rows = messages.filter((m) => m.method === "tool/result");
+    expect(rows.map((m) => m.params.outcomeUnknown)).toEqual([
+      true,
+      true,
+      undefined,
+    ]);
+    expect(rows[2].params.isError).toBe(true);
+    for (const row of rows) expect(validateAppServerMessage(row).ok).toBe(true);
+    const { readRuntimePage } =
+      await import("../../src/lib/app-server/runtime-page.js");
+    expect(
+      readRuntimePage(store, threadId)
+        .events.slice(1)
+        .map((e) => e.outcome),
+    ).toEqual(["unknown", "unknown", "failed"]);
+  } finally {
+    await server.close();
+  }
+});

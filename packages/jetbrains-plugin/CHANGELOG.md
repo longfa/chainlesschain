@@ -1,8 +1,12 @@
+# Changelog — ChainlessChain IDE Bridge (JetBrains)
+
+## [0.4.255] - 2027-01-02
+
+- Pair with CLI 0.166.204. Use `/agent-center 1` and `/task-history 1` to locate unconfirmed tool receipts before retrying. Inconclusive writes keep the draft check visible.
+
 ## [0.4.254] - 2027-01-01
 
 - Align the IDE bridge with CLI 0.166.203 and the runtime capability contract.
-
-# Changelog — ChainlessChain IDE Bridge (JetBrains)
 
 ## [0.4.252] - 2026-12-30
 

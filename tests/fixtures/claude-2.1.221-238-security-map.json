@@ -91,7 +91,7 @@
       "testId": "a settings deny blocks with [Permission] and the hook never runs",
       "producer": {
         "path": "packages/cli/__tests__/unit/agent-core-hooks.test.js",
-        "sha256": "sha256:2c4b689c9e40343be030b3ea9c494359091f64a65a91ae56baa405318f170a1d"
+        "sha256": "sha256:5523b725bebbea6ad4dde2969b363c1122f2537d16ad50afea52e3377bdef38d"
       },
       "gates": ["CLI CI", "CLI Strict Sandbox", "IDE Roadmap Safety Matrix"],
       "operatingSystems": ["linux", "macos", "windows"]

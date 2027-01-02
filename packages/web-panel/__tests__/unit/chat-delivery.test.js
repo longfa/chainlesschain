@@ -3,12 +3,27 @@ import { createPinia, setActivePinia } from "pinia";
 import { useChatStore } from "../../src/stores/chat.js";
 import { useWsStore } from "../../src/stores/ws.js";
 import {
+  pendingToolReason,
+  toolStatusText,
+} from "../../src/shared/tool-status-text.mjs";
+import {
   parallelToolEvents,
   replayOrders,
   replayToolEvents,
 } from "../fixtures/parallel-tool-events.mjs";
 
 let chat, ws, socket;
+it("only reports confirmed completions and distinguishes missing and uncertain receipts", () => {
+  expect(toolStatusText("done")).toBe("已完成");
+  expect(toolStatusText("interrupted")).toBe("已中断");
+  expect(toolStatusText("failed")).toBe("执行失败");
+  expect(toolStatusText("pending")).toBe("结果待确认");
+  expect(toolStatusText(undefined, true)).toBe("Result unconfirmed");
+  expect(pendingToolReason({ outcomeUnknown: true })).toContain(
+    "请先核对原操作",
+  );
+  expect(pendingToolReason({})).toContain("尚未收到");
+});
 class Socket {
   static CONNECTING = 0;
   static OPEN = 1;
@@ -208,6 +223,33 @@ describe("session delivery over the panel socket", () => {
       ["pending", undefined],
     ]);
   });
+
+  it.each([true, false])(
+    "keeps unknown writes unconfirmed, result first = %s",
+    async (resultFirst) => {
+      await chat.submitUserInput("s", "write");
+      const id = socket.sent.at(-1).id;
+      const call = { tool: "write_file", turn_id: "t", tool_use_id: "write" };
+      const start = () => socket.emit("tool.call.started", id, call);
+      const result = () =>
+        socket.emit("tool.call.unknown", id, {
+          ...call,
+          outcomeUnknown: true,
+          result: { success: true },
+        });
+      if (resultFirst) result();
+      start();
+      if (!resultFirst) result();
+      socket.emit("tool.call.completed", id, { ...call, result: "duplicate" });
+      const rows = chat.messages.s.filter((r) => r.role === "tool");
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({
+        status: "pending",
+        resultReceived: true,
+        outcomeUnknown: true,
+      });
+    },
+  );
 
   it("resumes an interrupted call without restarting it or consuming another turn's result", async () => {
     await chat.submitUserInput("s", "read");
