@@ -50,6 +50,12 @@ describe("read-only recovery", () => {
     expect(last.tasks.items).toHaveLength(1);
     expect(formatTaskHistory(first)).toContain("Check /task-history 2");
     expect(formatAgentCenter(last)).toContain("Check /task-history 2");
+    expect(formatAgentCenter(last)).toContain(
+      "cc context <sessionId> --task-page 2",
+    );
+    expect(formatTaskHistory(first)).toContain(
+      "cc context <sessionId> --task-page 2",
+    );
     expect(JSON.stringify(last)).not.toContain("sensitive");
   });
 

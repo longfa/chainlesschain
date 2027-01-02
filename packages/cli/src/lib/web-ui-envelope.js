@@ -22,7 +22,7 @@ export const UNIFIED_TO_LEGACY = Object.freeze({
   "assistant.thought-summary": "thought-summary",
   "tool.call.started": "tool-executing",
   "tool.call.completed": "tool-result",
-  "tool.call.unknown": "tool-unknown",
+  "tool.call.unknown": "tool-result",
   "tool.call.failed": "tool-error",
   "tool.call.skipped": "tool-skipped",
   "plan.started": "plan-started",
@@ -61,6 +61,11 @@ export function unwrapEnvelope(msg) {
   const legacyType = UNIFIED_TO_LEGACY[msg.type] || msg.type;
   const flat = Object.assign({}, msg.payload);
   flat.type = legacyType;
+  if (msg.type === "tool.call.unknown") {
+    flat.outcomeUnknown = true;
+    delete flat.is_error;
+    delete flat.isError;
+  }
   if (msg.sessionId != null) flat.sessionId = msg.sessionId;
   if (msg.requestId != null) flat.requestId = msg.requestId;
   return flat;
@@ -87,6 +92,11 @@ export function getInlineSource() {
     "    var legacyType = UNIFIED_TO_LEGACY[msg.type] || msg.type;\n" +
     "    var flat = Object.assign({}, msg.payload);\n" +
     "    flat.type = legacyType;\n" +
+    "    if (msg.type === 'tool.call.unknown') {\n" +
+    "      flat.outcomeUnknown = true;\n" +
+    "      delete flat.is_error;\n" +
+    "      delete flat.isError;\n" +
+    "    }\n" +
     "    if (msg.sessionId != null) flat.sessionId = msg.sessionId;\n" +
     "    if (msg.requestId != null) flat.requestId = msg.requestId;\n" +
     "    return flat;\n" +

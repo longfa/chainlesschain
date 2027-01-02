@@ -34,6 +34,32 @@ function makeEnvelope(overrides = {}) {
 }
 
 describe("web-ui-envelope.unwrapEnvelope", () => {
+  it("keeps the legacy result channel and carries uncertainty through both adapters", () => {
+    const envelope = makeEnvelope({
+      type: "tool.call.unknown",
+      payload: {
+        tool: "write_file",
+        isError: false,
+        is_error: false,
+        tool_use_id: "call-7",
+      },
+    });
+    const browser = new Function(
+      getInlineSource() + "\nreturn unwrapEnvelope;",
+    )();
+    for (const unwrap of [unwrapEnvelope, browser]) {
+      expect(unwrap(envelope)).toEqual({
+        type: "tool-result",
+        tool: "write_file",
+        tool_use_id: "call-7",
+        outcomeUnknown: true,
+        requestId: "req-1",
+        sessionId: "sess-1",
+      });
+    }
+    expect(envelope.payload.is_error).toBe(false);
+  });
+
   describe("pass-through (not an envelope)", () => {
     it("returns null/undefined unchanged", () => {
       expect(unwrapEnvelope(null)).toBe(null);
@@ -249,7 +275,7 @@ describe("web-ui-envelope.unwrapEnvelope", () => {
     it("inlined source is executable and behaves like the helper", () => {
       const src = getInlineSource();
       // Wrap in a closure that returns the function so we can call it.
-      // eslint-disable-next-line no-new-func
+
       const factory = new Function(src + "\nreturn unwrapEnvelope;");
       const inlinedUnwrap = factory();
 
@@ -267,7 +293,7 @@ describe("web-ui-envelope.unwrapEnvelope", () => {
 
     it("inlined source rejects non-envelopes the same way", () => {
       const src = getInlineSource();
-      // eslint-disable-next-line no-new-func
+
       const factory = new Function(src + "\nreturn unwrapEnvelope;");
       const inlinedUnwrap = factory();
 

@@ -767,13 +767,15 @@ function buildHtml({
         }
         break;
 
-      case 'tool-unknown':
-        if (msg.sessionId === currentSessionId) {
+      case 'tool-result':
+        if (msg.sessionId === currentSessionId && msg.outcomeUnknown === true) {
           addSystemMsg('工具结果待确认。请先检查原会话和目标状态，再决定是否重试。');
         }
         break;
-      case 'tool-result':
-        // Silently consumed — agent will emit response-complete after
+      case 'tool-error':
+        if (msg.sessionId === currentSessionId) {
+          addSystemMsg('工具执行失败。请检查原会话中的失败原因。');
+        }
         break;
 
       case 'model-switch':

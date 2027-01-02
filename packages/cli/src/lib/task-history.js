@@ -213,14 +213,18 @@ export function formatTaskHistory({
       highWatermark,
     ...(toolOutcomes?.unknown
       ? [
-          `Unconfirmed tool receipts across all pages: ${toolOutcomes.unknown}. Check /task-history ${toolOutcomes.firstUnknownPage} before retrying.`,
+          `Unconfirmed tool receipts across all pages: ${toolOutcomes.unknown}. Check /task-history ${toolOutcomes.firstUnknownPage} in the IDE or cc context <sessionId> --task-page ${toolOutcomes.firstUnknownPage} in the terminal before retrying.`,
         ]
       : []),
     ...items.map(
       ({ position, detail, at }) =>
         "#" + position + " " + (at ?? "unknown time") + " " + detail,
     ),
-    ...(nextPage ? ["Next: /task-history " + nextPage] : []),
+    ...(nextPage
+      ? [
+          `Next: /task-history ${nextPage} (IDE) or cc context <sessionId> --task-page ${nextPage} (CLI)`,
+        ]
+      : []),
     "Acceptance does not confirm execution. Check the original result before retrying. Use /mcp-tasks for saved MCP states.",
   ].join("\n");
 }

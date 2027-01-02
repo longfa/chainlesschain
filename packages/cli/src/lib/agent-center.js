@@ -130,6 +130,10 @@ export function formatAgentCenter(report) {
         detail: item.detail + " | event " + (item.eventId ?? "unknown"),
       })),
     }),
-    ...(nextPage ? ["Next: /agent-center " + nextPage] : []),
+    ...(nextPage
+      ? [
+          `Next: /agent-center ${nextPage} (IDE) or cc context <sessionId> --agent-center ${nextPage} (CLI)`,
+        ]
+      : []),
   ].join("\n");
 }
