@@ -4057,7 +4057,7 @@ async function runAgentHeadlessInWorkspace(
               type: "tool_result",
               ...(event.tool_use_id ? { id: event.tool_use_id } : {}),
               tool: event.tool,
-              ...streamReceipt(receipt),
+              ...streamReceipt(receipt, err),
               ...(event.execution_started === false
                 ? { execution_started: false }
                 : {}),

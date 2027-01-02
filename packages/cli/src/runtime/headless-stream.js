@@ -1197,7 +1197,7 @@ async function runTurn(
             : {}),
           ...(settledItem?.turn ? { turn: settledItem.turn } : {}),
           tool: event.tool,
-          ...streamReceipt(receipt),
+          ...streamReceipt(receipt, err),
           ...(event.execution_started === false
             ? { execution_started: false }
             : {}),

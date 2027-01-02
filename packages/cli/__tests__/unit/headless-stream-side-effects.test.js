@@ -852,6 +852,7 @@ it.each([
   [{ result: { success: true, status: "unknown" } }, "unknown"],
   [{ result: { success: true }, outcomeUnknown: true }, "unknown"],
   [{ result: { error: "timeout", outcomeUnknown: true } }, "unknown"],
+  [{ error: "lost response", result: { status: "pending" } }, "unknown"],
   [{ result: { success: false } }, "failed"],
 ])("never commits inconclusive or failed writes %j", async (fields, state) => {
   const ledger = new SideEffectLedger();
@@ -887,6 +888,11 @@ it.each([
   expect(receipt).toMatchObject(
     state === "unknown" ? { outcomeUnknown: true } : { is_error: true },
   );
+  if (state === "unknown") {
+    if (fields.error || fields.result?.error)
+      expect(receipt.is_error).toBe(true);
+    else expect(receipt).not.toHaveProperty("is_error");
+  }
   expect(save).toHaveBeenCalledWith(
     "chat-uncertain",
     expect.objectContaining(

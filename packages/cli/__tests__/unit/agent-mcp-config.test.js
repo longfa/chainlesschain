@@ -1046,6 +1046,7 @@ describe("runAgentHeadless — --mcp-config wiring", () => {
     expect(run.exitCode).toBe(0);
     expect(toolResult).toMatchObject({
       is_error: true,
+      outcomeUnknown: true,
       result: {
         code: "CC_MCP_LEDGER_OUTCOME_UNKNOWN",
         outcomeUnknown: true,
@@ -1056,6 +1057,7 @@ describe("runAgentHeadless — --mcp-config wiring", () => {
         },
       },
     });
+    expect(client.callTool).toHaveBeenCalledTimes(1);
     expect(wire).not.toContain(canary);
     expect(JSON.stringify(modelInputs[1])).not.toContain(canary);
     expect(JSON.stringify(modelInputs[1])).toContain(

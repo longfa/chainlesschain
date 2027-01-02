@@ -9,10 +9,15 @@ function kernelReceipt(event) {
     : { isError: outcome === "failed" };
 }
 
-function streamReceipt(receipt) {
-  return receipt.outcomeUnknown
-    ? { outcomeUnknown: true }
-    : { is_error: receipt.isError };
+function streamReceipt(receipt, error = null) {
+  // An error handling the response is observable even when the remote
+  // effect is not. Preserve the wire error for older clients without
+  // changing ledger settlement or implying success when no error arrived.
+  if (receipt.outcomeUnknown)
+    return error
+      ? { outcomeUnknown: true, is_error: true }
+      : { outcomeUnknown: true };
+  return { is_error: receipt.isError };
 }
 
 function planSettlement(receipt) {
