@@ -141,10 +141,34 @@ export function requestUsage(events) {
   return projection.finish();
 }
 
-export function createRequestPage(page) {
+export function createRequestPage(page, legacyUsageOnly = false) {
   if (!Number.isSafeInteger(page) || page < 1 || page > 999999)
     throw new Error("Request page must be between 1 and 999999");
-  return createRequestProjection(page);
+  const projection = createRequestProjection(page);
+  if (!legacyUsageOnly) return projection;
+  return {
+    accept: projection.accept,
+    finish() {
+      const { total, unknown, items, nextPage } = projection.finish();
+      return {
+        transcriptStatus: "legacy-unverified",
+        page,
+        total,
+        unknown,
+        // Keep the legacy shape independent of future diagnostic fields.
+        items: items.map((row) => ({
+          ordinal: row.ordinal,
+          state: row.state,
+          source: row.source,
+          inputTokens: row.inputTokens,
+          outputTokens: row.outputTokens,
+          cacheReadTokens: row.cacheReadTokens,
+          cacheWriteTokens: row.cacheWriteTokens,
+        })),
+        nextPage,
+      };
+    },
+  };
 }
 
 export function requestPage(events, page) {
@@ -174,6 +198,7 @@ function pageFromUsage(
   };
 }
 export function formatRequestPage({
+  transcriptStatus,
   page,
   total,
   unknown,
@@ -181,15 +206,18 @@ export function formatRequestPage({
   items,
   nextPage,
 }) {
+  const legacy = transcriptStatus === "legacy-unverified";
   return [
+    ...(legacy
+      ? ["Legacy usage (unverified). Input evidence and writes unavailable."]
+      : []),
     "Requests " +
       total +
       " | page " +
       page +
       " | unknown " +
       unknown +
-      " | first write after " +
-      (firstWriteAfter ?? "none"),
+      (legacy ? "" : " | first write after " + (firstWriteAfter ?? "none")),
     ...items.map(
       (r) =>
         "#" +
@@ -206,11 +234,13 @@ export function formatRequestPage({
         (r.cacheReadTokens ?? "?") +
         "/" +
         (r.cacheWriteTokens ?? "?") +
-        " retries " +
-        r.retries +
-        " compactions " +
-        r.compactions +
-        formatPreparedInput(r.preparedInput),
+        (legacy
+          ? ""
+          : " retries " +
+            r.retries +
+            " compactions " +
+            r.compactions +
+            formatPreparedInput(r.preparedInput)),
     ),
     ...(nextPage ? ["Next: /requests " + nextPage] : []),
   ].join("\n");

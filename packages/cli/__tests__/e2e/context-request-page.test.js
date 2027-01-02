@@ -35,3 +35,75 @@ it("pages recorded usage through the CLI without exposing provider details", () 
     t.cleanup();
   }
 }, 60000);
+
+it("labels legacy counts and keeps input evidence, writes and task history unavailable", () => {
+  const t = testHome("context-legacy-usage");
+  try {
+    const dir = path.join(t.home, "sessions");
+    fs.mkdirSync(dir, { recursive: true });
+    const file = path.join(dir, "old-usage.jsonl");
+    const callId = "private-call";
+    const content =
+      [
+        { type: "model_usage_started", data: { callId, source: "model" } },
+        {
+          type: "model_input_diagnostic",
+          data: { usageCallId: callId, raw: "private-body" },
+        },
+        {
+          type: "token_usage",
+          data: { callId, usage: { prompt_tokens: 17, completion_tokens: 0 } },
+        },
+        {
+          type: "tool_call",
+          data: { tool: "write_file", is_error: false, path: "private-path" },
+        },
+      ]
+        .map((event) => JSON.stringify(event))
+        .join("\n") + "\n";
+    fs.writeFileSync(file, content);
+    const run = (...args) =>
+      spawnSync(process.execPath, [CLI_BIN, "context", "old-usage", ...args], {
+        cwd: t.workspace,
+        env: t.env(),
+        encoding: "utf8",
+        timeout: 30000,
+      });
+    const json = run("--request-page", "1", "--json");
+    expect(json.status, json.stderr).toBe(0);
+    expect(JSON.parse(json.stdout)).toEqual({
+      transcriptStatus: "legacy-unverified",
+      page: 1,
+      total: 1,
+      unknown: 0,
+      nextPage: null,
+      items: [
+        {
+          ordinal: 1,
+          state: "reported",
+          source: "model",
+          inputTokens: 17,
+          outputTokens: 0,
+          cacheReadTokens: null,
+          cacheWriteTokens: null,
+        },
+      ],
+    });
+    const text = run("--request-page", "1");
+    expect(text.status, text.stderr).toBe(0);
+    expect(text.stdout).toContain("Legacy usage (unverified)");
+    expect(text.stdout).toContain("in/out 17/0");
+    expect(text.stdout + text.stderr).not.toMatch(
+      /private-|first write after|retries|compactions/,
+    );
+    for (const option of ["--task-page", "--agent-center"]) {
+      const denied = run(option, "1", "--json");
+      expect(denied.status).toBe(1);
+      expect(denied.stdout + denied.stderr).not.toMatch(/private-|inputTokens/);
+    }
+    expect(fs.readFileSync(file, "utf8")).toBe(content);
+    expect(fs.readdirSync(dir)).toEqual(["old-usage.jsonl"]);
+  } finally {
+    t.cleanup();
+  }
+}, 60000);

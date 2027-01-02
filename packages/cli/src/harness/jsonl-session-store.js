@@ -62,6 +62,8 @@ import {
   readLatestSessionActivity,
   readSessionMeta,
   readSessionTombstoneMarker,
+  sessionMetaPath,
+  sessionTombstoneMarkerPath,
   recordSessionDeleted,
   recordSessionEvent,
   recordSessionActivity,
@@ -2515,6 +2517,71 @@ export function readLegacyMarkdownSource(sessionId, allowPartial = false) {
           "Incomplete or unverified transcript. Existing export left unchanged.",
         );
       return { events, tail };
+    },
+    { failIfUnavailable: true, timeoutMs: 30000 },
+  );
+}
+
+// A pre-chain session may still have useful usage counts. Only the request
+// history view opts in. Never turn a failed integrity check into trusted
+// evidence, and never read an unverified diagnostic, write or message.
+export function readRequestHistoryProjection(sessionId, createPage) {
+  try {
+    return readVerifiedProjection(sessionId, () => createPage(false));
+  } catch (error) {
+    if (
+      error.code !== "SESSION_TRANSCRIPT_UNVERIFIED" ||
+      error.verification?.status !== TRANSCRIPT_CHAIN_STATUS.LEGACY ||
+      error.verification.malformedLines ||
+      error.anchor?.metadataPresent !== false
+    )
+      throw error;
+  }
+
+  // Recheck the entire file under the writer lock. A writer may have
+  // established a new session or deleted the old one since the first read.
+  const file = sessionPath(sessionId);
+  return withFileLock(
+    file,
+    () => {
+      const dir = getSessionsDir();
+      if (
+        existsSync(sessionMetaPath(dir, sessionId)) ||
+        existsSync(sessionTombstoneMarkerPath(dir, sessionId)) ||
+        readSessionAntiRollbackAnchor(sessionId)
+      )
+        throw new Error("Legacy usage requires an unanchored session");
+      const projection = createPage(true);
+      const check = verifyTranscriptFile(file, {
+        onLegacyEvent(event) {
+          if (
+            typeof event?.type !== "string" ||
+            Object.hasOwn(event, "hash") ||
+            Object.hasOwn(event, "prevHash")
+          )
+            throw new Error("Invalid legacy record");
+          const { type, data = {} } = event;
+          if (
+            type === "model_usage_started" ||
+            type === "model_usage_unknown" ||
+            type === "token_usage"
+          ) {
+            const { callId, source, code, usage } = data;
+            projection.accept({
+              type,
+              data: { callId, source, code, usage: usage ?? data },
+            });
+          }
+        },
+      });
+      if (
+        check.status !== TRANSCRIPT_CHAIN_STATUS.LEGACY ||
+        !check.legacyEvents ||
+        check.malformedLines ||
+        check.truncatedTail
+      )
+        throw unverifiedTranscriptError(sessionId, check);
+      return projection.finish();
     },
     { failIfUnavailable: true, timeoutMs: 30000 },
   );

@@ -163,10 +163,10 @@ export function registerContextCommand(program) {
           return;
         }
         try {
-          const { readVerifiedProjection } =
+          const { readRequestHistoryProjection } =
             await import("../harness/jsonl-session-store.js");
-          const report = readVerifiedProjection(sessionId, () =>
-            createRequestPage(Number(options.requestPage)),
+          const report = readRequestHistoryProjection(sessionId, (legacy) =>
+            createRequestPage(Number(options.requestPage), legacy),
           );
           console.log(
             options.json ? JSON.stringify(report) : formatRequestPage(report),

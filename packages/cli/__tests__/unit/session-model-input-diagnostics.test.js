@@ -1,5 +1,12 @@
 import { afterAll, describe, expect, it, vi } from "vitest";
-import { appendFileSync, mkdtempSync, rmSync } from "node:fs";
+import {
+  appendFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
@@ -19,6 +26,52 @@ const { createPersistedModelInputObserver, readSessionModelInputDiagnostics } =
   await import("../../src/lib/session-model-input-diagnostics.js");
 const { registerSessionShowSubcommand } =
   await import("../../src/commands/session-show.js");
+
+it("keeps malformed, mixed, deleted and anchored sessions out of legacy usage", async () => {
+  const { readRequestHistoryProjection } =
+    await import("../../src/harness/jsonl-session-store.js");
+  const { createRequestPage } =
+    await import("../../src/lib/context-request-usage.js");
+  const dir = join(root, "home", "sessions");
+  mkdirSync(dir, { recursive: true });
+  const usage =
+    JSON.stringify({
+      type: "model_usage_unknown",
+      data: { callId: "private-id" },
+    }) + "\n";
+  const read = (id) =>
+    readRequestHistoryProjection(id, (legacy) => createRequestPage(1, legacy));
+  const save = (id, content) =>
+    writeFileSync(join(dir, id + ".jsonl"), content);
+  for (const [index, extra] of [
+    "not-json\n",
+    '{"incomplete":',
+    '{"type":"token_usage","hash":null}\n',
+    '{"type":"token_usage","prevHash":"invalid"}\n',
+    "null\n",
+  ].entries()) {
+    const id = "legacy-damaged-" + index;
+    save(id, usage + extra);
+    expect(() => read(id)).toThrow();
+  }
+  for (const [index, suffix] of [".tombstone", ".meta.json"].entries()) {
+    const id = "legacy-marker-" + index;
+    save(id, usage);
+    writeFileSync(join(dir, id + suffix), "{}");
+    expect(() => read(id)).toThrow();
+  }
+  const id = "usage-never-downgrade";
+  startSession(id, { provider: "test", model: "test" });
+  appendEvent(id, "model_usage_unknown", { callId: "private-call" });
+  expect(read(id)).not.toHaveProperty("transcriptStatus", "legacy-unverified");
+  const original = readFileSync(join(dir, id + ".jsonl"), "utf8");
+  save(id, usage + original);
+  expect(() => read(id)).toThrow();
+  save(id, usage);
+  expect(() => read(id)).toThrow();
+  rmSync(join(dir, id + ".meta.json"));
+  expect(() => read(id)).toThrow();
+});
 afterAll(() => {
   rmSync(root, { recursive: true, force: true });
   rmSync(workspace, { recursive: true, force: true });

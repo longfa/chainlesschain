@@ -6,6 +6,8 @@ Install [CLI 0.166.204](https://www.npmjs.com/package/chainlesschain/v/0.166.204
 
 Use `cc context <sessionId> --agent-center 1` in the original workspace. If a tool outcome is unknown, follow the page number with `cc context <sessionId> --task-page 2` (replace 2 with the suggested page) and verify the file or remote operation before retrying. Use `cc context <sessionId> --request-page 1` to inspect request evidence. Local preparation cannot prove provider receipt or billing.
 
+For complete legacy logs without integrity records, `--request-page` shows usage counts marked `legacy-unverified`. This view omits input diagnostics and write claims. Task history and Agent Center still require verified records.
+
 Agent Protocol 0.1.17 and Agent SDK 0.2.23 support unconfirmed receipts. The matching extensions are VS Code 0.37.241 and JetBrains 0.4.255. At CLI packaging time [Open VSX 0.37.238](https://open-vsx.org/extension/chainlesschain/chainlesschain-ide/0.37.238) recommends CLI **0.166.202** and [JetBrains 0.4.254](https://plugins.jetbrains.com/plugin/download?rel=true&updateId=1245164) recommends CLI **0.166.203**. Check [current IDE availability](https://docs.chainlesschain.com/chainlesschain/ide-plugin.html) before installing. Microsoft Marketplace remains deferred. Automatic promotion remains **NOT_PAID_READY / NOT_ADMITTED / HOLD**.
 
 ## CLI 0.166.201

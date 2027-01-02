@@ -10,7 +10,7 @@
       "sections": [
         {
           "heading": "Fixed - cc CLI 0.166.204 (2027-01-02)",
-          "body": "- Match each tool receipt to its invocation and keep unconfirmed writes out of successful delivery, model evidence and file change notifications.\n- Show unconfirmed receipt counts and their first page in task history and Agent Center. Keep Chinese constraints and pending actions through context compaction.\n- Add verified request evidence, read-only Hook inspection, bound approval replies and paginated App Server recovery. Pair with Agent Protocol 0.1.17 and Agent SDK 0.2.23."
+          "body": "- Match each tool receipt to its invocation and keep unconfirmed writes out of successful delivery, model evidence and file change notifications.\n- Show unconfirmed receipt counts and their first page in task history and Agent Center. Keep Chinese constraints and pending actions through context compaction.\n- Add verified request evidence, read-only Hook inspection, bound approval replies and paginated App Server recovery. Pair with Agent Protocol 0.1.17 and Agent SDK 0.2.23.\n- Preserve redacted request counts for complete, unanchored legacy logs. Mark them unverified and omit prepared inputs, writes and diagnostic details."
         }
       ]
     },

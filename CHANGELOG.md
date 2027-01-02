@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Match each tool receipt to its invocation and keep unconfirmed writes out of successful delivery, model evidence and file change notifications.
 - Show unconfirmed receipt counts and their first page in task history and Agent Center. Keep Chinese constraints and pending actions through context compaction.
 - Add verified request evidence, read-only Hook inspection, bound approval replies and paginated App Server recovery. Pair with Agent Protocol 0.1.17 and Agent SDK 0.2.23.
+- Preserve redacted request counts for complete, unanchored legacy logs. Mark them unverified and omit prepared inputs, writes and diagnostic details.
 
 ### Fixed - cc CLI 0.166.203 (2027-01-01)
 
